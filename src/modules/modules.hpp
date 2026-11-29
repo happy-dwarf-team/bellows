@@ -59,6 +59,20 @@ bool InstallTickProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallArmySearchProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallScoreProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallMonthlyProbe(anvil::Host& host, Mode mode);  // diagnostic
+bool InstallProvinceLoopProbe(anvil::Host& host, Mode mode);  // diagnostic
+bool InstallAllocProbe(anvil::Host& host, Mode mode);  // diagnostic
+bool InstallStatProbe(anvil::Host& host, Mode mode);  // diagnostic
+// From anvil-game's session event: stat_probe's phase (a save loaded, or left). No-op when off.
+void NoteStatProbeSession(bool ended) noexcept;
+
+// The day class in progress for the probes (day_clock.cpp, day_kind.hpp). The first call hooks the daily tick
+// (a refusal throws); every call may add a callback that runs on the main thread when a day starts, with its
+// kind and day index. Call it from an Install*, before the game runs.
+bool InstallDayClock(anvil::Host& host, void (*on_day_start)(int kind, std::int64_t day));
+int CurrentDayKind() noexcept;        // DayKind; kOutside while no daily tick runs
+std::int64_t DaySerial() noexcept;    // +1 per daily tick
+std::int64_t CurrentDay() noexcept;   // the entry day index of the last daily tick
+DWORD DayThreadId() noexcept;         // the thread that ran the last daily tick, 0 before the first
 // Before InstallFramePacing; 0 ms = count only. draw_on_input: the game's interval while input waits.
 void SetFramePacingInterval(std::int64_t milliseconds, bool draw_on_input);
 // The same while the game runs (the overlay, any thread): the next check uses the values.

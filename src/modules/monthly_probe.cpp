@@ -13,7 +13,12 @@
 // whether such a loop could run in parallel and still give the same game.
 //
 // monthly_probe_ticks.tsv holds one row per monthly tick, because the totals hide months that cost
-// twice as much as the rest.
+// twice as much as the rest. The country updates are split by whether the country owns a province when its
+// update starts (country_month_alive / country_month_dead, and dead_ms per tick).
+//
+// monthly_probe_recalc.tsv counts the modifier calculation 0x327DC0 per call site and bool argument, and the
+// estate recalculation 0x720620 per call site, per day class in both conventions of day_kind.hpp, with the calls
+// that repeat a recalculation of the same country within one game day.
 //
 // The day after the monthly tick is about 40 ms slower, almost all in the daily country loop: the daily
 // country update 0x2EE280 and its largest parts are timed apart on days dated the 1st of a month.
@@ -25,6 +30,7 @@
 #include "modules.hpp"
 #include "../file_write.hpp"
 #include "monthly_probe_core.hpp"
+#include "day_kind.hpp"
 
 #include <intrin.h>
 
@@ -92,6 +98,7 @@ struct Span {
 };
 
 Span g_monthSpan, g_countrySpan, g_provinceSpan, g_unitsSpan, g_portSpan;
+Span g_countryAliveSpan, g_countryDeadSpan;  // the country updates of countries with and without a province
 volatile LONG64 g_provincesWithDraws = 0, g_countriesWithDraws = 0;
 
 // Per country (tag index): monthly update, port table, random draws inside the update.
@@ -189,6 +196,65 @@ DayPart* ModSite(std::uint32_t rva, const char* file) noexcept {
     return nullptr;
 }
 
+// Recalculation callers per day kind (day_kind.hpp, both conventions in monthly_probe_recalc.tsv): the modifier
+// calculation 0x327DC0 per call site and bool argument (true also adds to a value per call), and the estate
+// recalculation 0x720620 (it calls 0x327DC0 from 0x720641, then recomputes the estates and the owned provinces)
+// per call site. `repeats` counts the calls for a country that already had one in the same game day.
+int CountryIndex(const void* country) noexcept;
+enum RecalcFn : int { kModifierCalc, kEstateRecalc };
+struct RecalcCell {
+    volatile LONG64 key = 0;  // fn << 40 | arg << 32 | site RVA; 0 = free
+    volatile LONG fileRva = 0;
+    volatile LONG64 calls[sb::kDayKinds] = {}, ticks[sb::kDayKinds] = {}, repeats[sb::kDayKinds] = {};
+
+    void Add(int kind, LONG64 t, bool repeat) noexcept {
+        InterlockedIncrement64(&calls[kind]);
+        InterlockedExchangeAdd64(&ticks[kind], t);
+        if (repeat) InterlockedIncrement64(&repeats[kind]);
+    }
+};
+constexpr int kRecalcCells = 1024;
+RecalcCell g_recalc[kRecalcCells];
+RecalcCell g_recalcTotal[2];
+volatile LONG64 g_recalcOverflow = 0;
+volatile LONG64 g_lastModDay[kCountries], g_lastEstateDay[kCountries];  // DaySerial() + 1 of the last call
+
+RecalcCell* RecalcSite(int fn, std::uint32_t rva, int arg, const char* file) noexcept {
+    const LONG64 key = static_cast<LONG64>(fn) << 40 | static_cast<LONG64>(arg & 0xFF) << 32 | rva;
+    std::uint32_t slot = static_cast<std::uint32_t>((static_cast<std::uint64_t>(key) * 0x9E3779B97F4A7C15ull) >> 54);
+    for (int probe = 0; probe < kRecalcCells; ++probe, slot = (slot + 1) % kRecalcCells) {
+        RecalcCell& cell = g_recalc[slot];
+        const LONG64 seen = cell.key;
+        if (seen == key) return &cell;
+        if (seen == 0) {
+            const LONG64 prev = InterlockedCompareExchange64(&cell.key, key, 0);
+            if (prev == 0) {
+                const auto f = reinterpret_cast<std::uintptr_t>(file);
+                InterlockedExchange(&cell.fileRva, f > g_imageBase ? static_cast<LONG>(f - g_imageBase) : 0);
+                return &cell;
+            }
+            if (prev == key) return &cell;
+        }
+    }
+    return nullptr;
+}
+
+void NoteRecalc(int fn, std::uint32_t site, int arg, const char* file, void* country, LONG64 ticks) noexcept {
+    const int kind = sb::CurrentDayKind();
+    bool repeat = false;
+    if (kind != sb::kOutside && country != nullptr) {
+        const LONG64 stamp = sb::DaySerial() + 1;
+        volatile LONG64* last = fn == kModifierCalc ? g_lastModDay : g_lastEstateDay;
+        repeat = InterlockedExchange64(&last[CountryIndex(country)], stamp) == stamp;
+    }
+    g_recalcTotal[fn].Add(kind, ticks, repeat);
+    if (RecalcCell* cell = RecalcSite(fn, site, arg, file)) {
+        cell->Add(kind, ticks, repeat);
+    } else {
+        InterlockedIncrement64(&g_recalcOverflow);
+    }
+}
+
 void PartDetour_p327dc0(void* a, char* b, std::uint8_t c) {
     const auto site = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(_ReturnAddress()) - g_imageBase);
     const LONG64 start = sb::Ticks();
@@ -200,6 +266,17 @@ void PartDetour_p327dc0(void* a, char* b, std::uint8_t c) {
     } else {
         InterlockedIncrement64(&g_modSiteOverflow);
     }
+    NoteRecalc(kModifierCalc, site, c != 0, b, a, ticks);
+}
+
+anvil::HookOf<sym::estate_recalc> g_estateHook;
+void (*g_estateNext)(void*) = nullptr;
+
+void EstateDetour(void* country) {
+    const auto site = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(_ReturnAddress()) - g_imageBase);
+    const LONG64 start = sb::Ticks();
+    g_estateNext(country);
+    NoteRecalc(kEstateRecalc, site, 0, nullptr, country, sb::Ticks() - start);
 }
 
 // The basename of a source file string in the game's image, for the counters file.
@@ -275,12 +352,19 @@ void MonthlyDetour(void* state, std::uint8_t a2) {
 }
 
 void CountryDetour(void* country, std::uint8_t a2, std::uint8_t a3) {
+    // Alive: the country owns a province when its update starts (the owned-province count at +0x1344).
+    const bool alive = sb::Read<std::int32_t>(country, kCountryProvinces) > 0;
     const LONG64 drawsBefore = t_draws;
     const LONG64 start = sb::Ticks();
     InContext(kCountry, [&] { g_country(country, a2, a3); });
     const LONG64 ticks = sb::Ticks() - start;
     const LONG64 draws = t_draws - drawsBefore;
     g_countrySpan.Add(ticks);
+    (alive ? g_countryAliveSpan : g_countryDeadSpan).Add(ticks);
+    if (!alive) {
+        g_row.dead += ticks;
+        ++g_row.deadCountries;
+    }
     const int c = CountryIndex(country);
     g_row.country += ticks;
     ++g_row.countries;
@@ -407,6 +491,8 @@ void WriteFiles() {
             out << "part\tcalls\ttotal_ms\tmax_ms\n";
             WriteSpan(out, "monthly_tick", g_monthSpan, ms);
             WriteSpan(out, "country_month", g_countrySpan, ms);
+            WriteSpan(out, "country_month_alive", g_countryAliveSpan, ms);
+            WriteSpan(out, "country_month_dead", g_countryDeadSpan, ms);
             WriteSpan(out, "province_month", g_provinceSpan, ms);
             WriteSpan(out, "units_month", g_unitsSpan, ms);
             WriteSpan(out, "port_table", g_portSpan, ms);
@@ -425,7 +511,7 @@ void WriteFiles() {
         });
         Replace(L"monthly_probe_ticks.tsv", [](std::ostream& out, double ms) {
             out << "date\ttotal_ms\tcountry_ms\tprovince_ms\tunits_ms\tport_ms\tmerge_ms\tmerge_steps\tcountries\t"
-                   "top_country\ttop_country_ms\n";
+                   "top_country\ttop_country_ms\tdead_ms\tdead_countries\n";
             const LONG rows = g_rowCount;
             for (LONG i = 0; i < rows; ++i) {
                 const sb::MonthRow& r = g_rows[i];
@@ -433,7 +519,8 @@ void WriteFiles() {
                 sb::DateText(r.date, date, sizeof date);
                 out << date << "\t" << r.total * ms << "\t" << r.country * ms << "\t" << r.province * ms << "\t"
                     << r.units * ms << "\t" << r.port * ms << "\t" << r.merge * ms << "\t" << r.mergeSteps << "\t"
-                    << r.countries << "\t" << r.topCountry << "\t" << r.topCountryTicks * ms << "\n";
+                    << r.countries << "\t" << r.topCountry << "\t" << r.topCountryTicks * ms << "\t" << r.dead * ms
+                    << "\t" << r.deadCountries << "\n";
             }
         });
         Replace(L"monthly_probe_countries.tsv", [](std::ostream& out, double ms) {
@@ -459,6 +546,49 @@ void WriteFiles() {
                     << d.calls[1] << "\t" << d.ticks[1] * ms << "\t" << d.calls[2] << "\t" << d.ticks[2] * ms << "\n";
             }
             out << "site_overflow\t" << g_modSiteOverflow << "\t\t\t\t\t\n";
+        });
+        Replace(L"monthly_probe_recalc.tsv", [](std::ostream& out, double ms) {
+            out << "fn\tsite\tfile\targ\tconvention\tclass\tcalls\tms\trepeats\n";
+            const char* const kFns[2] = {"modifier_calc 0x327DC0", "estate_recalc 0x720620"};
+            auto rows = [&](const char* fn, const std::string& site, const std::string& file, const char* arg,
+                            const RecalcCell& cell) {
+                LONG64 calls[sb::kDayKinds], ticks[sb::kDayKinds], repeats[sb::kDayKinds];
+                for (int k = 0; k < sb::kDayKinds; ++k) {
+                    calls[k] = cell.calls[k];
+                    ticks[k] = cell.ticks[k];
+                    repeats[k] = cell.repeats[k];
+                }
+                LONG64 ce[sb::kDayClasses], ca[sb::kDayClasses], te[sb::kDayClasses], ta[sb::kDayClasses],
+                    re[sb::kDayClasses], ra[sb::kDayClasses];
+                sb::SumByClass(calls, ce, ca);
+                sb::SumByClass(ticks, te, ta);
+                sb::SumByClass(repeats, re, ra);
+                const std::string head = std::string(fn) + "\t" + site + "\t" + file + "\t" + arg + "\t";
+                for (int c = 0; c < sb::kDayClasses; ++c) {
+                    if (ce[c] != 0)
+                        out << head << "entry\t" << sb::DayClassName(c) << "\t" << ce[c] << "\t" << te[c] * ms << "\t"
+                            << re[c] << "\n";
+                }
+                for (int c = 0; c < sb::kDayClasses; ++c) {
+                    if (ca[c] != 0)
+                        out << head << "after\t" << sb::DayClassName(c) << "\t" << ca[c] << "\t" << ta[c] * ms << "\t"
+                            << ra[c] << "\n";
+                }
+                if (calls[sb::kOutside] != 0)
+                    out << head << "outside\t-\t" << calls[sb::kOutside] << "\t" << ticks[sb::kOutside] * ms << "\t0\n";
+            };
+            for (int fn = 0; fn < 2; ++fn) rows(kFns[fn], "all", "", "-", g_recalcTotal[fn]);
+            for (const RecalcCell& cell : g_recalc) {
+                const LONG64 key = cell.key;
+                if (key == 0) continue;
+                char site[16];
+                std::snprintf(site, sizeof site, "0x%X", static_cast<unsigned>(key & 0xFFFFFFFF));
+                const int fn = static_cast<int>(key >> 40);
+                const int arg = static_cast<int>((key >> 32) & 0xFF);
+                rows(kFns[fn & 1], site, FileName(cell.fileRva), fn == kModifierCalc ? (arg ? "true" : "false") : "-",
+                     cell);
+            }
+            out << "site_overflow\t\t\t\t\t\t" << g_recalcOverflow << "\t\t\n";
         });
         Replace(L"monthly_probe_merges.tsv", [](std::ostream& out, double ms) {
             out << "key\tcalls\ttotal_ms\tsrc_entries\tdest_entries\tscanned\tscan_steps\n";
@@ -523,6 +653,9 @@ bool InstallMonthlyProbe(anvil::Host& host, Mode mode) {
     host.hook(g_dayHook, sym::daily_tick, &DayDetour);
     undo.add(g_dayHook);
     g_dayNext = g_dayHook.next_pointer();
+    host.hook(g_estateHook, sym::estate_recalc, &EstateDetour);
+    undo.add(g_estateHook);
+    g_estateNext = g_estateHook.next_pointer();
 #define SB_HOOK_PART(id, symbol)                                \
     host.hook(g_partHook_##id, sym::symbol, &PartDetour_##id); \
     undo.add(g_partHook_##id);                                 \
@@ -545,6 +678,7 @@ bool InstallMonthlyProbe(anvil::Host& host, Mode mode) {
     g_port = g_portHook.next_pointer();
     g_merge = g_mergeHook.next_pointer();
     g_random = g_randomHook.next_pointer();
+    InstallDayClock(host, nullptr);  // the day kinds of monthly_probe_recalc.tsv
     undo.keep();
     HANDLE thread = CreateThread(nullptr, 0, WriterThread, nullptr, 0, nullptr);
     if (thread != nullptr) {
@@ -553,7 +687,7 @@ bool InstallMonthlyProbe(anvil::Host& host, Mode mode) {
     }
     InterlockedExchange(&EU4SB_MonthlyProbeStats.mode, 1);
     InterlockedExchange(&EU4SB_MonthlyProbeStats.initialized, 1);
-    Log(ANVIL_LOG_INFO, "monthly_probe: observing the monthly tick, modifier merges and random draws; counters "
+    Log(ANVIL_LOG_INFO, "monthly_probe: observing the monthly tick, modifier merges, recalculations and random draws; counters "
         "in monthly_probe*.tsv every %u s", kWriteEveryMs / 1000);
     return true;
 }

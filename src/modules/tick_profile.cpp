@@ -12,6 +12,9 @@
 // objects by tag and runs 0x77D8A0, a parallel_for over them whose item is 0xB0FA0 (one country's daily
 // AI). Both are hooked too, to time each job, each item, the threads the items ran on and each country.
 //
+// tick_profile_classes.tsv sums the days per day class (Jan 1, Jan 2, Feb 1, other 1st, other 2nd, normal) in
+// two conventions: by the date on entering the call and by the date it leaves behind (day_kind.hpp).
+//
 // The game is usually closed without a clean exit, so a background thread writes the counters
 // every 5 s to tick_profile*.tsv in the data directory.
 #include "modules.hpp"
@@ -87,9 +90,11 @@ void DayDetour(void* state) {
     g_profile->DayStart(GameDay(), sb::Ticks());
     ReleaseSRWLockExclusive(&g_lock);
     g_day(state);
+    const LONG64 left = sb::Ticks();
+    const std::int32_t after = GameDay();
     AcquireSRWLockExclusive(&g_lock);
     try {
-        g_profile->DayEnd(sb::Ticks());
+        g_profile->DayEnd(left, after);
     } catch (...) {
     }
     ReleaseSRWLockExclusive(&g_lock);
@@ -201,6 +206,7 @@ void WriteFiles() {
         write(L"tick_profile_segments_first.tsv", [&](std::ostream& out) { g_profile->WriteSegments(out, msPerTick, true); });
         write(L"tick_profile_frames.tsv", [&](std::ostream& out) { g_profile->WriteFrames(out, msPerTick); });
         write(L"tick_profile_days.tsv", [&](std::ostream& out) { g_profile->WriteDays(out, msPerTick); });
+        write(L"tick_profile_classes.tsv", [&](std::ostream& out) { g_profile->WriteClasses(out, msPerTick); });
         write(L"tick_profile_jobs.tsv", [&](std::ostream& out) { g_profile->WriteJobs(out, msPerTick); });
         write(L"tick_profile_countries.tsv", [&](std::ostream& out) {
             out << "country\tcalls\ttotal_ms\tmax_ms\n";

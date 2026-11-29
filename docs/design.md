@@ -54,7 +54,7 @@ results per module and release.
 
 Diagnostics, off by default and meant for the lab (`zip_profile`,
 `token_dict_profile`, `range_profile`, `tick_profile`, `army_search_profile`,
-`score_probe`, `monthly_probe`), are shipped as settings; their output files
+`score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`), are shipped as settings; their output files
 and counters may change in any release. The lab's deeper tools (`file_trace`,
 deep API counters, heap sampling) are not shipped.
 
@@ -1506,6 +1506,16 @@ month only (a day row carries the date before it moves on, so the monthly tick
 is in a month's last row and the 1st is the day after it). The
 logic is in `tick_profile_core.hpp`, tested by `tests/test_tick_profile.cpp`.
 
+`tick_profile_classes.tsv` sums the days by class (1 January, 2 January,
+1 February, another 1st, another 2nd, any other day) in two conventions:
+`entry` classes a call by the date on entering `0x758430`, `after` by the date
+after it, so the call that runs the monthly tick is a month's last day in
+`entry` and a 1st in `after`. Each row has the days, total, frame and tick ms
+and the mean, median and maximum tick ms; `odd_days` counts calls whose date
+did not move by exactly one day (a load). The classes are in
+`src/modules/day_kind.hpp`, shared by the probes below and tested by
+`tests/test_day_kind.cpp`.
+
 Lab (Russia 1719 save driven to 1770 at speed 5 with the defaults plus this
 module, normal CPU affinity; lab `docs/simulation-profile.md`, "Etapy dziennego
 ticku"): the year's tick time does not grow with the campaign up to 1770
@@ -1594,6 +1604,16 @@ monthly tick recalculated the modifiers of all 1,378 countries.
 `monthly_probe.tsv`, `monthly_probe_countries.tsv`, `monthly_probe_merges.tsv`
 and `monthly_probe_days.tsv` every 5 s.
 
+The per-country monthly update is split by whether the country owns a
+province (`+0x1344` above 0) when its update starts: rows
+`country_month_alive` and `country_month_dead`, and `dead_ms` and
+`dead_countries` per tick in `monthly_probe_ticks.tsv`. The modifier
+calculation `0x327DC0` and the estate recalculation `0x720620` are counted per
+call site, bool argument (`0x327DC0`'s third) and day class in both
+conventions of `tick_profile_classes.tsv`, with the calls that repeat a
+recalculation of the same country within one game day, in
+`monthly_probe_recalc.tsv`.
+
 Lab (Russia 1719 to 1730 and the 1821 autosave in observe mode; lab
 `docs/simulation-profile.md`, "Tick miesięczny"): the monthly tick is about
 19% of the tick (270 ms a month). 99% of the country updates draw from the
@@ -1604,6 +1624,46 @@ one merge site (each country's dense list of about 700 modifiers added to
 every unit's list with a linear scan per entry, 44,000 compared entries a
 call), which `modifier_merge` targets. The port table was put at 0.5% of the run
 from averages; month by month it is far more on the 1821 save (see `port_table`).
+
+### province_loop_probe (diagnostic, simulation)
+
+Off by default. How much of a day the script loops over provinces spend on
+provinces their limit rejects, and whether an index of province flags could
+skip them. It hooks, only to observe, the every-province effect `0x6367A0`, the
+any-province trigger `0xC1F860`, the every-owned-province effect `0x63C2B0` and
+the continent and province-group scopes `0x635040` and `0x632B60`. Per call it
+records the provinces walked (every province; up to the first true one; the
+owned list), the candidates that reach the limit (template flag `+0x228` bit 3
+set, from a per-day cache; for the trigger also `+0x229` bit 3 clear), those
+that pass it (mid hooks where the loop body starts), the limit's shape (no
+province flag test, one inside it, or one as its first trigger, through nested
+ANDs; `province_loop_core.hpp`, tested by `tests/test_province_loop.cpp`),
+inclusive time and time without nested loops. Totals per loop, shape and day
+class go to `province_loop_probe.tsv`, per share of passing candidates to
+`province_loop_ratio.tsv`, the heaviest call sites to
+`province_loop_effects.tsv`; on days that start on a 1st a histogram of the
+provinces' two flag-vector lengths goes to `province_flags.tsv`.
+
+### alloc_probe (diagnostic)
+
+Off by default. Replaces the imports `HeapAlloc`, `HeapReAlloc` and `HeapFree`
+with counting links that call on. Diagnostics comes after the mimalloc module,
+so this link is inside mimalloc's: while mimalloc serves the game it sees only
+what mimalloc passes on. Per thread (the daily tick's thread is `main`), day
+class and size class (log2 of the bytes) it counts allocations,
+reallocations, frees and bytes, and times every 16th call for an estimate of
+the time; `alloc_probe_threads.tsv` and `alloc_probe_sizes.tsv`.
+
+### stat_probe (diagnostic)
+
+Off by default. Hooks PhysFS's platform stat `0x1A061D0` at its entry and
+replaces the imports `GetFileAttributesExW` and `GetFileAttributesA`, only to
+count and call on. With the other modules' answers in place (`attr_cache`'s
+link is outside this one) it counts what still reaches the system: stat calls
+per key of three return addresses and phase (`start` to the main menu,
+`menu_load` to the first session, `game`, `reload`), with failures and time,
+in `stat_probe.tsv`, and the import calls per phase and return address in
+`stat_probe_imports.tsv`.
 
 ### attr_cache
 

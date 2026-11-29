@@ -176,6 +176,9 @@ int SettingBool(AnvilPlugin*, AnvilSetting setting) {
     case CFG_ARMY_SEARCH_PROFILE:
     case CFG_SCORE_PROBE:
     case CFG_MONTHLY_PROBE:
+    case CFG_PROVINCE_LOOP_PROBE:
+    case CFG_ALLOC_PROBE:
+    case CFG_STAT_PROBE:
     case CFG_ATTR_CACHE_CHECK: return 1;
     default: return 0;
     }
@@ -536,6 +539,8 @@ int main(int argc, char** argv) {
                              ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, province_flag_index=on, variable_read=on, save_compress=on, "
                              "transfer_skip=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
+                             ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
+                             ", stat_probe=" + diag +
                              ", verifypath_session=" + (modules ? "off" : "on");
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
@@ -546,7 +551,7 @@ int main(int argc, char** argv) {
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));
         for (const char* d : {"zip_profile", "token_dict_profile", "range_profile", "tick_profile", "army_search_profile",
-                              "score_probe", "monthly_probe"}) {
+                              "score_probe", "monthly_probe", "province_loop_probe", "alloc_probe", "stat_probe"}) {
             assert(!asked.contains(d));
         }
     }

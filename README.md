@@ -382,18 +382,21 @@ says in the Manager is one sentence; the details are here.
 
 | Module | What it does |
 | --- | --- |
-| **Diagnostics** (`diagnostics`) | Off by default. The lab's tools, as settings of this module: seven timing profiles and a "Check: ..." for each feature that has one (see [Diagnostics](#diagnostics)). With it off, none of their code runs |
+| **Diagnostics** (`diagnostics`) | Off by default. The lab's tools, as settings of this module: ten profiles and probes and a "Check: ..." for each feature that has one (see [Diagnostics](#diagnostics)). With it off, none of their code runs |
 
 ### Diagnostics
 
 The Diagnostics module (off by default) holds the lab's tools. Its settings, each off until you
 choose it:
 
-- seven profiles: `zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile` (time of
+- ten profiles and probes: `zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile` (time of
   each stage of the daily, monthly and yearly tick per game day), `army_search_profile` (calls,
   time and repeated answers of the AI army search), `score_probe` (how often the inputs of the AI
   search's scoring functions repeat within a game day), `monthly_probe` (time of the monthly tick's
-  loops, modifier merges and random draws per context);
+  loops, modifier merges and random draws per context, and the modifier and estate recalculations per
+  call site and day class), `province_loop_probe` (provinces walked and passed by the script loops over
+  provinces, and the provinces' flag counts), `alloc_probe` (heap calls per day class, thread and size),
+  `stat_probe` (file attribute queries that still reach the system, by caller);
 - under Advanced, a check for each feature that had a `verify` mode in 1.x and for
   `conquer_scan` and `diplo_scan` (new in 2.2), `relation_month` (new in 2.3), `province_flag_index` and `variable_read`, `<module>_check`
   ("Check: <name>"): the module runs the game's own code as well and counts differences.
