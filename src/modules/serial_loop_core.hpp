@@ -3,7 +3,7 @@
 // conquer_scan (prototype, off by default): the parts that do not touch the game, so that
 // tests/test_serial_loop.cpp can run them.
 //
-// The module fills the AI's conquest list from the land provinces only, one of two ways: a loop on the calling
+// The module fills the AI's conquest list from the provinces whose value can be above 0, one of two ways: a loop on the calling
 // thread in index order, or the game's own parallel loop on an array of the land provinces. The game's
 // parallel loop hands the items to its worker pool and the calling thread takes items itself while it waits, so
 // the loop in index order on the calling thread is one of the schedules the game's own pool can produce: each
@@ -35,6 +35,47 @@ std::vector<std::int32_t> CandidateList(std::int32_t count, IsLand&& isLand) {
         if (isLand(i)) list.push_back(i);
     }
     return list;
+}
+
+// The strategy's country tag as the value function reads it: the 8 bytes at strategy + 0x1C hold the tag index
+// in bits 32-47, its type in bits 48-55 and whether it is valid in bits 56-63. The discovery test of a province
+// applies to a valid tag of a type other than `unscopedType`.
+struct StrategyTag {
+    std::int16_t index;
+    bool discoveryApplies;
+};
+
+inline StrategyTag DecodeTag(std::uint64_t tag, std::uint8_t unscopedType) noexcept {
+    const auto type = static_cast<std::uint8_t>(tag >> 48);
+    const auto valid = static_cast<std::uint8_t>(tag >> 56);
+    return {static_cast<std::int16_t>(tag >> 32), valid != 0 && type != unscopedType};
+}
+
+// The tag index of a country tag field read as 8 bytes (a province's owner), as the game compares it.
+inline std::int16_t TagIndex(std::uint64_t tag) noexcept { return static_cast<std::int16_t>(tag >> 32); }
+
+// Bit `bit` of a bitset in 32-bit words, as the game tests it (`bt` on word bit / 32).
+inline bool BitSet(const std::uint32_t* words, std::uint32_t bit) noexcept {
+    return ((words[bit >> 5] >> (bit & 31)) & 1) != 0;
+}
+
+// The positions of `list` whose entry `keep` accepts, in order; the pool's way runs on those.
+template <class Keep>
+void FilterList(const std::vector<std::int32_t>& list, Keep&& keep, std::vector<std::int32_t>& out) {
+    out.clear();
+    for (const std::int32_t i : list) {
+        if (keep(i)) out.push_back(i);
+    }
+}
+
+// Whether every province's value is 0 for a strategy, from what the value function tests before its first
+// write: the game state's per-tag array (count entries, `ofTag` the strategy's) is not empty and 0 for the
+// strategy's tag (otherwise a DLC test may give some provinces 200), its country is a free city and the
+// strategy is not militarist. freeCity() and militarist() are only called when the earlier tests pass.
+template <class FreeCity, class Militarist>
+bool AllZero(std::int32_t count, std::int32_t ofTag, FreeCity&& freeCity, Militarist&& militarist) {
+    if (count == 0 || ofTag != 0) return false;
+    return freeCity() && !militarist();
 }
 
 // The conquest list's fill: value(i) for every candidate in order, (i, value) appended where value > 0, as the

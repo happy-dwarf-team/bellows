@@ -1471,19 +1471,79 @@ build."eu4-1.37.5.2-gog-win64" = { rva = 0x194430 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x194430 }
 
 [symbol.conquer_value]
-sha256 = "C0FEA3C69E71DBEFF7E0176FC8F01DFC36ADBFB95A7014E5AAAA3E4ED2F32988"
-size = 120
 memory = "code"
 signature = "int32_t (void* strategy, void* province)"
 values.controller_area_offset = { at = 46, size = 4, is = 0x338 }
 values.owner_offset = { at = 60, size = 4, is = 0x468 }
+values.strategy_tag_offset = { at = 67, size = 1, is = 0x1C }
 values.template_offset = { at = 98, size = 1, is = 0x28 }
 values.land_flags_offset = { at = 102, size = 4, is = 0x228 }
 values.land_bit = { at = 108, size = 1, is = 0x3 }
-note = "a province's value for the AI's conquest list; 0 at once without a controller area, for the strategy's own province, and when the land bit of the province template's flags is clear"
-build."eu4-1.37.5-steam-win64" = { rva = 0x187C00 }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x187C30 }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x187C30 }
+values.hidden_flags_offset = { at = 123, size = 4, is = 0x959 }
+values.hidden_mask = { at = 127, size = 1, is = 0x10 }
+values.unscoped_tag_type = { at = 148, size = 1, is = 0x7 }
+values.discovered_offset = { at = 161, size = 4, is = 0x5E0 }
+values.conquer_game_state = { at = 187, rip_relative = 191, type = "const unsigned char* const" }
+values.controllers_begin_offset = { at = 199, size = 4, is = 0x1D48 }
+values.controllers_end_offset = { at = 206, size = 4, is = 0x1D50 }
+values.conquer_countries = { at = 277, rip_relative = 281, type = "const unsigned char* const" }
+values.countries_offset = { at = 296, size = 4, is = 0x118 }
+note = """a province's value for the AI's conquest list. The first 368 bytes return 0, before anything is written: without a controller area (+0x338); when the owner's tag index (+0x468 >> 32) is the strategy's (+0x1C >> 32); when the land bit of the template's flags is clear; when bit 4 of +0x959 is set, the strategy's tag is valid (bit 56) and of a type other than 7 (bits 48-55), and its index is not set in the bitset whose words +0x5E0 points to. Then, unless the game state's per-tag array (+0x1D48..+0x1D50, int32) is not empty and 0 for the strategy's tag (otherwise a DLC test can return 200 for some provinces), a country (countries + 0x118, by the tag index) that free_city_test says yes to returns 0 for every province when militarist_test says no for the strategy"""
+
+[symbol.conquer_value.build."eu4-1.37.5-steam-win64"]
+rva = 0x187C00
+sha256 = "47DED2419C2A917A6CAE0F8ABBDD29A770EBAA3673F96A12109645DF5930618B"
+size = 368
+
+[symbol.conquer_value.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x187C30
+sha256 = "95814BCA9489754C1F508DF8D41F2107CAB0F006599EDCF9361261E4C5F8F202"
+size = 368
+
+[symbol.conquer_value.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x187C30
+sha256 = "95814BCA9489754C1F508DF8D41F2107CAB0F006599EDCF9361261E4C5F8F202"
+size = 368
+
+[symbol.free_city_test]
+memory = "code"
+signature = "bool (void* country)"
+note = "0x40A790: whether a country's government makes it a free city; reads its reforms, writes nothing (it creates the game's empty government once if a country has none)"
+
+[symbol.free_city_test.build."eu4-1.37.5-steam-win64"]
+rva = 0x40A790
+sha256 = "D65DFCC7A2A291452A034CF065AE6C089C8EEE13680E4C7E21D2319313B015BC"
+size = 96
+
+[symbol.free_city_test.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x40A660
+sha256 = "159ACF3A3D5A57DCC84C9B0FF25D48C2C0411FF3941744734D269504C4952A6A"
+size = 96
+
+[symbol.free_city_test.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x40A660
+sha256 = "159ACF3A3D5A57DCC84C9B0FF25D48C2C0411FF3941744734D269504C4952A6A"
+size = 96
+
+[symbol.militarist_test]
+memory = "code"
+signature = "bool (void* strategy)"
+note = "0x99E40: whether a strategy's AI personality is 'ai_militarist'; reads only"
+
+[symbol.militarist_test.build."eu4-1.37.5-steam-win64"]
+rva = 0x99E40
+sha256 = "37A097732D4FBC6CC26A55FF07C806B421FF0AB95FD509CD37B3E17649B24B31"
+size = 50
+
+[symbol.militarist_test.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x99E70
+sha256 = "D8F2E293F456026078A1B39D62D2BC91A19D9FE97D03CD4C4ECD8F7E9B33C22F"
+size = 50
+
+[symbol.militarist_test.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x99E70
+sha256 = "D8F2E293F456026078A1B39D62D2BC91A19D9FE97D03CD4C4ECD8F7E9B33C22F"
+size = 50
 
 # --- diplo_scan (prototype, off by default) -----------------------------------------------
 # The daily diplomacy-change check of a country (0x2EE070) reads the change bit (bit 2 of the flags byte +0x46)
