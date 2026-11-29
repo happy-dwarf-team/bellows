@@ -90,6 +90,7 @@ void ReportRamPrefetch();
 void ReportZipProfile();
 void ReportTokenDictProfile();
 void ReportTokenDictCache();
+void LogTokenDictCache();  // the log lines only, after a save read (the benchmark report is done by then)
 void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();

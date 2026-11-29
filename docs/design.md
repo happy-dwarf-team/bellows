@@ -277,6 +277,16 @@ lowercased; hits stay valid until the tree is rebuilt, misses only for the
 run-time token count read before the lookup. On by default and kept out of the
 written `config.toml`, so existing files get it too.
 
+Since the session-wide change the module also hooks the get-or-add
+(`0x170D410`) and logs each word it added (the hash of the lowered word and
+the token count) after the call returns. A cached miss from an older count is
+kept when no get-or-add call is in flight, the log reaches the current count
+and no word logged since the miss has the key's hash (a word with a byte
+≥ 0x80 matches every key); otherwise the tree is asked again. The module no
+longer stops at the ready marker: save reads go through the same tokenizer.
+A thread's cache starts again at 2^20 entries; the log holds at most 2^23
+words, after which misses are no longer kept.
+
 Lab: verify start 0 mismatches over 8,447,519 cache answers; offline on the
 real keys 261–304 vs 704–723 ms (shuffled) and 137–142 vs 233–246 ms (runs);
 two interleaved start-up series −0.43 s (8/8 pairs) and −0.32 s (5/8), −0.38 s

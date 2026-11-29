@@ -89,6 +89,15 @@ void* AddWord(const std::string& word, bool appendToVector = true) {
     return &g_values.back();
 }
 
+// 0x170D410 as the module sees it: the word into the tree, then appended to the run-time vector, in one call.
+int MockAdd(const void* word, bool) {
+    const auto& s = *static_cast<const std::string*>(word);
+    if (TreeLookup(s.c_str()) != nullptr) return 0;  // the game's first step: a word in the tree is not added again
+    AddWord(s.c_str());
+    return static_cast<int>(g_values.size());
+}
+int Add(const std::string& word) { return SB_TokenDictAdd(&word, false); }
+
 std::uint64_t Sum(std::uint64_t Cache::*field) {
     std::uint64_t total = 0;
     for (const Cache* c : *g_caches) total += c->*field;
@@ -105,6 +114,8 @@ int main() {
     g_dynamicBegin = &g_vector[0];
     g_dynamicEnd = &g_vector[1];
     g_caches = new std::vector<Cache*>();
+    g_added = new std::vector<Added>();
+    g_add = &MockAdd;
     volatile LONG& ready = sb::g_gameReady;  // set by the anvil-game ready event in the plugin
     ready = 0;
 
@@ -182,11 +193,66 @@ int main() {
     const int callsBefore = g_originalCalls;
     assert(Cached("yes") == fresh && g_originalCalls == callsBefore + 1);  // disabled: original only
 
-    // Ready marker: original.
+    // After the ready marker the cache keeps answering (save reads use the same tokenizer).
     g_disabled = 0;
     ready = 1;
-    assert(Cached("no") == TreeLookup("no"));
-    assert(g_disabled == 2);
+    const std::uint64_t hitsBefore = Sum(&Cache::hits);
+    assert(Cached("no") == TreeLookup("no") && Cached("no") == TreeLookup("no"));
+    assert(g_disabled == 0 && Sum(&Cache::hits) > hitsBefore);
+
+    // A cached miss is kept while the words added since are not its key: no tree lookup.
+    assert(Cached("ghost") == nullptr && Cached("phantom") == nullptr);
+    Add("other_word");
+    Add("ghostly");
+    Add("ghos");
+    int calls = g_originalCalls;
+    const std::uint64_t keptBefore = Sum(&Cache::kept);
+    assert(Cached("ghost") == nullptr && Cached("GHOST") == nullptr);
+    assert(g_originalCalls == calls && Sum(&Cache::kept) == keptBefore + 1);
+    // The key itself added (another case): the tree is asked and answers.
+    Add("PHANTOM");
+    void* phantom = TreeLookup("phantom");
+    assert(phantom != nullptr && Cached("Phantom") == phantom && g_originalCalls == calls + 1);
+    // A word with a byte >= 0x80 may be any key: the tree is asked.
+    Add("ghost\xE9");
+    calls = g_originalCalls;
+    assert(Cached("ghost") == nullptr && g_originalCalls == calls + 1);
+    // A call in flight (word in the tree, not logged yet): the tree is asked.
+    Add("x1");
+    InterlockedIncrement(&g_addsInFlight);
+    calls = g_originalCalls;
+    assert(Cached("ghost") == nullptr && g_originalCalls == calls + 1);
+    InterlockedDecrement(&g_addsInFlight);
+    // The count grown without a logged call (another path): the tree is asked.
+    AddWord("unlogged");
+    calls = g_originalCalls;
+    assert(Cached("ghost") == nullptr && g_originalCalls == calls + 1);
+    // ... and kept again after a logged add.
+    Add("x2");
+    calls = g_originalCalls;
+    assert(Cached("ghost") == nullptr && g_originalCalls == calls);
+    // Verify mode compares a kept miss with the tree too.
+    Add("x3");
+    g_verifyOnly = true;
+    const std::uint64_t mismatchesBefore = Sum(&Cache::mismatches);
+    assert(Cached("ghost") == nullptr);
+    assert(Sum(&Cache::mismatches) == mismatchesBefore);
+    g_verifyOnly = false;
+
+    // Random adds and lookups, each answer compared with the tree.
+    std::vector<std::string> pool;
+    for (int i = 0; i < 400; ++i) pool.push_back("w" + std::to_string(i));
+    for (int i = 0; i < 40000; ++i) {
+        const std::string& k = pool[rng() % pool.size()];
+        if (rng() % 16 == 0) {
+            Add(k);
+        } else {
+            std::string q = k;
+            if (rng() % 2) q[0] = 'W';
+            assert(Cached(q) == TreeLookup(q.c_str()));
+        }
+    }
+    assert(Sum(&Cache::kept) > keptBefore + 1000);
 
     // Threads: each gets its own cache.
     ready = 0;
@@ -200,7 +266,9 @@ int main() {
     CloseHandle(thread);
     assert(g_caches->size() == cachesBefore + 1);
 
-    std::printf("token dict cache ok: %zu caches, %llu hits, %llu misses\n", g_caches->size(),
-                static_cast<unsigned long long>(Sum(&Cache::hits)), static_cast<unsigned long long>(Sum(&Cache::misses)));
+    std::printf("token dict cache ok: %zu caches, %llu hits, %llu misses, %llu misses kept, %zu words logged\n",
+                g_caches->size(), static_cast<unsigned long long>(Sum(&Cache::hits)),
+                static_cast<unsigned long long>(Sum(&Cache::misses)), static_cast<unsigned long long>(Sum(&Cache::kept)),
+                g_added->size());
     return 0;
 }

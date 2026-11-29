@@ -318,6 +318,16 @@ rva = 0x16F8628
 sha256 = "F27205695918020AA2CCA2A142B99AC998BF85F50853E54BE627DBF764F78616"
 size = 10
 
+[symbol.token_dict_add]
+memory = "code"
+signature = "int (const void* word, bool flag)"
+note = "adds a word (std::string) to the keyword tree at run time and appends it to the run-time token vector; hooked at its entry"
+sha256 = "894AE38A2D3E4AA0AF258FA5418BD008307C54C40E7BA89AB54F1BF715D010B3"
+size = 16
+build."eu4-1.37.5-steam-win64" = { rva = 0x170D410 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x16F7030 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x16F7030 }
+
 [symbol.token_lookup_tokenizer_call]
 memory = "code"
 note = "the script tokenizer's keyword lookup"
