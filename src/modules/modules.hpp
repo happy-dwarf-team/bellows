@@ -73,6 +73,9 @@ int CurrentDayKind() noexcept;        // DayKind; kOutside while no daily tick r
 std::int64_t DaySerial() noexcept;    // +1 per daily tick
 std::int64_t CurrentDay() noexcept;   // the entry day index of the last daily tick
 DWORD DayThreadId() noexcept;         // the thread that ran the last daily tick, 0 before the first
+// Ticks spent so far in the probes' day-start callbacks (province_loop_probe's flag sample): tick_profile's hook
+// is outside the day clock's, so it leaves them out of its day times.
+std::int64_t DayClockCallbackTicks() noexcept;
 // Before InstallFramePacing; 0 ms = count only. draw_on_input: the game's interval while input waits.
 void SetFramePacingInterval(std::int64_t milliseconds, bool draw_on_input);
 // The same while the game runs (the overlay, any thread): the next check uses the values.

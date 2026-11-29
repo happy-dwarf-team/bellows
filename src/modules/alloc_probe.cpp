@@ -28,6 +28,8 @@ __declspec(dllexport) sb::Stats EU4SB_AllocProbeStats = SB_STATS_INIT;
 namespace {
 
 constexpr DWORD kWriteEveryMs = 5000;
+// Slots are not given back when a thread exits: after 63 threads every new one counts in the shared "others"
+// slot, and a slot keeps the name its thread had when the writer first read it.
 constexpr int kSlots = 64;  // the last one is shared by every thread beyond it
 constexpr int kSizes = 33;  // log2 classes 0..31, and 32 for 4 GiB and more
 constexpr int kTimeEvery = 16;

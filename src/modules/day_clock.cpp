@@ -17,6 +17,7 @@ volatile LONG g_kind = sb::kOutside;
 volatile LONG64 g_serial = 0;
 volatile LONG64 g_day = 0;
 volatile DWORD g_mainTid = 0;
+volatile LONG64 g_callbackTicks = 0;  // time spent in the callbacks, for tick_profile to leave out
 
 constexpr int kCallbacks = 4;
 void (*g_callbacks[kCallbacks])(int kind, std::int64_t day) = {};
@@ -28,16 +29,23 @@ void DayDetour(void* state) {
     const int kind = sb::KindOfEntry(day);
     g_mainTid = GetCurrentThreadId();
     InterlockedExchange64(&g_day, day);
-    for (int i = 0; i < g_callbackCount; ++i) {
-        try {
-            g_callbacks[i](kind, day);
-        } catch (...) {
+    if (g_callbackCount != 0) {
+        const LONG64 start = sb::Ticks();
+        for (int i = 0; i < g_callbackCount; ++i) {
+            try {
+                g_callbacks[i](kind, day);
+            } catch (...) {
+            }
         }
+        InterlockedExchangeAdd64(&g_callbackTicks, sb::Ticks() - start);
     }
     InterlockedIncrement64(&g_serial);
     InterlockedExchange(&g_kind, kind);
+    // Back to kOutside also when the game's code throws through the day.
+    struct Leave {
+        ~Leave() { InterlockedExchange(&g_kind, sb::kOutside); }
+    } leave;
     g_next(state);
-    InterlockedExchange(&g_kind, sb::kOutside);
 }
 
 }  // namespace
@@ -61,5 +69,6 @@ int CurrentDayKind() noexcept { return g_kind; }
 std::int64_t DaySerial() noexcept { return g_serial; }
 std::int64_t CurrentDay() noexcept { return g_day; }
 DWORD DayThreadId() noexcept { return g_mainTid; }
+std::int64_t DayClockCallbackTicks() noexcept { return g_callbackTicks; }
 
 }  // namespace sb

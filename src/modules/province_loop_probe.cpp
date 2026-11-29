@@ -251,18 +251,27 @@ struct Result {
 
 template <class Call> void Observe(int loop, void* object, std::size_t list_offset, std::size_t count_offset,
                                    Call&& call, Result (*measure)(const Frame&, const Provinces&, bool)) {
+    // The whole span of this function, bookkeeping included, is a nested loop's time for the caller's frame.
+    const LONG64 entered = sb::Ticks();
     Site* site = SiteOf(object, loop);
     if (site == nullptr) InterlockedIncrement64(&g_siteOverflow);
     const int shape = ShapeOf(site, object, list_offset, count_offset);
     const Provinces provinces = CurrentProvinces();
     const Frame saved = t_frame;
     t_frame = Frame{};
+    // Gives the caller its frame back also when the game's code throws through this call.
+    struct Restore {
+        const Frame& saved;
+        LONG64 entered;
+        ~Restore() {
+            t_frame = saved;
+            t_frame.child += sb::Ticks() - entered;
+        }
+    } restore{saved, entered};
     const LONG64 start = sb::Ticks();
     const bool result = call();
     const LONG64 incl = sb::Ticks() - start;
     const Frame mine = t_frame;
-    t_frame = saved;
-    t_frame.child += incl;
     const LONG64 excl = incl - mine.child;
     const Result r = measure(mine, provinces, result);
     const int kind = sb::CurrentDayKind();

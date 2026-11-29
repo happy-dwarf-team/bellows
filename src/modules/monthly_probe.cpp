@@ -72,6 +72,14 @@ PortTableFn g_port = nullptr;
 MergeFn g_merge = nullptr;
 RandomFn g_random = nullptr;
 std::uintptr_t g_imageBase = 0;
+std::uintptr_t g_imageEnd = 0;
+
+// The RVA of a file name string the game passes, 0 when it is not inside the image (the writer thread reads
+// the name later, so only the image's own strings are kept).
+LONG FileRva(const char* file) noexcept {
+    const auto f = reinterpret_cast<std::uintptr_t>(file);
+    return f > g_imageBase && f + 160 < g_imageEnd ? static_cast<LONG>(f - g_imageBase) : 0;
+}
 volatile LONG g_dirty = 0;
 std::wstring* g_dir = nullptr;
 
@@ -187,8 +195,7 @@ DayPart* ModSite(std::uint32_t rva, const char* file) noexcept {
         const LONG key = g_modSiteRva[slot];
         if (key == static_cast<LONG>(rva)) return &g_modSite[slot];
         if (key == 0 && InterlockedCompareExchange(&g_modSiteRva[slot], static_cast<LONG>(rva), 0) == 0) {
-            const auto f = reinterpret_cast<std::uintptr_t>(file);
-            InterlockedExchange(&g_modSiteFile[slot], f > g_imageBase ? static_cast<LONG>(f - g_imageBase) : 0);
+            InterlockedExchange(&g_modSiteFile[slot], FileRva(file));
             return &g_modSite[slot];
         }
         if (g_modSiteRva[slot] == static_cast<LONG>(rva)) return &g_modSite[slot];
@@ -229,8 +236,7 @@ RecalcCell* RecalcSite(int fn, std::uint32_t rva, int arg, const char* file) noe
         if (seen == 0) {
             const LONG64 prev = InterlockedCompareExchange64(&cell.key, key, 0);
             if (prev == 0) {
-                const auto f = reinterpret_cast<std::uintptr_t>(file);
-                InterlockedExchange(&cell.fileRva, f > g_imageBase ? static_cast<LONG>(f - g_imageBase) : 0);
+                InterlockedExchange(&cell.fileRva, FileRva(file));
                 return &cell;
             }
             if (prev == key) return &cell;
@@ -633,6 +639,11 @@ bool InstallMonthlyProbe(anvil::Host& host, Mode mode) {
         return false;
     }
     g_imageBase = host.game().image_base;
+    {
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(g_imageBase);
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(g_imageBase + dos->e_lfanew);
+        g_imageEnd = g_imageBase + nt->OptionalHeader.SizeOfImage;
+    }
     g_rootGlobal = host.data(sym::game_root);
     g_rootDate = static_cast<std::size_t>(host.value(sym::root_and_date, "date_offset"));
     Undo undo;

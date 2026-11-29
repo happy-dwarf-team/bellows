@@ -94,14 +94,24 @@ Cell* Find(Cell* cells, int size, const Key& key) noexcept {
     return nullptr;
 }
 
+// The first `want` return addresses on this thread's stack that are inside eu4.exe. Frames in other modules are
+// skipped: this probe's own, and Bellows' links that pass a call on (attr_cache's import link outside this one,
+// the call-site redirects of verifypath_listing and listing_lookup), so the key names the game's callers.
+void ImageCallers(std::uint32_t* out, int want, void* fallback) noexcept {
+    void* frames[16] = {};
+    const USHORT n = RtlCaptureStackBackTrace(0, 16, frames, nullptr);
+    int k = 0;
+    for (USHORT i = 0; i < n && k < want; ++i) {
+        if (const std::uint32_t r = Rva(frames[i])) out[k++] = r;
+    }
+    if (k == 0) out[0] = Rva(fallback);
+}
+
 int StatDetour(const char* path, void* stat, int follow) {
-    void* frames[4] = {};
-    // Frame 0 is the return into this function; frame 1 the game's call of 0x1A061D0 (the hook enters by a
-    // jump, so this function returns straight to it), then its callers.
-    const USHORT n = RtlCaptureStackBackTrace(0, 4, frames, nullptr);
+    // The hook enters by a jump, so the first frame in the image is the game's call of 0x1A061D0 (or of the
+    // Bellows link that passed it on), then its callers.
     Key key{};
-    for (USHORT i = 1; i < n && i < 4; ++i) key.r[i - 1] = Rva(frames[i]);
-    if (key.r[0] == 0) key.r[0] = Rva(_ReturnAddress());
+    ImageCallers(key.r, 3, _ReturnAddress());
     const LONG64 start = sb::Ticks();
     const int rc = g_stat(path, stat, follow);
     const LONG64 ticks = sb::Ticks() - start;
@@ -124,7 +134,8 @@ int StatDetour(const char* path, void* stat, int follow) {
 void NoteImport(int which, void* ret, BOOL ok, LONG64 ticks) noexcept {
     const int phase = CurrentPhase();
     InterlockedIncrement64(&g_importTotal[phase][which]);
-    Key key{{Rva(ret), static_cast<std::uint32_t>(which), 0}};
+    Key key{{0, static_cast<std::uint32_t>(which), 0}};
+    ImageCallers(key.r, 1, ret);
     if (Cell* c = Find(g_importCells, kImportCells, key)) {
         InterlockedIncrement64(&c->calls[phase]);
         if (!ok) InterlockedIncrement64(&c->fails[phase]);
@@ -235,11 +246,15 @@ bool InstallStatProbe(anvil::Host& host, Mode mode) {
     undo.add(g_statHook);
     host.replace_import(g_exWHook, "KERNEL32.dll", "GetFileAttributesExW", &ProbeGetFileAttributesExW);
     undo.add(g_exWHook);
-    host.replace_import(g_aHook, "KERNEL32.dll", "GetFileAttributesA", &ProbeGetFileAttributesA);
-    undo.add(g_aHook);
     g_stat = g_statHook.next_pointer();
     g_exW = g_exWHook.next_pointer();
-    g_a = g_aHook.next_pointer();
+    try {
+        host.replace_import(g_aHook, "KERNEL32.dll", "GetFileAttributesA", &ProbeGetFileAttributesA);
+        undo.add(g_aHook);
+        g_a = g_aHook.next_pointer();
+    } catch (const anvil::Error& e) {
+        Log(ANVIL_LOG_WARNING, "stat_probe: GetFileAttributesA not counted (%s)", e.what());
+    }
     undo.keep();
     InterlockedExchange(&g_active, 1);
     HANDLE thread = CreateThread(nullptr, 0, WriterThread, nullptr, 0, nullptr);

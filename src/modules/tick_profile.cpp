@@ -89,8 +89,10 @@ void DayDetour(void* state) {
     AcquireSRWLockExclusive(&g_lock);
     g_profile->DayStart(GameDay(), sb::Ticks());
     ReleaseSRWLockExclusive(&g_lock);
+    const std::int64_t probes = sb::DayClockCallbackTicks();
     g_day(state);
-    const LONG64 left = sb::Ticks();
+    // The probes' day-start callbacks (when a probe with one is on) are not the game's time.
+    const LONG64 left = sb::Ticks() - (sb::DayClockCallbackTicks() - probes);
     const std::int32_t after = GameDay();
     AcquireSRWLockExclusive(&g_lock);
     try {
