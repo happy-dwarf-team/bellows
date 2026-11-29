@@ -49,9 +49,14 @@ constexpr Counter kCounters[] = {
 constexpr const char* kDiagnostics[] = {"zip_profile",  "token_dict_profile", "range_profile", "tick_profile",
                                         "army_search_profile", "score_probe", "monthly_probe", "conquer_scan",
                                         "diplo_scan"};
+// Modules added after the 128 fields were all taken: their mode and counters are in the log only.
+constexpr const char* kLogOnly[] = {"text_lexer"};
 
 bool IsDiagnostic(const char* module) {
     for (const char* name : kDiagnostics) {
+        if (std::string(name) == module) return true;
+    }
+    for (const char* name : kLogOnly) {
         if (std::string(name) == module) return true;
     }
     return false;

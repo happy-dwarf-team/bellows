@@ -27,6 +27,8 @@ void SetRamPrefetchBudget(std::uint64_t megabytes);  // before InstallRamPrefetc
 bool InstallZipProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallTokenDictProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallTokenDictCache(anvil::Host& host, Mode mode);
+bool TextLexerAvailable(anvil::Host& host);  // Anvil 1.28.0 or newer: innermost hooks
+bool InstallTextLexer(anvil::Host& host, Mode mode);
 bool InstallLocIndex(anvil::Host& host, Mode mode);
 bool InstallRangeProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallRangeWitness(anvil::Host& host, Mode mode);
@@ -90,6 +92,7 @@ void ReportRamPrefetch();
 void ReportZipProfile();
 void ReportTokenDictProfile();
 void ReportTokenDictCache();
+void ReportTextLexer();  // at ready and after each save read (the module stays on)
 void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();

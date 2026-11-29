@@ -396,6 +396,106 @@ rva = 0x16F70AF
 sha256 = "8B92BF77010CC201387454CDE014992AF366E74CBFAF7018A17DA5750C8ABEDF"
 size = 14
 
+# --- text_lexer -----------------------------------------------------------------
+
+[symbol.text_lexer_get_tok]
+memory = "code"
+signature = "int (void* lexer)"
+note = "the script tokenizer: the next token of a text file or save, 0 at its end (code up to its branch tables, which follow it)"
+
+[symbol.text_lexer_get_tok.build."eu4-1.37.5-steam-win64"]
+rva = 0x170E700
+sha256 = "305EA3C50385ED05543AF72371CF6A175246767061F11B5B72AC3A8F86B8A116"
+size = 912
+
+[symbol.text_lexer_get_tok.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F8320
+sha256 = "755DDD80BB05794F86BC044040503D05AB70A3C11F0280BA3FA2A8EE120C96AF"
+size = 912
+
+[symbol.text_lexer_get_tok.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F8320
+sha256 = "755DDD80BB05794F86BC044040503D05AB70A3C11F0280BA3FA2A8EE120C96AF"
+size = 912
+
+[symbol.text_lexer_read_quoted]
+memory = "code"
+signature = "bool (void* stream, void* token)"
+note = "the tokenizer's quoted-string reader: escapes, the copy into the token, its log lines (whole function)"
+
+[symbol.text_lexer_read_quoted.build."eu4-1.37.5-steam-win64"]
+rva = 0x170DF00
+sha256 = "56A8F12BC984E8DE10396CDBF793EFC145520EC681F2710C6E0462455B7A3C20"
+size = 2044
+
+[symbol.text_lexer_read_quoted.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F7B20
+sha256 = "30280B7AE8EB64FE679DA86D15FD95DC9EB9D4C747417749B48641EBB7366151"
+size = 2044
+
+[symbol.text_lexer_read_quoted.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F7B20
+sha256 = "30280B7AE8EB64FE679DA86D15FD95DC9EB9D4C747417749B48641EBB7366151"
+size = 2044
+
+[symbol.text_lexer_space]
+memory = "code"
+signature = "int (int c)"
+note = "the tokenizer's space test: the CRT's wide character type test with the space mask"
+
+[symbol.text_lexer_space.build."eu4-1.37.5-steam-win64"]
+rva = 0x1A5B23C
+sha256 = "B1ABC84645C1AAAF44C4FA3F89AB2B2EA5D18047E419D368E53619E9F2663E35"
+size = 10
+
+[symbol.text_lexer_space.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1A44EBC
+sha256 = "A2E41664EBCB31B9E4D260F8FFDDBD86507D12403B2DB2794EA4250C81C6D1D1"
+size = 10
+
+[symbol.text_lexer_space.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1A44EBC
+sha256 = "A2E41664EBCB31B9E4D260F8FFDDBD86507D12403B2DB2794EA4250C81C6D1D1"
+size = 10
+
+# The memory stream's vtable (0x1DC0358): the slots the tokenizer and the quoted-string reader call. The
+# module models them (text_lexer_core.hpp); on GOG their code is the same instructions.
+
+[symbol.text_lexer_stream_get_slot]
+memory = "read"
+note = "memory stream vtable + 0x08: get a byte"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1DC0360, points_to = 0x171EE10 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1DA6C78, points_to = 0x1708A90 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1DA6C78, points_to = 0x1708A90 }
+
+[symbol.text_lexer_stream_read_slot]
+memory = "read"
+note = "memory stream vtable + 0x20: read n bytes"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1DC0378, points_to = 0x171EED0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1DA6C90, points_to = 0x1708B50 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1DA6C90, points_to = 0x1708B50 }
+
+[symbol.text_lexer_stream_valid_slot]
+memory = "read"
+note = "memory stream vtable + 0x58: is the position within the data"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1DC03B0, points_to = 0x153D4B0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1DA6CC8, points_to = 0x15343B0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1DA6CC8, points_to = 0x15343B0 }
+
+[symbol.text_lexer_stream_seek_slot]
+memory = "read"
+note = "memory stream vtable + 0x60: set the position"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1DC03B8, points_to = 0x171EFB0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1DA6CD0, points_to = 0x1708C30 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1DA6CD0, points_to = 0x1708C30 }
+
+[symbol.text_lexer_stream_tell_slot]
+memory = "read"
+note = "memory stream vtable + 0x80: the position"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1DC03D8, points_to = 0x153D4A0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1DA6CF0, points_to = 0x15343A0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1DA6CF0, points_to = 0x15343A0 }
+
 # --- range_profile, range_witness ----------------------------------------------
 
 [symbol.root_and_date]
