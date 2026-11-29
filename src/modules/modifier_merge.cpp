@@ -231,11 +231,18 @@ bool InstallModifierMerge(anvil::Host& host, Mode mode) {
         CloseHandle(thread);
     }
     Log(ANVIL_LOG_INFO, "modifier_merge: %s large modifier merges with an index", g_verifyOnly ? "verifying" : "speeding up");
+    // The value lookup 0x8E6BD0 shares the switch and the check; the merge works without it.
+    try {
+        InstallModifierLookup(host, mode);
+    } catch (...) {
+        Log(ANVIL_LOG_WARNING, "modifier_merge: the value lookup stays the game's (its hook was refused)");
+    }
     return true;
 }
 
 void ReportModifierMerge() {
     LogStats("modifier_merge", EU4SB_ModifierMergeStats);
+    ReportModifierLookup();
     bench::SetCounters("modifier_merge", EU4SB_ModifierMergeStats);
 }
 

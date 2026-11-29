@@ -94,6 +94,9 @@ function under a CPU emulator. Set `BELLOWS_METASCRIPT_CORPUS` to the file
 before `ctest`; without it that part is skipped, as in CI (the corpus comes
 from `eu4.exe` and is not in this repository).
 
+`test_modifier_lookup` does the same with `BELLOWS_MODIFIER_VALUE_CORPUS`:
+the game's own answers of `0x8E6BD0` on generated modifier lists.
+
 ## Game addresses
 
 Every address, expected code, pointer target and export the modules use is

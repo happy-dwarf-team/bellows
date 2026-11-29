@@ -34,6 +34,7 @@ void NoteRangeWitnessSession() noexcept;  // from anvil-game's session event (a 
 void NoteArmySearchProfileSession() noexcept;  // the same; forgets the per-army keys (no-op when off)
 bool InstallFramePacing(anvil::Host& host, Mode mode);
 bool InstallModifierMerge(anvil::Host& host, Mode mode);
+bool InstallModifierLookup(anvil::Host& host, Mode mode);  // by InstallModifierMerge
 bool InstallPortTable(anvil::Host& host, Mode mode);
 bool InstallProvinceModifierView(anvil::Host& host, Mode mode);
 bool InstallArmySearchMemo(anvil::Host& host, Mode mode);
@@ -94,6 +95,7 @@ void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();
 void ReportModifierMerge();
+void ReportModifierLookup();
 void ReportPortTable();
 void ReportProvinceModifierView();
 void ReportArmySearchMemo();

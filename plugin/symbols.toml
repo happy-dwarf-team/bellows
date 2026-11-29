@@ -810,6 +810,27 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x8EA420 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x8E9650 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x8E9650 }
 
+[symbol.modifier_value]
+memory = "code"
+signature = "int32_t* (const void* list, int32_t* out, int32_t id)"
+values.modifier_definitions = { at = 102, rip_relative = 106, type = "const unsigned char* const" }
+note = "reads one value from a modifier list (dense by index up to 0x286, otherwise the first entry with the id) and hands it to the id's value object or writes it to out: the whole function, as modifier_lookup_core.hpp reads it; the builds differ only in the address of the definitions table"
+
+[symbol.modifier_value.build."eu4-1.37.5-steam-win64"]
+rva = 0x8E6BD0
+sha256 = "629E3F8257D0B9494697183B86F1C732D19FD28E9F8ABF9958556563B3C8106E"
+size = 158
+
+[symbol.modifier_value.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8E5E00
+sha256 = "773672756F2AA6F6909D37F084377E3490F2FA5A30DBF64C9E9A02D67A0A1AA3"
+size = 158
+
+[symbol.modifier_value.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8E5E00
+sha256 = "773672756F2AA6F6909D37F084377E3490F2FA5A30DBF64C9E9A02D67A0A1AA3"
+size = 158
+
 [symbol.game_random]
 sha256 = "66D8E1AEE20E9F3D3D25FCDE0C8FF81C1A96B508A5A134EEE98F4908590364F1"
 size = 16
