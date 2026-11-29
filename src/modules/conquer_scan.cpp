@@ -71,6 +71,7 @@ constexpr std::size_t kPrefetchDistance = 8;
 
 volatile LONG64 g_provinces = 0, g_evaluated = 0, g_written = 0, g_loopTicks = 0, g_checked = 0, g_landChecks = 0;
 volatile LONG64 g_prefiltered = 0, g_countryExits = 0;  // unchecked calls: provinces left out per call, empty lists
+volatile LONG64 g_checkedPrefiltered = 0, g_checkedExits = 0;  // the same for the checked calls
 volatile LONG64 g_wayCalls[2] = {}, g_wayTicks[2] = {};  // unchecked calls by way (WayChooser)
 sl::OrderedTimes g_times;  // checked calls; updated on the calling thread under g_timesLock
 sl::WayChooser g_way;      // under g_timesLock
@@ -244,6 +245,8 @@ void CheckedCall(const sl::PointerArray& provinces, const Capture& game, const s
     pool.resize(static_cast<std::size_t>(poolCount));
     const std::int32_t count = **game.count;
     theirs.assign(*game.pairs, *game.pairs + (count > 0 ? count : 0));
+    if (allZero) InterlockedIncrement64(&g_checkedExits);
+    InterlockedExchangeAdd64(&g_checkedPrefiltered, static_cast<LONG64>(left));
     const std::size_t changed = LandChanged(provinces, land);
     InterlockedExchangeAdd64(&g_landChecks, static_cast<LONG64>(provinces.size() - land.size()));
     InterlockedIncrement64(&EU4SB_ConquerScanStats.verifications);
@@ -324,7 +327,7 @@ void WriteFile() {
                "\tland_checks\tserial_calls\tserial_ms\tpool_calls\tpool_ms\tgame_first_calls\tgame_first_ms"
                "\tgame_later_calls\tgame_later_ms\tserial_first_calls\tserial_first_ms\tserial_later_calls"
                "\tserial_later_ms\tpool_first_calls\tpool_first_ms\tpool_later_calls\tpool_later_ms"
-               "\tprefiltered\tempty_lists\n"
+               "\tprefiltered\tempty_lists\tchecked_prefiltered\tchecked_empty_lists\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << s.hits << "\t" << s.skips << "\t"
             << s.verifications << "\t" << s.mismatches << "\t" << s.cacheDisabled << "\t" << g_provinces << "\t"
             << g_evaluated << "\t" << g_written << "\t" << g_loopTicks * ms << "\t" << g_landChecks;
@@ -332,7 +335,8 @@ void WriteFile() {
         for (int who = 0; who < 3; ++who) {
             for (int order = 0; order < 2; ++order) out << "\t" << t.calls[who][order] << "\t" << t.ticks[who][order] * ms;
         }
-        out << "\t" << g_prefiltered << "\t" << g_countryExits << "\n";
+        out << "\t" << g_prefiltered << "\t" << g_countryExits << "\t" << g_checkedPrefiltered << "\t" << g_checkedExits
+            << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\conquer_scan.tsv", out.str());
     } catch (...) {
     }

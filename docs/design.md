@@ -784,7 +784,8 @@ would be in the game's list only), and keeps each loop's time by whether it ran 
 (a later loop finds the memory in the cache). In `"on"` it does that for every 256th
 call and goes back to the game's loop for good after a mismatch. `conquer_scan.tsv`
 every 5 s; its `prefiltered` column counts the land provinces the per-call tests left out
-of the unchecked calls, and `empty_lists` the unchecked calls answered without a loop.
+of the unchecked calls, and `empty_lists` the unchecked calls answered without a loop;
+`checked_prefiltered` and `checked_empty_lists` count the same in the checked calls.
 `serial_loop_core.hpp` holds what does not touch the game; its test is
 `tests/test_serial_loop.cpp`.
 
