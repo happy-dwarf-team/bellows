@@ -1,0 +1,123 @@
+// knowledge_index_core.hpp: the tag reading, the body test, the registers of the walk, the stamped arrays, the
+// reverse neighbours and the culture groups.
+#include "../src/modules/knowledge_index_core.hpp"
+
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+namespace ki = sb::knowledge_index;
+
+int main() {
+    // A tag: index in the low 16 bits of the high half (with its sign), kind in byte 6, set in byte 7.
+    assert(ki::TagIndex(0x0100004200000000ull) == 0x42);
+    assert(ki::TagIndex(0x0000FFFF00000000ull) == -1);
+    assert(ki::TagSet(0x0100000000000000ull) && !ki::TagSet(0x00FF123412345678ull));
+    assert(ki::TagKind(0x0001000000000000ull) == 1 && ki::TagKind(0x0107000000000000ull) == 7);
+
+    // 16-byte entries, the index first; a count out of range holds everything.
+    std::vector<unsigned char> entries(3 * 16, 0xEE);
+    for (int i = 0; i < 3; ++i) {
+        const std::int32_t v = 10 + i;
+        std::memcpy(entries.data() + i * 16, &v, 4);
+    }
+    assert(ki::HoldsIndex(entries.data(), 3, 12) && !ki::HoldsIndex(entries.data(), 2, 12));
+    assert(!ki::HoldsIndex(entries.data(), 0, 10) && !ki::HoldsIndex(nullptr, 0, 10));
+    assert(ki::HoldsIndex(nullptr, 1, 10) && ki::HoldsIndex(entries.data(), (1 << 20) + 1, 99));
+
+    // The body test: everything shut is trivial; each branch alone opens it.
+    ki::PairFacts f;
+    f.today = 50'000'000;
+    f.start = 49'000'000;
+    assert(ki::BodyIsTrivial(f));
+    auto open = [&](auto change) {
+        ki::PairFacts g = f;
+        change(g);
+        return !ki::BodyIsTrivial(g);
+    };
+    assert(open([](ki::PairFacts& g) { g.rowFlags = 2; }));
+    assert(!open([](ki::PairFacts& g) { g.rowFlags = 0xFD; }));  // only the embargo bit counts
+    assert(open([](ki::PairFacts& g) { g.reverseFlags = 2; }));
+    assert(open([](ki::PairFacts& g) { g.rowSpy = 100; }));
+    assert(!open([](ki::PairFacts& g) { g.rowSpy = 99; }));
+    assert(!open([](ki::PairFacts& g) { g.rowSpy = -5; }));
+    assert(open([](ki::PairFacts& g) { g.reverseSpy = 250; }));
+    assert(open([](ki::PairFacts& g) { g.atWarInSet = true; }));
+    assert(open([](ki::PairFacts& g) { g.inLists = true; }));
+    assert(open([](ki::PairFacts& g) { g.coalition = true; }));
+    assert(open([](ki::PairFacts& g) { g.parentHolds = true; }));
+    assert(open([](ki::PairFacts& g) { g.league = true; }));
+    assert(open([](ki::PairFacts& g) { g.rowSurrender = ki::kYearTwo; }));
+    assert(!open([](ki::PairFacts& g) { g.rowSurrender = ki::kYearTwo - 1; }));
+    assert(open([](ki::PairFacts& g) { g.rowAttitude = 3; }));
+    assert(open([](ki::PairFacts& g) { g.rowBits = 1; }));
+    assert(!open([](ki::PairFacts& g) { g.rowBits = 0xFE; }));  // the four bits and the others: not the truce
+    // The last war: after today or not after the start, the truce update does nothing.
+    assert(!open([](ki::PairFacts& g) { g.rowLastWar = g.today + 1; }));
+    assert(!open([](ki::PairFacts& g) { g.rowLastWar = g.start; }));
+    assert(open([](ki::PairFacts& g) { g.rowLastWar = g.start + 1; }));
+    assert(open([](ki::PairFacts& g) { g.rowLastWar = g.today; }));
+
+    // The trivial body: +0x1C to 0, bits 5 and 7 of +0x45 cleared, nothing else.
+    unsigned char row[ki::kRowSize];
+    std::memset(row, 0xAB, sizeof row);
+    unsigned char before[ki::kRowSize];
+    std::memcpy(before, row, sizeof row);
+    ki::ApplyTrivialBody(row);
+    assert(row[0x1C] == 0 && row[0x1D] == 0 && row[0x45] == (0xAB & 0x5F));
+    for (std::size_t i = 0; i < ki::kRowSize; ++i) {
+        if (i != 0x1C && i != 0x1D && i != 0x45) assert(row[i] == before[i]);
+    }
+    assert(ki::FirstDifference(row, before, ki::kRowSize) == 0x1C);
+    assert(ki::FirstDifference(row, row, ki::kRowSize) == -1);
+
+    // The registers the walk leaves, and what 0x941FD7 writes from them: every combination round-trips.
+    for (unsigned bits = 0; bits < 256; ++bits) {
+        const auto b = static_cast<std::uint8_t>(bits & ki::kWalkBits);
+        const ki::WalkRegisters r = ki::Registers(b);
+        for (unsigned old : {0x00u, 0xFFu, 0xA3u, 0x5Cu}) {
+            const std::uint8_t v = ki::WriteBits(static_cast<std::uint8_t>(old), r);
+            assert((v & ki::kWalkBits) == b && (v & 0xA3) == (old & 0xA3));
+        }
+    }
+
+    // Stamped values: cleared by Begin, out of range is null.
+    ki::Stamped<std::uint8_t> s;
+    s.Begin(4);
+    assert(s.Get(2) == 0 && s.At(4) == nullptr && s.At(-1) == nullptr);
+    *s.At(2) |= 8;
+    *s.At(2) |= 4;
+    assert(s.Get(2) == 12 && s.Get(3) == 0);
+    s.Begin(4);
+    assert(s.Get(2) == 0);
+    s.Begin(10);
+    *s.At(9) = 1;
+    assert(s.Get(9) == 1 && s.Get(2) == 0 && s.size() == 10);
+
+    // Reverse neighbours: who lists each province; links out of range are left out.
+    ki::Reverse rev;
+    rev.Build(5, {{1, 2}, {3, 2}, {2, 1}, {4, 7}, {-1, 2}, {0, 4}});
+    std::vector<int> got;
+    rev.Each(2, [&](int p) { got.push_back(p); });
+    assert((got == std::vector<int>{1, 3}));
+    got.clear();
+    rev.Each(4, [&](int p) { got.push_back(p); });
+    assert((got == std::vector<int>{0}));
+    got.clear();
+    rev.Each(3, [&](int p) { got.push_back(p); });
+    rev.Each(9, [&](int p) { got.push_back(p); });
+    assert(got.empty() && rev.provinces() == 5 && rev.links() == 4);
+
+    // Culture groups, a null group included.
+    ki::Groups g;
+    int a = 0, b2 = 0;
+    g.Add(&a, 3);
+    g.Add(&a, 7);
+    g.Add(nullptr, 1);
+    assert(g.Find(&a) != nullptr && g.Find(&a)->size() == 2 && g.Find(&b2) == nullptr);
+    assert(g.Find(nullptr) != nullptr && g.Find(nullptr)->front() == 1 && g.size() == 2);
+
+    std::puts("test_knowledge_index: ok");
+    return 0;
+}

@@ -210,6 +210,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "knowledge_index"
+name = "Knowledge refresh index"
+description = "Prototype: the daily knowledge refresh reads cores, claims and culture from indexes, not every province."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "save_compress"
 name = "Save compression"
 description = "Compresses saves faster. The file is the game's, byte for byte, unless you choose several threads."

@@ -1,0 +1,899 @@
+// knowledge_index (prototype, off by default): the four per-pair bits of a country's daily knowledge refresh
+// from indexes, and the pair's body skipped where all of its branches are shut.
+//
+// The refresh 0x93FE30 of a country S runs a block for every other living country C (the list at root +
+// 0x1D08). The block's body (0x94152D..0x941DC7) tests C against about twenty lists and fields of S, C and the
+// relation row S->C; then a walk over every province C owns (0x941DC7..0x941FD7) sets four bits of the row's
+// +0x45: some province of C has a culture of S's primary culture's group (0x10), a core of S (0x08), a claim
+// of S (0x04), or passes the colony-claim test (0x40: C's top overlord is not S, the province is far from
+// C's capital unless C's tag is of kind 1, far from S's capital, and either S holds the papal grant of its
+// colonial region or a neighbour belongs to S or to a subject of S). A refresh walks every owned province of
+// the map, for every country, so a month's refreshes walk it a few hundred times.
+//
+// The module gives the bits from:
+// - core and claim: S's own lists of the provinces it has a core and a claim on (+0x1378, +0x1390), which the
+//   game keeps with every add and removal and rebuilds from the provinces after a tag switch (0x2CE550): the
+//   owner of each such province gets the bit.
+// - culture group: the provinces of each culture group, rebuilt each day, after a culture change (0xA15C60,
+//   the only setter outside construction and the save reader) and in each session; the owner of each
+//   province of S's group gets the bit.
+// - colony claim: the provinces that list a province of S or of a country whose overlord is S among their
+//   neighbours (a superset of where 0xA1D330 can be true), from a reverse neighbour index built in each
+//   session; for each, the module runs the game's own tests (0x3D7C00, 0x9FABE0, 0xA1D330) for its owner.
+//   A refresh where S holds any papal colonial grant is the game's.
+// "The owner of a province" stands for "a country whose list of owned provinces holds it": the check below
+// compares them for every pair.
+//
+// A refresh is the game's while a save loads, while a province changes owner or culture or a tag switch
+// runs (they call the refresh themselves), when S has no capital or culture, and for a refresh inside a
+// refresh. A pair is the game's when C has no capital and its tag is not of kind 1.
+//
+// The pair's body: knowledge_index_core.hpp's BodyIsTrivial reads what each of the body's branches tests;
+// when every one is shut, the body only zeroes the row's +0x1C and clears bits 5 and 7 of +0x45 (the truce
+// update finds nothing to do), and the module does that and goes on with the walk.
+//
+// "verify" lets the game run every body and walk and compares: after each walk, the row's four bits with the
+// module's; at each trivial body's end, the row with the module's, C's row toward S, and every 8th time S
+// and C whole. "on" does that for every 256th refresh and leaves the bits (or the bodies) to the game for
+// good after a difference. A background thread writes the counters every 5 s to knowledge_index.tsv in the
+// data directory.
+#include "modules.hpp"
+#include "knowledge_index_core.hpp"
+#include "../file_write.hpp"
+
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+extern "C" {
+// requests = refreshes, hits = pairs whose walk the module answered, misses = pairs walked by the game in a
+// refresh the module answered, skips = refreshes left to the game, verifications = pairs checked,
+// mismatches = checked pairs with a difference (bits or body), duplicateKeys = bodies skipped,
+// cacheDisabled = 1 after a difference in "on", mode = 1 on / 2 verify.
+__declspec(dllexport) sb::Stats EU4SB_KnowledgeIndexStats = SB_STATS_INIT;
+}
+
+namespace {
+
+namespace ki = sb::knowledge_index;
+using ki::Load;
+
+using TopOverlordFn = sym::Types::knowledge_top_overlord::Pointer;
+using OverseasFn = sym::Types::knowledge_overseas::Pointer;
+using AdjacentFn = sym::Types::knowledge_adjacent::Pointer;
+using PapacyDataFn = sym::Types::knowledge_papacy_data::Pointer;
+
+anvil::FunctionHook<void(void*, const char*)> g_refreshHook;
+anvil::FunctionHook<void(void*, const void*, bool, bool)> g_cultureHook;
+anvil::FunctionHook<void(void*, const void*)> g_ownerHook;
+anvil::FunctionHook<void(void*, void*, void*)> g_tagsHook;
+anvil::Change g_pairSite, g_walkSite, g_doneSite;
+void (*g_refresh)(void*, const char*) = nullptr;
+void (*g_setCulture)(void*, const void*, bool, bool) = nullptr;
+void (*g_setOwner)(void*, const void*) = nullptr;
+void (*g_changeTags)(void*, void*, void*) = nullptr;
+TopOverlordFn g_topOverlord = nullptr;
+OverseasFn g_overseas = nullptr;
+AdjacentFn g_adjacent = nullptr;
+PapacyDataFn g_papacyData = nullptr;
+std::uintptr_t g_walkStart = 0, g_walkEnd = 0;
+
+const unsigned char* const* g_root = nullptr;       // the game root
+const unsigned char* const* g_countryDb = nullptr;  // the country database
+const unsigned char* const* g_map = nullptr;        // the map
+
+// Offsets, from symbols.toml.
+struct Offsets {
+    std::size_t religion, papacy, activeList, activeCount, rows, rowsEnd, capital, rowFlags, atWar, warSet;
+    std::size_t subsidyList, subsidyCount, list1590, list1590Count, allyList, allyCount, list17a0, list17a0Count;
+    std::size_t list1668, list1668Count, coalitionTarget, marriageList, marriageCount, league, leagueSlot;
+    std::size_t set1720, set1738, rowBits, owned, ownedCount, provinceSize, provinces, primaryCulture;
+    std::size_t cultureGroup, provinceCulture, coresBegin, coresEnd, tag, claims, colonialRegion, grants;
+    std::size_t countryCount, staticData, adjacencyBegin, adjacencyEnd, owner, countryList, overlord;
+    std::size_t mapProvinces, coreList, claimList, listNext, provincePtrsBegin, provincePtrsEnd, loader, today;
+    std::size_t start;
+} o{};
+
+// The pinned functions' own offsets (their bytes are in symbols.toml).
+constexpr std::size_t kSetData = 8, kSetCount = 0x14;                // 0x28D950
+constexpr std::size_t kCoalitionSize = 0x1920;                        // 0x2C6370: the target's +0x1920 > 0
+constexpr std::size_t kParent1a0 = 0x1A0, kParent1b8 = 0x1B8, kParent128 = 0x128, kParentCount = 0xC;
+constexpr std::size_t kRegionIndex1 = 0x10, kRegionIndex2 = 0x10;  // 0x941F66: region + 0x10 -> + 0x10
+constexpr std::size_t kLinkSize = 0x24;                               // 0xA1D330's links
+constexpr std::size_t kCountrySize = 0x9B78;  // a country object, for the whole-object check
+constexpr LONG64 kCheckEvery = 256;
+constexpr LONG64 kWholeEvery = 8;
+constexpr DWORD kWriteEveryMs = 5000;
+
+bool g_verifyOnly = false;
+volatile LONG g_bitsOff = 0;    // after a difference of the bits, in "on"
+volatile LONG g_bodyOff = 0;    // after a difference of a body, in "on"
+volatile LONG g_session = 1;    // session events
+volatile LONG g_mutating = 0;   // threads inside an owner or culture change or a tag switch
+volatile LONG g_cultureDirty = 1;
+std::wstring* g_dir = nullptr;
+
+// Counters.
+volatile LONG64 g_calls = 0, g_callsIndex = 0, g_callsBody = 0, g_checkedCalls = 0;
+volatile LONG64 g_nativeLoading = 0, g_nativeMutating = 0, g_nativeNested = 0, g_nativeGrant = 0,
+                g_nativeMissing = 0, g_nativeIndex = 0, g_nativeOff = 0;
+volatile LONG64 g_pairs = 0, g_pairsNative = 0, g_diffCulture = 0, g_diffCore = 0, g_diffClaim = 0,
+                g_diffColony = 0;
+volatile LONG64 g_bodyTrivial = 0, g_bodyChecks = 0, g_bodyWhole = 0, g_bodyDiffs = 0;
+volatile LONG64 g_ownerCalls = 0, g_cultureCalls = 0, g_tagCalls = 0;
+volatile LONG64 g_candidates = 0, g_evaluations = 0, g_rebuildDays = 0, g_rebuildSessions = 0;
+volatile LONG64 g_ticksRefresh = 0, g_ticksRefreshNative = 0, g_ticksBits = 0, g_ticksBuild = 0;
+volatile LONG g_logged = 0;
+constexpr LONG kMaxLogs = 40;
+
+// The shared index: the culture groups and the reverse neighbours.
+SRWLOCK g_lock = SRWLOCK_INIT;
+struct Index {
+    LONG session = 0;
+    std::int32_t day = INT32_MIN;
+    std::size_t provinces = 0;
+    const void* base = nullptr;   // the province array the reverse index was built from
+    const void* probe = nullptr;  // province 1's static data then
+    bool reverseOk = false;
+    bool groupsOk = false;
+    ki::Groups groups;
+    ki::Reverse reverse;
+};
+Index* g_index = nullptr;
+
+// One refresh in progress on this thread.
+struct Call {
+    unsigned char* s = nullptr;
+    const unsigned char* root = nullptr;
+    int sIndex = -1;
+    std::uint64_t sTag = 0;
+    bool bits = false;   // the module answers the walks
+    bool body = false;   // the module may skip bodies
+    bool check = false;  // the game runs everything; the module compares
+    bool built = false;
+    std::size_t countries = 0;
+    // The previous pair's prediction, compared at the next pair or at the end.
+    unsigned char* pendingRow = nullptr;
+    std::uint8_t pendingBits = 0;
+    int pendingIndex = -1;
+    // A trivial body under check, compared at the walk.
+    bool bodyPending = false;
+    unsigned char* bodyRow = nullptr;
+    unsigned char* bodyReverse = nullptr;
+    unsigned char* bodyTarget = nullptr;
+    bool bodyWhole = false;
+    // Per refresh facts of the body test.
+    bool coalition = false;
+    int coalitionTarget = -1;
+    bool leagueActive = false;
+    std::int32_t today = 0, start = 0;
+    // Papal grants: the region count, or -1 without a papacy.
+    std::int64_t grants = -1;
+};
+
+struct Work {
+    ki::Stamped<std::uint8_t> bits;    // by country index: the four bits
+    ki::Stamped<std::uint8_t> native;  // by country index: the walk is the game's
+    ki::Stamped<std::uint8_t> top;     // by country index: 1 top overlord is S, 2 not
+    ki::Stamped<std::uint8_t> seen;    // by province: a candidate already tried
+    unsigned char row[ki::kRowSize] = {};
+    unsigned char reverse[ki::kRowSize] = {};
+    std::vector<unsigned char> s, c;
+};
+
+thread_local Call* t_call = nullptr;
+thread_local int t_depth = 0;
+thread_local Work* t_work = nullptr;
+
+Work& WorkOf() {
+    if (t_work == nullptr) t_work = new Work();
+    return *t_work;
+}
+
+bool Logging() noexcept { return InterlockedIncrement(&g_logged) <= kMaxLogs; }
+
+const unsigned char* Root() noexcept { return g_root != nullptr ? *g_root : nullptr; }
+
+unsigned char* CountryAt(int index) noexcept {
+    const unsigned char* db = g_countryDb != nullptr ? *g_countryDb : nullptr;
+    if (db == nullptr || index < 0 || index >= Load<std::int32_t>(db, o.countryCount)) return nullptr;
+    auto* const* list = Load<unsigned char* const*>(db, o.countryList);
+    return list != nullptr ? list[index] : nullptr;
+}
+
+std::size_t ProvinceCount(const unsigned char* root) noexcept {
+    const auto b = Load<std::uintptr_t>(root, o.provincePtrsBegin);
+    const auto e = Load<std::uintptr_t>(root, o.provincePtrsEnd);
+    return e > b ? static_cast<std::size_t>((e - b) / 8) : 0;
+}
+
+unsigned char* Province(const unsigned char* root, int id) noexcept {
+    return Load<unsigned char*>(root, o.provinces) + static_cast<std::size_t>(id) * o.provinceSize;
+}
+
+// The owner's country index of a province, or -1.
+int OwnerOf(const unsigned char* province) noexcept {
+    const auto tag = Load<std::uint64_t>(province, o.owner);
+    return ki::TagSet(tag) ? ki::TagIndex(tag) : -1;
+}
+
+// --- the shared index ----------------------------------------------------------------------------------------
+
+void RebuildGroups(const unsigned char* root, std::size_t count) {
+    Index& x = *g_index;
+    x.groups.Clear();
+    for (std::size_t i = 0; i < count; ++i) {
+        const unsigned char* p = Province(root, static_cast<int>(i));
+        const auto* culture = Load<const unsigned char*>(p, o.provinceCulture);
+        if (culture == nullptr) continue;
+        x.groups.Add(Load<const void*>(culture, o.cultureGroup), static_cast<int>(i));
+    }
+    x.groupsOk = true;
+}
+
+void RebuildReverse(const unsigned char* root, std::size_t count) {
+    Index& x = *g_index;
+    std::vector<std::pair<int, int>> links;
+    links.reserve(count * 7);
+    for (std::size_t i = 0; i < count; ++i) {
+        const unsigned char* p = Province(root, static_cast<int>(i));
+        const auto* data = Load<const unsigned char*>(p, o.staticData);
+        if (data == nullptr) continue;
+        const auto* b = Load<const unsigned char*>(data, o.adjacencyBegin);
+        const auto* e = Load<const unsigned char*>(data, o.adjacencyEnd);
+        for (const unsigned char* l = b; l != nullptr && l + kLinkSize <= e; l += kLinkSize) {
+            links.emplace_back(static_cast<int>(i), Load<std::int32_t>(l, 0));
+        }
+    }
+    x.reverse.Build(count, links);
+    x.reverseOk = true;
+}
+
+// Brings the index up to date for today; false when it cannot be used.
+bool EnsureIndex(const unsigned char* root) {
+    const std::int32_t today = Load<std::int32_t>(root, o.today);
+    const LONG session = g_session;
+    const std::size_t count = ProvinceCount(root);
+    const void* base = Load<const void*>(root, o.provinces);
+    const void* probe = count > 1 ? Load<const void*>(Province(root, 1), o.staticData) : nullptr;
+    AcquireSRWLockShared(&g_lock);
+    const Index& x = *g_index;
+    const bool fresh = x.session == session && x.day == today && g_cultureDirty == 0 && x.groupsOk &&
+                       x.reverseOk && x.provinces == count && x.base == base && x.probe == probe;
+    ReleaseSRWLockShared(&g_lock);
+    if (fresh) return true;
+    const sb::ScopedTicks t(&g_ticksBuild);
+    AcquireSRWLockExclusive(&g_lock);
+    Index& w = *g_index;
+    const unsigned char* map = g_map != nullptr ? *g_map : nullptr;
+    bool ok = count > 1 && map != nullptr && Load<const void*>(map, o.mapProvinces) == base;
+    if (!ok) {
+        w.groupsOk = w.reverseOk = false;
+    } else {
+        if (w.session != session || w.provinces != count || w.base != base || w.probe != probe || !w.reverseOk) {
+            RebuildReverse(root, count);
+            InterlockedIncrement64(&g_rebuildSessions);
+            w.base = base;
+            w.probe = probe;
+        }
+        InterlockedExchange(&g_cultureDirty, 0);
+        RebuildGroups(root, count);
+        InterlockedIncrement64(&g_rebuildDays);
+        w.session = session;
+        w.day = today;
+        w.provinces = count;
+    }
+    ReleaseSRWLockExclusive(&g_lock);
+    if (!ok && Logging()) sb::Log(ANVIL_LOG_WARNING, "knowledge_index: the province arrays do not match; refreshes are the game's");
+    return ok;
+}
+
+// --- the bits of one refresh -----------------------------------------------------------------------------
+
+void MarkList(const unsigned char* root, const unsigned char* s, std::size_t listOffset, std::uint8_t bit,
+              std::size_t provinces, Work& w) {
+    int guard = 0;
+    for (const unsigned char* node = Load<const unsigned char*>(s, listOffset); node != nullptr && guard < (1 << 22);
+         node = Load<const unsigned char*>(node, o.listNext), ++guard) {
+        const int id = Load<std::int32_t>(node, 0);
+        if (id < 0 || static_cast<std::size_t>(id) >= provinces) continue;
+        if (std::uint8_t* b = w.bits.At(OwnerOf(Province(root, id)))) *b |= bit;
+    }
+}
+
+void AddOwned(const unsigned char* country, std::vector<int>& out) {
+    const auto* ids = Load<const std::int32_t*>(country, o.owned);
+    const std::int32_t n = Load<std::int32_t>(country, o.ownedCount);
+    if (ids == nullptr) return;
+    for (std::int32_t i = 0; i < n; ++i) out.push_back(ids[i]);
+}
+
+// The colony-claim test of a province for its owner C, as the walk runs it.
+bool ColonyClaim(Call& c, Work& w, const unsigned char* province, unsigned char* country, int cIndex) {
+    std::uint8_t* top = w.top.At(cIndex);
+    if (top == nullptr) return false;
+    if (*top == 0) {
+        std::uint64_t buffer = 0;
+        const auto* t = static_cast<const std::uint64_t*>(g_topOverlord(country, &buffer, true));
+        *top = (t != nullptr && ki::TagIndex(*t) == c.sIndex) ? 1 : 2;
+    }
+    if (*top == 1) return false;
+    const auto tag = Load<std::uint64_t>(country, o.tag);
+    const auto* capital = Load<const void*>(country, o.capital);
+    InterlockedIncrement64(&g_evaluations);
+    if (ki::TagKind(tag) != 1 && !g_overseas(const_cast<unsigned char*>(province), capital, true)) return false;
+    if (!g_overseas(const_cast<unsigned char*>(province), Load<const void*>(c.s, o.capital), true)) return false;
+    // No grant is S's (the refresh is the game's otherwise); the game reads the grant of the region.
+    return g_adjacent(const_cast<unsigned char*>(province), c.sTag);
+}
+
+bool BuildBits(Call& c) {
+    const sb::ScopedTicks t(&g_ticksBits);
+    Work& w = WorkOf();
+    const unsigned char* root = c.root;
+    const unsigned char* s = c.s;
+    const std::size_t rows = (Load<std::uintptr_t>(s, o.rowsEnd) - Load<std::uintptr_t>(s, o.rows)) / ki::kRowSize;
+    const unsigned char* db = *g_countryDb;
+    std::size_t n = static_cast<std::size_t>(std::max(0, Load<std::int32_t>(db, o.countryCount)));
+    if (rows < n) n = rows;
+    c.countries = n;
+    w.bits.Begin(n);
+    w.native.Begin(n);
+    w.top.Begin(n);
+    AcquireSRWLockShared(&g_lock);
+    const Index& x = *g_index;
+    const std::size_t provinces = x.provinces;
+    if (!x.groupsOk || !x.reverseOk || provinces != ProvinceCount(root)) {
+        ReleaseSRWLockShared(&g_lock);
+        return false;
+    }
+    w.seen.Begin(provinces);
+    MarkList(root, s, o.coreList, ki::kCoreBit, provinces, w);
+    MarkList(root, s, o.claimList, ki::kClaimBit, provinces, w);
+    const auto* culture = Load<const unsigned char*>(s, o.primaryCulture);
+    if (const std::vector<int>* group = x.groups.Find(Load<const void*>(culture, o.cultureGroup))) {
+        for (const int id : *group) {
+            if (std::uint8_t* b = w.bits.At(OwnerOf(Province(root, id)))) *b |= ki::kCultureBit;
+        }
+    }
+    // The colony claim: provinces next to S's and its subjects'.
+    std::vector<int> base;
+    AddOwned(s, base);
+    const auto* active = Load<unsigned char* const*>(root, o.activeList);
+    const std::int32_t activeCount = Load<std::int32_t>(root, o.activeCount);
+    for (std::int32_t i = 0; active != nullptr && i < activeCount; ++i) {
+        const unsigned char* country = active[i];
+        if (country == nullptr || country == s) continue;
+        const auto lord = Load<std::uint64_t>(country, o.overlord);
+        if (ki::TagSet(lord) && ki::TagIndex(lord) == c.sIndex) AddOwned(country, base);
+    }
+    for (const int q : base) {
+        x.reverse.Each(q, [&](int p) {
+            std::uint8_t* seen = w.seen.At(p);
+            if (seen == nullptr || *seen != 0) return;
+            *seen = 1;
+            InterlockedIncrement64(&g_candidates);
+            const unsigned char* province = Province(root, p);
+            const int owner = OwnerOf(province);
+            if (owner < 0 || owner == c.sIndex || static_cast<std::size_t>(owner) >= n) return;
+            std::uint8_t* bits = w.bits.At(owner);
+            if (bits == nullptr || (*bits & ki::kColonyBit) != 0 || w.native.Get(owner) != 0) return;
+            unsigned char* country = CountryAt(owner);
+            if (country == nullptr) {
+                *w.native.At(owner) = 1;
+                return;
+            }
+            const auto tag = Load<std::uint64_t>(country, o.tag);
+            if (ki::TagKind(tag) != 1 && Load<const void*>(country, o.capital) == nullptr) {
+                *w.native.At(owner) = 1;  // the game would compare with no capital
+                return;
+            }
+            if (c.grants >= 0) {
+                if (const auto* region = Load<const unsigned char*>(province, o.colonialRegion)) {
+                    const auto* inner = Load<const unsigned char*>(region, kRegionIndex1);
+                    const std::uint32_t r = inner != nullptr ? Load<std::uint32_t>(inner, kRegionIndex2) : UINT32_MAX;
+                    if (inner == nullptr || static_cast<std::int64_t>(r) >= c.grants) {
+                        *w.native.At(owner) = 1;  // a grant the module cannot read as the game does
+                        return;
+                    }
+                }
+            }
+            if (ColonyClaim(c, w, province, country, owner)) *bits |= ki::kColonyBit;
+        });
+    }
+    ReleaseSRWLockShared(&g_lock);
+    c.built = true;
+    return true;
+}
+
+// --- the body test -----------------------------------------------------------------------------------------
+
+bool Holds(const unsigned char* base, std::size_t data, std::size_t count, int index) noexcept {
+    return ki::HoldsIndex(Load<const unsigned char*>(base, data), Load<std::int32_t>(base, count), index);
+}
+
+bool BodyTrivial(const Call& c, const unsigned char* row, const unsigned char* country, int cIndex,
+                 unsigned char** reverseOut) {
+    const unsigned char* s = c.s;
+    const auto* rowsC = Load<unsigned char*>(country, o.rows);
+    const std::size_t countC =
+        (Load<std::uintptr_t>(country, o.rowsEnd) - reinterpret_cast<std::uintptr_t>(rowsC)) / ki::kRowSize;
+    if (rowsC == nullptr || c.sIndex < 0 || static_cast<std::size_t>(c.sIndex) >= countC) return false;
+    unsigned char* reverse = const_cast<unsigned char*>(rowsC) + static_cast<std::size_t>(c.sIndex) * ki::kRowSize;
+    const auto* parent = Load<const unsigned char*>(row, ki::kRowParent);
+    if (parent == nullptr) return false;
+    ki::PairFacts f;
+    f.rowFlags = row[o.rowFlags];
+    f.reverseFlags = reverse[o.rowFlags];
+    f.rowBits = row[o.rowBits];
+    f.rowAttitude = row[ki::kRowAttitude];
+    f.rowSpy = Load<std::int16_t>(row, ki::kRowSpy);
+    f.reverseSpy = Load<std::int16_t>(reverse, ki::kRowSpy);
+    f.rowSurrender = Load<std::int32_t>(row, ki::kRowSurrender);
+    f.rowLastWar = Load<std::int32_t>(row, ki::kRowLastWar);
+    f.today = c.today;
+    f.start = c.start;
+    f.atWarInSet = country[o.atWar] != 0 && Holds(s, o.warSet + kSetData, o.warSet + kSetCount, cIndex);
+    f.inLists = Holds(s, o.subsidyList, o.subsidyCount, cIndex) || Holds(s, o.list1590, o.list1590Count, cIndex) ||
+                Holds(s, o.allyList, o.allyCount, cIndex) || Holds(s, o.list17a0, o.list17a0Count, cIndex) ||
+                Holds(country, o.list17a0, o.list17a0Count, c.sIndex) ||
+                Holds(s, o.list1668, o.list1668Count, cIndex) || Holds(s, o.marriageList, o.marriageCount, cIndex) ||
+                Holds(s, o.set1720 + kSetData, o.set1720 + kSetCount, cIndex) ||
+                Holds(s, o.set1738 + kSetData, o.set1738 + kSetCount, cIndex);
+    f.coalition = c.coalition && ki::TagIndex(Load<std::uint64_t>(country, o.coalitionTarget)) == c.coalitionTarget;
+    f.parentHolds = Holds(parent, kParent1a0, kParent1a0 + kParentCount, cIndex) ||
+                    Holds(parent, kParent1b8, kParent1b8 + kParentCount, cIndex) ||
+                    Holds(parent, kParent128, kParent128 + kParentCount, cIndex);
+    f.league = c.leagueActive && Load<const void*>(s, o.league) == Load<const void*>(country, o.league);
+    if (!ki::BodyIsTrivial(f)) return false;
+    *reverseOut = reverse;
+    return true;
+}
+
+// --- checks --------------------------------------------------------------------------------------------------
+
+void DisableBits(const char* what) {
+    if (g_verifyOnly) return;
+    if (InterlockedExchange(&g_bitsOff, 1) == 0) {
+        InterlockedExchange(&EU4SB_KnowledgeIndexStats.cacheDisabled, 1);
+        sb::Log(ANVIL_LOG_WARNING, "knowledge_index: %s; every walk is the game's from now on", what);
+    }
+}
+
+void DisableBody(const char* what) {
+    if (g_verifyOnly) return;
+    if (InterlockedExchange(&g_bodyOff, 1) == 0) {
+        InterlockedExchange(&EU4SB_KnowledgeIndexStats.cacheDisabled, 1);
+        sb::Log(ANVIL_LOG_WARNING, "knowledge_index: %s; every pair body is the game's from now on", what);
+    }
+}
+
+void FinishPending(Call& c) {
+    if (c.pendingRow == nullptr) return;
+    const std::uint8_t game = static_cast<std::uint8_t>(c.pendingRow[o.rowBits] & ki::kWalkBits);
+    const std::uint8_t mine = c.pendingBits;
+    c.pendingRow = nullptr;
+    InterlockedIncrement64(&EU4SB_KnowledgeIndexStats.verifications);
+    if (game == mine) return;
+    InterlockedIncrement64(&EU4SB_KnowledgeIndexStats.mismatches);
+    const std::uint8_t d = static_cast<std::uint8_t>(game ^ mine);
+    if (d & ki::kCultureBit) InterlockedIncrement64(&g_diffCulture);
+    if (d & ki::kCoreBit) InterlockedIncrement64(&g_diffCore);
+    if (d & ki::kClaimBit) InterlockedIncrement64(&g_diffClaim);
+    if (d & ki::kColonyBit) InterlockedIncrement64(&g_diffColony);
+    if (Logging()) {
+        sb::Log(ANVIL_LOG_WARNING, "knowledge_index: country %d toward %d on %d: the game's bits 0x%02X, the module's 0x%02X",
+                c.sIndex, c.pendingIndex, c.today, game, mine);
+    }
+    DisableBits("the bits of a pair differed");
+}
+
+void CheckBody(Call& c, const unsigned char* row) {
+    c.bodyPending = false;
+    if (row != c.bodyRow) return;
+    Work& w = WorkOf();
+    InterlockedIncrement64(&g_bodyChecks);
+    ki::ApplyTrivialBody(w.row);
+    std::ptrdiff_t at = ki::FirstDifference(w.row, row, ki::kRowSize);
+    const char* where = "row";
+    if (at < 0) {
+        at = ki::FirstDifference(w.reverse, c.bodyReverse, ki::kRowSize);
+        where = "reverse row";
+    }
+    if (at < 0 && c.bodyWhole) {
+        InterlockedIncrement64(&g_bodyWhole);
+        at = ki::FirstDifference(w.s.data(), c.s, kCountrySize);
+        where = "country";
+        if (at < 0) {
+            at = ki::FirstDifference(w.c.data(), c.bodyTarget, kCountrySize);
+            where = "target";
+        }
+    }
+    if (at < 0) return;
+    InterlockedIncrement64(&g_bodyDiffs);
+    InterlockedIncrement64(&EU4SB_KnowledgeIndexStats.mismatches);
+    if (Logging()) {
+        sb::Log(ANVIL_LOG_WARNING, "knowledge_index: country %d on %d: a trivial body changed the %s at +0x%zX", c.sIndex,
+                c.today, where, static_cast<std::size_t>(at));
+    }
+    DisableBody("a pair body the module would skip changed something");
+}
+
+// --- the sites -----------------------------------------------------------------------------------------------
+
+Call* Current(const anvil::Cpu& cpu) noexcept {
+    Call* c = t_call;
+    if (c == nullptr || t_depth != 1 || reinterpret_cast<unsigned char*>(cpu.rdi) != c->s) return nullptr;
+    return c;
+}
+
+void AtPair(anvil::Cpu& cpu) {
+    Call* c = Current(cpu);
+    if (c == nullptr) return;
+    FinishPending(*c);
+    c->bodyPending = false;
+    if (!c->body || g_bodyOff != 0) return;
+    auto* row = reinterpret_cast<unsigned char*>(cpu.r13);
+    auto* country = reinterpret_cast<unsigned char*>(cpu.r12);
+    const int cIndex = ki::TagIndex(Load<std::uint64_t>(country, o.tag));
+    unsigned char* reverse = nullptr;
+    if (!BodyTrivial(*c, row, country, cIndex, &reverse)) return;
+    InterlockedIncrement64(&g_bodyTrivial);
+    if (c->check) {
+        Work& w = WorkOf();
+        std::memcpy(w.row, row, ki::kRowSize);
+        std::memcpy(w.reverse, reverse, ki::kRowSize);
+        c->bodyWhole = g_bodyTrivial % kWholeEvery == 0;
+        if (c->bodyWhole) {
+            w.s.assign(c->s, c->s + kCountrySize);
+            w.c.assign(country, country + kCountrySize);
+        }
+        c->bodyPending = true;
+        c->bodyRow = row;
+        c->bodyReverse = reverse;
+        c->bodyTarget = country;
+        return;
+    }
+    ki::ApplyTrivialBody(row);
+    InterlockedIncrement64(&EU4SB_KnowledgeIndexStats.duplicateKeys);
+    cpu.rip = g_walkStart;
+}
+
+void AtWalk(anvil::Cpu& cpu) {
+    Call* c = Current(cpu);
+    if (c == nullptr) return;
+    auto* row = reinterpret_cast<unsigned char*>(cpu.r13);
+    if (c->bodyPending) CheckBody(*c, row);
+    if (!c->bits || g_bitsOff != 0) return;
+    if (!c->built && !BuildBits(*c)) {
+        c->bits = false;
+        return;
+    }
+    InterlockedIncrement64(&g_pairs);
+    auto* country = reinterpret_cast<unsigned char*>(cpu.r12);
+    const int cIndex = ki::TagIndex(Load<std::uint64_t>(country, o.tag));
+    Work& w = WorkOf();
+    if (cIndex < 0 || static_cast<std::size_t>(cIndex) >= c->countries || w.native.Get(cIndex) != 0) {
+        InterlockedIncrement64(&EU4SB_KnowledgeIndexStats.misses);
+        return;
+    }
+    const std::uint8_t bits = w.bits.Get(cIndex);
+    if (c->check) {
+        c->pendingRow = row;
+        c->pendingBits = bits;
+        c->pendingIndex = cIndex;
+        return;
+    }
+    const ki::WalkRegisters r = ki::Registers(bits);
+    cpu.r15 = r.r15;
+    cpu.rcx = r.rcx;
+    cpu.r8 = r.r8;
+    cpu.r9 = r.r9;
+    cpu.rip = g_walkEnd;
+    InterlockedIncrement64(&EU4SB_KnowledgeIndexStats.hits);
+}
+
+void AtPairsDone(anvil::Cpu& cpu) {
+    Call* c = Current(cpu);
+    if (c == nullptr) return;
+    FinishPending(*c);
+    c->bodyPending = false;
+}
+
+// --- the refresh -----------------------------------------------------------------------------------------
+
+// Whether S holds a papal grant; the region count of the grants in `regions`, or -1 without a papacy.
+bool HoldsGrant(const unsigned char* s, int sIndex, std::int64_t* regions) {
+    *regions = -1;
+    const auto* religion = Load<const unsigned char*>(s, o.religion);
+    if (religion == nullptr) return true;
+    const void* papacy = Load<const void*>(religion, o.papacy);
+    if (papacy == nullptr) return false;
+    const auto* data = static_cast<const unsigned char*>(g_papacyData(papacy));
+    if (data == nullptr) return true;
+    const auto* b = Load<const std::uint64_t*>(data, o.grants);
+    const auto* e = Load<const std::uint64_t*>(data, o.grants + 8);
+    if (b == nullptr || e < b) return true;
+    *regions = e - b;
+    for (const std::uint64_t* t = b; t != e; ++t) {
+        if (ki::TagIndex(*t) == sIndex) return true;
+    }
+    return false;
+}
+
+struct Depth {
+    Depth() noexcept { ++t_depth; }
+    ~Depth() { --t_depth; }
+    Depth(const Depth&) = delete;
+    Depth& operator=(const Depth&) = delete;
+};
+
+struct Current_ {
+    explicit Current_(Call* c) noexcept { t_call = c; }
+    ~Current_() { t_call = nullptr; }
+    Current_(const Current_&) = delete;
+    Current_& operator=(const Current_&) = delete;
+};
+
+void RefreshDetour(void* country, const char* source) {
+    sb::Stats& st = EU4SB_KnowledgeIndexStats;
+    InterlockedIncrement64(&st.requests);
+    InterlockedIncrement64(&g_calls);
+    if (t_depth != 0) {
+        InterlockedIncrement64(&st.skips);
+        InterlockedIncrement64(&g_nativeNested);
+        const Depth d;
+        g_refresh(country, source);
+        return;
+    }
+    auto* s = static_cast<unsigned char*>(country);
+    const unsigned char* root = Root();
+    Call call;
+    call.s = s;
+    call.root = root;
+    volatile LONG64* reason = nullptr;
+    if (g_bitsOff != 0 && g_bodyOff != 0) {
+        reason = &g_nativeOff;
+    } else if (root == nullptr || Load<const void*>(root, o.loader) != nullptr) {
+        reason = &g_nativeLoading;
+    } else if (g_mutating != 0) {
+        reason = &g_nativeMutating;
+    }
+    if (reason == nullptr) {
+        call.sTag = Load<std::uint64_t>(s, o.tag);
+        call.sIndex = ki::TagIndex(call.sTag);
+        call.today = Load<std::int32_t>(root, o.today);
+        call.start = Load<std::int32_t>(root, o.start);
+        const void* league = Load<const void*>(s, o.league);
+        if (g_bodyOff == 0 && league != nullptr) {
+            // The body's league test calls this slot of S's league for every pair.
+            using Slot = bool (*)(const void*);
+            const Slot* vtable = *static_cast<const Slot* const*>(league);
+            call.leagueActive = vtable[o.leagueSlot / sizeof(void*)](league);
+            const auto target = Load<std::uint64_t>(s, o.coalitionTarget);
+            call.coalitionTarget = ki::TagIndex(target);
+            if (ki::TagSet(target)) {
+                const unsigned char* t = CountryAt(call.coalitionTarget);
+                call.coalition = t == nullptr || Load<std::int32_t>(t, kCoalitionSize) > 0;
+            }
+            call.body = true;
+        }
+        if (g_bitsOff == 0) {
+            volatile LONG64* why = nullptr;
+            if (Load<const void*>(s, o.primaryCulture) == nullptr || Load<const void*>(s, o.capital) == nullptr) {
+                why = &g_nativeMissing;
+            } else if (HoldsGrant(s, call.sIndex, &call.grants)) {
+                why = &g_nativeGrant;
+            } else if (!EnsureIndex(root)) {
+                why = &g_nativeIndex;
+            } else {
+                call.bits = true;
+            }
+            if (why != nullptr) InterlockedIncrement64(why);
+        }
+        if (call.bits || call.body) {
+            call.check = g_verifyOnly || InterlockedIncrement64(&g_checkedCalls) % kCheckEvery == 0;
+        }
+    }
+    if (!call.bits && !call.body) {
+        InterlockedIncrement64(&st.skips);
+        if (reason != nullptr) InterlockedIncrement64(reason);
+        const Depth d;
+        const sb::ScopedTicks t(&g_ticksRefreshNative);
+        g_refresh(country, source);
+        return;
+    }
+    if (call.bits) InterlockedIncrement64(&g_callsIndex);
+    if (call.body) InterlockedIncrement64(&g_callsBody);
+    {
+        const Depth d;
+        const Current_ current(&call);
+        const sb::ScopedTicks t(&g_ticksRefresh);
+        g_refresh(country, source);
+        FinishPending(call);
+    }
+}
+
+void CultureDetour(void* province, const void* culture, bool a, bool b) {
+    InterlockedIncrement64(&g_cultureCalls);
+    InterlockedIncrement(&g_mutating);
+    g_setCulture(province, culture, a, b);
+    InterlockedExchange(&g_cultureDirty, 1);
+    InterlockedDecrement(&g_mutating);
+}
+
+void OwnerDetour(void* province, const void* params) {
+    InterlockedIncrement64(&g_ownerCalls);
+    InterlockedIncrement(&g_mutating);
+    g_setOwner(province, params);
+    InterlockedDecrement(&g_mutating);
+}
+
+void TagsDetour(void* state, void* first, void* second) {
+    InterlockedIncrement64(&g_tagCalls);
+    InterlockedIncrement(&g_mutating);
+    g_changeTags(state, first, second);
+    InterlockedExchange(&g_cultureDirty, 1);
+    InterlockedDecrement(&g_mutating);
+}
+
+// --- the counters' file ------------------------------------------------------------------------------------
+
+void WriteFile() {
+    const sb::Stats& s = EU4SB_KnowledgeIndexStats;
+    try {
+        const double ms = sb::TicksToMs(1);
+        std::ostringstream out;
+        out << "mode\trefreshes\trefreshes_bits\trefreshes_body\tto_game\tto_game_loading\tto_game_mutating"
+               "\tto_game_nested\tto_game_grant\tto_game_missing\tto_game_index\tto_game_off\tpairs\tpairs_answered"
+               "\tpairs_walked\tchecked\tmismatches\tdiff_culture\tdiff_core\tdiff_claim\tdiff_colony\tbits_disabled"
+               "\tbodies_trivial\tbodies_skipped\tbodies_checked\tbodies_whole\tbody_diffs\tbody_disabled\tcandidates"
+               "\tevaluations\tday_rebuilds\tsession_rebuilds\trefresh_ms\trefresh_game_ms\tbits_ms\tbuild_ms"
+               "\towner_changes\tculture_changes\ttag_switches\n"
+            << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << g_callsIndex << "\t" << g_callsBody
+            << "\t" << s.skips << "\t" << g_nativeLoading << "\t" << g_nativeMutating << "\t" << g_nativeNested << "\t"
+            << g_nativeGrant << "\t" << g_nativeMissing << "\t" << g_nativeIndex << "\t" << g_nativeOff << "\t" << g_pairs
+            << "\t" << s.hits << "\t" << s.misses << "\t" << s.verifications << "\t" << s.mismatches << "\t"
+            << g_diffCulture << "\t" << g_diffCore << "\t" << g_diffClaim << "\t" << g_diffColony << "\t" << g_bitsOff
+            << "\t" << g_bodyTrivial << "\t" << s.duplicateKeys << "\t" << g_bodyChecks << "\t" << g_bodyWhole << "\t"
+            << g_bodyDiffs << "\t" << g_bodyOff << "\t" << g_candidates << "\t" << g_evaluations << "\t"
+            << g_rebuildDays << "\t" << g_rebuildSessions << "\t" << g_ticksRefresh * ms << "\t"
+            << g_ticksRefreshNative * ms << "\t" << g_ticksBits * ms << "\t" << g_ticksBuild * ms << "\t" << g_ownerCalls
+            << "\t" << g_cultureCalls << "\t" << g_tagCalls << "\n";
+        sb::ReplaceFileWith(*g_dir + L"\\knowledge_index.tsv", out.str());
+    } catch (...) {
+    }
+}
+
+DWORD WINAPI WriterThread(void*) {
+    LONG64 written = -1;
+    for (;;) {
+        Sleep(kWriteEveryMs);
+        if (EU4SB_KnowledgeIndexStats.requests != written) {
+            written = EU4SB_KnowledgeIndexStats.requests;
+            WriteFile();
+        }
+    }
+}
+
+}  // namespace
+
+namespace sb {
+
+void NoteKnowledgeIndexSession() noexcept {
+    InterlockedIncrement(&g_session);
+    InterlockedExchange(&g_cultureDirty, 1);
+}
+
+bool InstallKnowledgeIndex(anvil::Host& host, Mode mode) {
+    if (mode == Mode::Off) return false;
+    g_verifyOnly = mode == Mode::Verify;
+    try {
+        g_dir = new std::wstring(host.data_dir().wstring());
+        g_index = new Index();
+    } catch (...) {
+        return false;
+    }
+    const auto V = [&host](const char* name) {
+        return static_cast<std::size_t>(host.value(sym::knowledge_refresh, name));
+    };
+    o.religion = V("religion_offset");
+    o.papacy = V("papacy_offset");
+    o.activeList = V("active_list_offset");
+    o.activeCount = V("active_count_offset");
+    o.rows = V("rows_offset");
+    o.capital = V("capital_offset");
+    o.rowFlags = V("row_flags_offset");
+    o.atWar = V("at_war_offset");
+    o.warSet = V("war_set_offset");
+    o.subsidyList = V("subsidy_list_offset");
+    o.subsidyCount = V("subsidy_count_offset");
+    o.list1590 = V("list_1590");
+    o.list1590Count = V("list_1590_count");
+    o.allyList = V("ally_list_offset");
+    o.allyCount = V("ally_count_offset");
+    o.list17a0 = V("list_17a0");
+    o.list17a0Count = V("list_17a0_count");
+    o.list1668 = V("list_1668");
+    o.list1668Count = V("list_1668_count");
+    o.coalitionTarget = V("coalition_target_offset");
+    o.marriageList = V("marriage_list_offset");
+    o.marriageCount = V("marriage_count_offset");
+    o.league = V("league_offset");
+    o.leagueSlot = V("league_active_slot");
+    o.set1720 = V("set_1720_offset");
+    o.set1738 = V("set_1738_offset");
+    o.rowBits = V("row_bits_offset");
+    o.owned = V("owned_offset");
+    o.ownedCount = V("owned_count_offset");
+    o.provinceSize = V("province_size");
+    o.provinces = V("provinces_offset");
+    o.primaryCulture = V("primary_culture_offset");
+    o.cultureGroup = V("culture_group_offset");
+    o.provinceCulture = V("province_culture_offset");
+    o.coresBegin = V("cores_begin_offset");
+    o.coresEnd = V("cores_end_offset");
+    o.tag = V("tag_offset");
+    o.claims = V("claims_offset");
+    o.colonialRegion = V("colonial_region_offset");
+    o.grants = V("grants_offset");
+    o.countryCount = V("country_count_offset");
+    o.staticData = static_cast<std::size_t>(host.value(sym::knowledge_adjacent, "static_offset"));
+    o.adjacencyBegin = static_cast<std::size_t>(host.value(sym::knowledge_adjacent, "adjacency_begin_offset"));
+    o.adjacencyEnd = static_cast<std::size_t>(host.value(sym::knowledge_adjacent, "adjacency_end_offset"));
+    o.owner = static_cast<std::size_t>(host.value(sym::knowledge_adjacent, "owner_offset"));
+    o.countryList = static_cast<std::size_t>(host.value(sym::knowledge_adjacent, "country_list_offset"));
+    o.overlord = static_cast<std::size_t>(host.value(sym::knowledge_adjacent, "overlord_offset"));
+    o.mapProvinces = static_cast<std::size_t>(host.value(sym::knowledge_map_province, "map_provinces_offset"));
+    o.coreList = static_cast<std::size_t>(host.value(sym::knowledge_core_lists, "core_list_offset"));
+    o.claimList = static_cast<std::size_t>(host.value(sym::knowledge_core_lists, "claim_list_offset"));
+    o.listNext = static_cast<std::size_t>(host.value(sym::knowledge_core_lists, "list_next_offset"));
+    o.provincePtrsBegin = static_cast<std::size_t>(host.value(sym::knowledge_core_lists, "province_ptrs_begin_offset"));
+    o.provincePtrsEnd = static_cast<std::size_t>(host.value(sym::knowledge_core_lists, "province_ptrs_end_offset"));
+    o.rowsEnd = static_cast<std::size_t>(host.value(sym::diplo_scan, "rows_end_offset"));
+    o.loader = static_cast<std::size_t>(host.value(sym::diplo_scan, "loader_offset"));
+    o.today = static_cast<std::size_t>(host.value(sym::knowledge_truce, "today_offset"));
+    o.start = static_cast<std::size_t>(host.value(sym::knowledge_truce, "start_offset"));
+    g_root = host.data(sym::game_root);
+    g_countryDb = host.data(sym::knowledge_country_db);
+    g_map = host.data(sym::knowledge_map);
+    g_topOverlord = host.function(sym::knowledge_top_overlord);
+    g_overseas = host.function(sym::knowledge_overseas);
+    g_adjacent = host.function(sym::knowledge_adjacent);
+    g_papacyData = host.function(sym::knowledge_papacy_data);
+    g_walkStart = reinterpret_cast<std::uintptr_t>(host.address(sym::knowledge_walk));
+    g_walkEnd = reinterpret_cast<std::uintptr_t>(host.address(sym::knowledge_walk_end));
+    Undo undo;
+    host.hook(g_cultureHook, sym::knowledge_set_culture, &CultureDetour);
+    undo.add(g_cultureHook);
+    g_setCulture = g_cultureHook.next_pointer();
+    host.hook(g_ownerHook, sym::knowledge_set_owner, &OwnerDetour);
+    undo.add(g_ownerHook);
+    g_setOwner = g_ownerHook.next_pointer();
+    host.hook(g_tagsHook, sym::knowledge_change_tags, &TagsDetour);
+    undo.add(g_tagsHook);
+    g_changeTags = g_tagsHook.next_pointer();
+    g_pairSite = host.mid_hook(sym::knowledge_pair, &AtPair);
+    undo.add(g_pairSite);
+    g_walkSite = host.mid_hook(sym::knowledge_walk, &AtWalk);
+    undo.add(g_walkSite);
+    g_doneSite = host.mid_hook(sym::knowledge_pairs_done, &AtPairsDone);
+    undo.add(g_doneSite);
+    host.hook(g_refreshHook, sym::knowledge_refresh, &RefreshDetour);
+    undo.add(g_refreshHook);
+    g_refresh = g_refreshHook.next_pointer();
+    undo.keep();
+    InterlockedExchange(&EU4SB_KnowledgeIndexStats.mode, g_verifyOnly ? 2 : 1);
+    InterlockedExchange(&EU4SB_KnowledgeIndexStats.initialized, 1);
+    HANDLE thread = CreateThread(nullptr, 0, WriterThread, nullptr, 0, nullptr);
+    if (thread != nullptr) {
+        SetThreadDescription(thread, L"bellows knowledge_index writer");
+        CloseHandle(thread);
+    }
+    Log(ANVIL_LOG_INFO, "knowledge_index: %s the knowledge refresh's walk and trivial pair bodies",
+        g_verifyOnly ? "checking" : "skipping");
+    return true;
+}
+
+}  // namespace sb

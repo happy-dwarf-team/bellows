@@ -162,6 +162,9 @@ struct Bellows : anvil::Plugin {
             Feature("conquer_scan", sb::InstallConquerScan, &cfg::conquer_scan_check),
             // prototype, off by default: hooks the entries of 0x2EE070 and 0xF01DC0.
             Feature("diplo_scan", sb::InstallDiploScan, &cfg::diplo_scan_check),
+            // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
+            // three sites in 0x93FE30.
+            Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -263,6 +266,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteRangeWitnessSession();
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
+            sb::NoteKnowledgeIndexSession();
         });
         // A frame also collects once enough was freed (a counter read otherwise), for a load without a session
         // event: anvil-game published none for a save loaded from the in-game menu before Anvil 1.5.2.

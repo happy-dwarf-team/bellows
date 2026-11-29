@@ -45,6 +45,7 @@ code only.
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences; Anbennar 521 → 256 µs a list (serial), base game 712 → 593 µs and 716 → 740 µs (pool), module clocks |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
+| `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
 
 The table's start-up modules are in the order they were ported; §6a has the
@@ -844,6 +845,65 @@ Anbennar and 0.1 s on the base game, small beside `conquer_scan`. The view's hoo
 one country with 5 set bits and a clear byte, cleared by the view: the reason the view's country is scanned by
 the game next. With that, a 1719 session with the view open on Poland for 61 days and on France for 60 more:
 12,194 scans, 11,353 skipped and checked, 0 set bits, 136 view updates, 11 bytes given back.
+
+### knowledge_index (simulation, prototype)
+
+The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
+country loses its last province) runs a block for each other living country C of the root's list (`+0x1D08`,
+count `+0x1D14`), except S itself, unset tags, kind 7 and the rebel, pirate and native tags. The block works on the
+relation row S→C (`S + 0x1510 + C.index * 72`): first the pair update `0x94152D..0x941DC7`, then a walk over all
+of C's provinces (`C + 0x1338`, count `+0x1344`) that leaves four bits in registers:
+
+- `r15b`: a province of C has a culture (`+0x440`) of the group (`+0x88`) of S's primary culture;
+- `cl`: S has a core on a province of C (S's tag among `+0x490..+0x498`);
+- `r9b`: S has a claim on a province of C (`+0x4C0`);
+- `r8b`: a colonial claim: an overseas province of C next to a province of S or of a subject of S (the top
+  overlord `0x3D7C00`, the distance test `0x9FABE0` twice, the neighbour test `0xA1D330`, the papal grants).
+
+At `0x941FD7` the game writes `row+0x45 = (old & 0xA3) | bits` from those registers and goes on.
+
+**Writers.** A scan of every instruction of `eu4.exe` that writes a province's `+0x440`, `+0x468`, `+0x490..+0x498`
+or `+0x4C0`, and of the functions that own them (29.11.2026):
+
+- culture `+0x440`: the province constructor, the save reader and `0xA15C60`, the only setter;
+- owner `+0x468`: the constructor, the province clear and `0xA00270`;
+- cores and claims: the setters keep each country's lists of the provinces it has a core on (`+0x1378`) and a
+  claim on (`+0x1390`) in step with the provinces, and the tag switch `0x763B70` rebuilds them from the provinces
+  (`0x2CE550`).
+
+**The bits.** The module gives the core and claim bits from the owners of the provinces in S's two lists, the
+culture bit from an index of the provinces by culture group, and the colony bit from the countries that own a
+neighbour of a province of S or of a country whose overlord is S, evaluated with the game's own functions above.
+The index is rebuilt once a game day, after `0xA15C60` or `0x763B70` ran, on a new session and when the province
+array moved; reading it takes a shared lock. A refresh goes to the game while a save loads (`+0x74C8`), while
+`0xA00270`, `0xA15C60` or `0x763B70` run, inside another refresh, when S has no primary culture or capital, and
+when S holds a papal colonial grant. A pair goes to the game when C has no capital and is not of kind 1, or when
+its colonial region's index is not among the grants. Otherwise the hook at `0x941DC7` puts the four bits in the
+registers and jumps to `0x941FD7`, so the game writes the row itself.
+
+**The pair update.** The pair update reads and writes much more than the row, but every branch of it is shut when:
+
+- the embargo bit (bit 1 of `+0x46`) is clear in the row and in the reverse row C→S;
+- the spy values (`+0x18`, int16) of both rows are below 100;
+- C is not at war in S's war set (`+0x15B8`, with C's `+0x289B`), nor in S's lists `+0x1608`, `+0x1590`,
+  `+0x1578`, `+0x17A0`, `+0x1668`, `+0x1560` or sets `+0x1720`, `+0x1738`, and S is not in C's `+0x17A0`;
+- S and C are not in coalitions against the same country (`0x2C6370`, `+0x18F8`), the row's diplomacy object (`row+0`) holds C in none of
+  its `+0x1A0`, `+0x1B8` and `+0x128` entries (`0xA69FF0`, `0xA6A1B0`, `0xA6ADE0`), and S's league (vtable slot
+  `0x40` of `+0x1948`) is not active with C in the same league;
+- the row's `+0x38` is before the year 2 (`0xCFD70`), `+0x25` is clear (`0xA758C0` is then false), bit 0 of
+  `+0x45` is clear and the last war (`+0x34`) is after today or not after the start date (the truce update
+  `0xA675B0` then changes nothing).
+
+Then the update only sets `+0x1C` (16 bits) to 0 and clears bits 5 and 7 of `+0x45`. The module tests these at
+`0x94152D`, does those two writes and jumps to the walk at `0x941DC7`. Nothing past the walk reads the stack the
+pair update writes.
+
+**Checks.** `"verify"` lets the game run every walk and pair update of every refresh the module would answer, and
+compares the four bits with the module's after each walk; for a pair update it would skip, it compares the row
+and the reverse row with a copy on which it did the two writes, and every 8th time both countries whole.
+`"on"` does this for every 256th refresh; after a difference in the bits every walk is the game's, and after one
+in a pair update every pair update. `knowledge_index.tsv` every 5 s; `knowledge_index_core.hpp` and its test hold
+what does not touch the game.
 
 ### save_compress (saving)
 
