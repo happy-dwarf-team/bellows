@@ -1,7 +1,8 @@
 // fixed_read: Parse against the game's 0x170F620 written out in C++ with the C runtime's sscanf, on fixed cases,
 // on every shape of the accepted subset and on random texts. With SB_FIXED_READ_CORPUS set to a file of tokens (one
 // per line, e.g. every number token of a mod set and its saves), each of them as well, with the times of both.
-// That the game reads the same values is a lab test ("verify"), not this one.
+// With SB_FIXED_READ_GAME_CORPUS set to the game's own answers of 0x170F620 (the lab runs the function on eu4.exe's
+// bytes under a CPU emulator, its sscanf and strstr included), GameRead and Parse are checked against those.
 #include "modules/fixed_read_core.hpp"
 
 #include <cassert>
@@ -128,6 +129,58 @@ void Corpus(const char* path) {
                 std::chrono::duration<double, std::nano>(t2 - t1).count() / n);
 }
 
+// The game's own answers (eu4-engine-lab scripts/fixed_read_corpus.py; the file comes from eu4.exe, so it is neither
+// here nor in CI). Line: kind, the text in hex (empty for the empty text), <returned 0|1>:<out as int32>, the out
+// value preset to 0x7EADBEEF before the call. Any other result (undef, fault:...) counts as a difference.
+std::string Unhex(const std::string& hex) {
+    std::string out;
+    for (std::size_t i = 0; i + 1 < hex.size(); i += 2) out.push_back(static_cast<char>(std::stoi(hex.substr(i, 2), nullptr, 16)));
+    return out;
+}
+
+void GameCorpus(const char* path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        std::fprintf(stderr, "game corpus %s: cannot open\n", path);
+        std::exit(1);
+    }
+    long cases = 0, referenceDiffers = 0, moduleDiffers = 0, answered = 0;
+    for (std::string line; std::getline(in, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        const std::size_t t1 = line.find('\t');
+        const std::size_t t2 = t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
+        if (t2 == std::string::npos) {
+            std::fprintf(stderr, "game corpus: line without three fields: %s\n", line.c_str());
+            std::exit(1);
+        }
+        ++cases;
+        const std::string text = Unhex(line.substr(t1 + 1, t2 - t1 - 1));
+        const std::string result = line.substr(t2 + 1);
+        const bool known = result.size() > 2 && (result[0] == '0' || result[0] == '1') && result[1] == ':';
+        const bool gameReturned = known && result[0] == '1';
+        const std::int32_t gameOut = known ? static_cast<std::int32_t>(std::stol(result.substr(2))) : 0;
+        std::int32_t out = 0x7EADBEEF;
+        const bool read = GameRead(text.c_str(), &out);
+        if (!known || read != gameReturned || out != gameOut) {
+            if (++referenceDiffers <= 5)
+                std::fprintf(stderr, "reference differs from the game: %s (reference %d:%d)\n", line.c_str(), read, out);
+        }
+        std::int32_t ours = 0;
+        if (sb::fixed_read::Parse(text.c_str(), ours)) {
+            ++answered;
+            if (!known || !gameReturned || ours != gameOut) {
+                if (++moduleDiffers <= 5)
+                    std::fprintf(stderr, "module differs from the game: %s (Parse %d)\n", line.c_str(), ours);
+            }
+        }
+    }
+    std::printf("game corpus: %ld texts; module answered %ld itself, left %ld to the game; "
+                "differences: reference %ld, module %ld\n",
+                cases, answered, cases - answered, referenceDiffers, moduleDiffers);
+    if (cases == 0 || referenceDiffers != 0 || moduleDiffers != 0) std::exit(1);
+}
+
 }  // namespace
 
 int main() {
@@ -195,6 +248,11 @@ int main() {
     assert(answered > 10000);
 
     if (const char* corpus = std::getenv("SB_FIXED_READ_CORPUS")) Corpus(corpus);
+    if (const char* corpus = std::getenv("SB_FIXED_READ_GAME_CORPUS"); corpus != nullptr && *corpus != '\0') {
+        GameCorpus(corpus);
+    } else {
+        std::printf("game corpus: skipped (SB_FIXED_READ_GAME_CORPUS not set)\n");
+    }
     std::printf("fixed_read: %d texts agree with the game's code\n", g_checked);
     return 0;
 }
