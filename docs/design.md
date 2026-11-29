@@ -738,7 +738,24 @@ adds the entries in that order. The lab's samples of a year at speed 5 put up to
 4.5 s a game year on Anbennar into this loop. For a province whose template is not land
 (`+0x28`, then `+0x228` bit 3) the value function returns 0 before it reads anything that
 changes during a game, so the module builds the list of land provinces once per province
-array and runs the game's item only for those, one of two ways:
+array. The value function's next tests also return 0 before it writes anything, and the
+module makes them itself for each call, on the calling thread, before it hands out any
+item (the conquer_value note in `plugin/symbols.toml` covers the 368 bytes they are in):
+
+- a province without a controller area (`+0x338` null);
+- a province of the strategy's own country (the tag index of the owner, `+0x468` bits
+  32–47, is the strategy's, `+0x1C` bits 32–47);
+- a province hidden from the strategy (bit 4 of `+0x959`), for a valid tag of a type other
+  than 7, whose discovery bitset (32-bit words at `[+0x5E0]`) lacks the tag index.
+
+The whole list stays empty, without a loop, for a strategy whose country is a free city
+(`0x40A790`) and that is not militarist (`0x99E40`), when the game state's per-tag array
+(`+0x1D48`…`+0x1D50`) is not empty and 0 for the strategy's tag: then every province that
+passes the tests above returns 0 at the free-city test. With that array empty or not 0 for
+the tag, a DLC test before it can give some provinces 200, and the module runs the loop.
+The two calls only read (the free-city test creates the game's empty government once for a
+country without one, as the game's own items would). It runs the game's item for the
+provinces left, one of two ways:
 
 - **serial:** a loop on the calling thread, in index order, with a software prefetch of
   the next provinces' first checks (the controller area `+0x338`, the owner `+0x468`, the
@@ -749,7 +766,7 @@ array and runs the game's item only for those, one of two ways:
   items (`serial_loop.cpp`): it sets the global "in a parallel loop" byte and, when the
   thread's random log is on, its collecting bit, and collects the log afterwards as the
   game does.
-- **pool:** the game's own parallel loop on an array of the land provinces. The
+- **pool:** the game's own parallel loop on an array of the provinces left. The
   function reads only the array's begin and end, and the item writes the position in the
   array it was given, which the module maps back to the province index afterwards; the
   mapping keeps the order, so the game's sort gives the same list.
@@ -761,10 +778,14 @@ each way's time per call, takes the cheaper and tries the other every 16th call
 (`WayChooser`). It redirects the conquest list's call of the parallel loop
 (`0x187B84`). Its check runs the game's loop into the game's buffer and both ways into
 scratch buffers, in turn which runs first, compares the sorted lists, checks that every
-left-out province is still not land, and keeps each loop's time by whether it ran first
+province left out of the land list is still not land (the per-call tests and the empty
+list are checked by the comparison itself: a province they left out with a value above 0
+would be in the game's list only), and keeps each loop's time by whether it ran first
 (a later loop finds the memory in the cache). In `"on"` it does that for every 256th
 call and goes back to the game's loop for good after a mismatch. `conquer_scan.tsv`
-every 5 s. `serial_loop_core.hpp` holds what does not touch the game; its test is
+every 5 s; its `prefiltered` column counts the land provinces the per-call tests left out
+of the unchecked calls, and `empty_lists` the unchecked calls answered without a loop.
+`serial_loop_core.hpp` holds what does not touch the game; its test is
 `tests/test_serial_loop.cpp`.
 
 Lab, game sessions with the check on (22.11.2026, one marked run each, normal Process Lasso rule, observe mode:
