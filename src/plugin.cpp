@@ -163,6 +163,8 @@ struct Bellows : anvil::Plugin {
             Feature("conquer_scan", sb::InstallConquerScan, &cfg::conquer_scan_check),
             // prototype, off by default: hooks the entries of 0x2EE070 and 0xF01DC0.
             Feature("diplo_scan", sb::InstallDiploScan, &cfg::diplo_scan_check),
+            // prototype, off by default: redirects four calls in 0x2F36C0.
+            Feature("relation_month", sb::InstallRelationMonth, &cfg::relation_month_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),

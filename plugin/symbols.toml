@@ -1542,3 +1542,262 @@ size = 58
 rva = 0xF00570
 sha256 = "75F8ECA67D8E4890F6AD3982CF00D5DF29449EA7C13852321CB95F40DA116CF1"
 size = 58
+
+# --- relation_month (prototype, off by default) -------------------------------------------
+# Under the monthly country update 0x2F36C0: the loop over the country's 72-byte relation rows (truce update,
+# spy-network decay, timed opinions) and the loop over every country (expirations, casus belli expirations).
+# The module answers the calls that would write nothing; the whole loop body, the functions' tests it
+# repeats and their early returns are verified here.
+
+[symbol.relation_row_call]
+memory = "code"
+values.timed_count_offset = { at = 0x50, size = 1, is = 0x14 }
+note = "0x2F36C0, the loop over the country's relation rows: row = 0xC9CC0(rows, i) (row = *rows + 72 i); if null, on to the next row; else 0xA675B0(row), 0xA67550(row), then the timed-opinion list 0xA70000(row) and, while its count (+0x14) is above 0, its expired entries removed; the loop's end. Redirected: the module's accessor answers null for a row on which none of the three does anything"
+
+[symbol.relation_row_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F40E9
+sha256 = "097718218194BEF9565CAB5066BB92B9A36915E21CAB4C9035123A5CDD884616"
+size = 302
+
+[symbol.relation_row_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F4099
+sha256 = "13B79D02E0BAD4AC972EAFE8A33E49590D100011BA41143297CB29D9D03B30D7"
+size = 302
+
+[symbol.relation_row_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F4099
+sha256 = "13B79D02E0BAD4AC972EAFE8A33E49590D100011BA41143297CB29D9D03B30D7"
+size = 302
+
+[symbol.relation_truce_call]
+memory = "code"
+note = "0x2F36C0: the call of 0xA675B0 (the truce update) for a row of the same loop"
+
+[symbol.relation_truce_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F4106
+sha256 = "9E8AE70E71AC1F249DAE29A0D5628B8C642BE9CC3A22310BF72A1DA48418D667"
+size = 5
+
+[symbol.relation_truce_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F40B6
+sha256 = "04AA701499521D55E26B98401A7560FEB73D94F16F8E3257C2948472E17B2AAA"
+size = 5
+
+[symbol.relation_truce_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F40B6
+sha256 = "04AA701499521D55E26B98401A7560FEB73D94F16F8E3257C2948472E17B2AAA"
+size = 5
+
+[symbol.relation_expire_call]
+memory = "code"
+note = "0x2F36C0, the loop over every country: the call of 0xA6BEE0(row, alive) for a country that is not skipped as undiscovered; alive is 0 for a country without provinces"
+
+[symbol.relation_expire_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F408E
+sha256 = "BB79815C50B70D4E07D648AF8BD6E48F6AFD4B618CA0F06888F47E1F4F20407D"
+size = 5
+
+[symbol.relation_expire_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F403E
+sha256 = "32D12FB7A3EE0C8461D2195EB5AEFFA28E7EF79859C8A5DFF2E55E213DED3132"
+size = 5
+
+[symbol.relation_expire_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F403E
+sha256 = "32D12FB7A3EE0C8461D2195EB5AEFFA28E7EF79859C8A5DFF2E55E213DED3132"
+size = 5
+
+[symbol.relation_cb_call]
+memory = "code"
+note = "0x2F36C0, the same loop: the call of 0xA6BCF0(row) for a country that has not discovered this one"
+
+[symbol.relation_cb_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F4051
+sha256 = "2B1130A804A6D8A58D97112ADA228700350DFD41AD69D142D20A1AD7875E050F"
+size = 5
+
+[symbol.relation_cb_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F4001
+sha256 = "089B8862CE2DA022BBD4C812DDB447DF3C6A25A29E4442B5E6E3991499C36167"
+size = 5
+
+[symbol.relation_cb_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F4001
+sha256 = "089B8862CE2DA022BBD4C812DDB447DF3C6A25A29E4442B5E6E3991499C36167"
+size = 5
+
+[symbol.relation_truce]
+memory = "code"
+signature = "void (void* row)"
+values.truce_flags_offset = { at = 0x23, size = 1, is = 0x45 }
+values.truce_mask = { at = 0x2B, size = 1, is = 0x1 }
+values.target_tag_offset = { at = 0x32, size = 1, is = 0x10 }
+values.last_war_offset = { at = 0x63, size = 1, is = 0x34 }
+values.relation_game_state = { at = 0x67, rip_relative = 0x6B, type = "const unsigned char* const" }
+values.current_date_offset = { at = 0x6D, size = 4, is = 0x1DD0 }
+values.relation_unset_date = { at = 0x7B, rip_relative = 0x7F, type = "const int" }
+values.start_date_offset = { at = 0x87, size = 4, is = 0x1DD4 }
+values.relation_country_db = { at = 0xDC, rip_relative = 0xE0, type = "const unsigned char* const" }
+values.country_list_offset = { at = 0xF4, size = 4, is = 0x118 }
+values.dirty_offset = { at = 0xFE, size = 4, is = 0x2884 }
+note = "the truce update of a relation row, whole function. With bit 0 of +0x45 clear, it writes +0x45 back unchanged and returns when the last war (+0x34) is after the current date (state +0x1DD0), the current date is the unset date, or the last war is not after the start date (state +0x1DD4); only between those dates does it compute a truce end, which can set the bit or +0x44"
+
+[symbol.relation_truce.build."eu4-1.37.5-steam-win64"]
+rva = 0xA675B0
+sha256 = "7DA424BD88AF0DE0320DE17D6EE144A70228FACB69D8677D1ED2A64312EF3C91"
+size = 4135
+
+[symbol.relation_truce.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA66570
+sha256 = "F00FDB1C86A6F8D5B10C8A7B98AF34E9DF7B748E319BF7662254126A87B48DA5"
+size = 4135
+
+[symbol.relation_truce.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA66570
+sha256 = "F00FDB1C86A6F8D5B10C8A7B98AF34E9DF7B748E319BF7662254126A87B48DA5"
+size = 4135
+
+[symbol.relation_spy_network]
+memory = "code"
+signature = "void (void* row)"
+values.spy_flags_offset = { at = 2, size = 1, is = 0x46 }
+values.spy_build_mask = { at = 3, size = 1, is = 0x8 }
+values.spy_offset = { at = 0xD, size = 1, is = 0x18 }
+note = "the monthly decay of a row's spy network (int16 +0x18), skipped while bit 3 of +0x46 is set; no write when the network is 0 or less"
+
+[symbol.relation_spy_network.build."eu4-1.37.5-steam-win64"]
+rva = 0xA67550
+sha256 = "8C8F37D53595E33C3860CDCF081D9884EDCB1952C95C1D7852238FC3B6E4350F"
+size = 81
+
+[symbol.relation_spy_network.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA66510
+sha256 = "9EF79C19C44AC69E60B488ACF83021715E4E35268EE77A739E295F35066D8615"
+size = 81
+
+[symbol.relation_spy_network.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA66510
+sha256 = "9EF79C19C44AC69E60B488ACF83021715E4E35268EE77A739E295F35066D8615"
+size = 81
+
+[symbol.relation_timed_opinions]
+memory = "code"
+signature = "void* (void* row)"
+note = "the timed-opinion list of a row: the diplomacy's (*row) per-target list (+0x308, count +0x314, 24 B) when it is not empty, otherwise the diplomacy's own list at +0x318"
+
+[symbol.relation_timed_opinions.build."eu4-1.37.5-steam-win64"]
+rva = 0xA70000
+sha256 = "2EC071CD66F761949280F78D1C953B3D58E5E62B2A2FCEBBBA2A835CBF5262C4"
+size = 57
+
+[symbol.relation_timed_opinions.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA6EF80
+sha256 = "2EC071CD66F761949280F78D1C953B3D58E5E62B2A2FCEBBBA2A835CBF5262C4"
+size = 57
+
+[symbol.relation_timed_opinions.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA6EF80
+sha256 = "2EC071CD66F761949280F78D1C953B3D58E5E62B2A2FCEBBBA2A835CBF5262C4"
+size = 57
+
+[symbol.relation_expirations]
+memory = "code"
+signature = "void (void* row, uint8_t alive)"
+values.reparations_offset = { at = 0x38, size = 4, is = 0x98 }
+values.reparations_count_offset = { at = 0x3F, size = 4, is = 0xA4 }
+note = "the expirations of a relation row, to the test of alive: the diplomacy's (*row) 16-byte entries at +0x98 (count +0xA4) are searched for the target's index; the first match's object, if not null, gets two virtual calls; with alive 0 the function then returns (relation_expirations_exit)"
+
+[symbol.relation_expirations.build."eu4-1.37.5-steam-win64"]
+rva = 0xA6BEE0
+sha256 = "FD8013E87B87BA25C82E0C7A67011ADBD7BEA421D19AE687E4474C48F67FC5C1"
+size = 214
+
+[symbol.relation_expirations.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA6AEA0
+sha256 = "D2D84D560D399CD0A57F3779B96795E80479B38649DE0936C264AC67A5D7AA55"
+size = 214
+
+[symbol.relation_expirations.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA6AEA0
+sha256 = "D2D84D560D399CD0A57F3779B96795E80479B38649DE0936C264AC67A5D7AA55"
+size = 214
+
+[symbol.relation_expirations_exit]
+memory = "code"
+note = "the return of 0xA6BEE0 that alive = 0 jumps to: the epilogue only"
+
+[symbol.relation_expirations_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0xA6F395
+sha256 = "E6B7DEA40C4A26D8C4585704FBE9DE62996E994DB8AB4E74E548E4A26506FD77"
+size = 20
+
+[symbol.relation_expirations_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA6E313
+sha256 = "A674FC3C6E1C77A8D9440CD001C867DEDAE5517EF96BB2FE6334325995A61781"
+size = 20
+
+[symbol.relation_expirations_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA6E313
+sha256 = "A674FC3C6E1C77A8D9440CD001C867DEDAE5517EF96BB2FE6334325995A61781"
+size = 20
+
+[symbol.relation_cb_expirations]
+memory = "code"
+signature = "void (void* row)"
+note = "the casus belli expirations of a row, to the test of 0x28CAE0(*row, row+0x10): false returns at once (relation_cb_exit)"
+
+[symbol.relation_cb_expirations.build."eu4-1.37.5-steam-win64"]
+rva = 0xA6BCF0
+sha256 = "5DE73DDE12BDB172627F837A51AF523CFB257BC95374E95A7EAF161D92F500A7"
+size = 32
+
+[symbol.relation_cb_expirations.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA6ACB0
+sha256 = "EFF3271543A04EE73D050C51111267A1A130153ECCC18C0D13BD395753705D48"
+size = 32
+
+[symbol.relation_cb_expirations.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA6ACB0
+sha256 = "EFF3271543A04EE73D050C51111267A1A130153ECCC18C0D13BD395753705D48"
+size = 32
+
+[symbol.relation_cb_exit]
+memory = "code"
+note = "the return of 0xA6BCF0 when the diplomacy has no casus belli on the target: the epilogue only"
+
+[symbol.relation_cb_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0xA6BED1
+sha256 = "9667A65FA9FCD422997054C459D7DC5EF772CAF643D2919BA96DED1B69752224"
+size = 6
+
+[symbol.relation_cb_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA6AE91
+sha256 = "9667A65FA9FCD422997054C459D7DC5EF772CAF643D2919BA96DED1B69752224"
+size = 6
+
+[symbol.relation_cb_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA6AE91
+sha256 = "9667A65FA9FCD422997054C459D7DC5EF772CAF643D2919BA96DED1B69752224"
+size = 6
+
+[symbol.relation_has_cb]
+memory = "code"
+signature = "uint8_t (void* diplomacy, uint64_t tag)"
+values.cb_map_head_offset = { at = 0x65, size = 4, is = 0x338 }
+note = "whether the diplomacy's casus belli map (an unordered map: list head +0x338, size +0x340, buckets +0x348, mask +0x360) holds the target's index with a non-empty list"
+
+[symbol.relation_has_cb.build."eu4-1.37.5-steam-win64"]
+rva = 0x28CAE0
+sha256 = "D65CABE1204F4BA5FBE5D7B2871958FBBE25FBA8B7617752FFE3726DC6CD7749"
+size = 172
+
+[symbol.relation_has_cb.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x28CA90
+sha256 = "D65CABE1204F4BA5FBE5D7B2871958FBBE25FBA8B7617752FFE3726DC6CD7749"
+size = 172
+
+[symbol.relation_has_cb.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x28CA90
+sha256 = "D65CABE1204F4BA5FBE5D7B2871958FBBE25FBA8B7617752FFE3726DC6CD7749"
+size = 172
+
