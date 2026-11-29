@@ -7,8 +7,11 @@
 #include "../src/modules/metascript_subst.cpp"
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <deque>
+#include <fstream>
 #include <random>
+#include <sstream>
 #include <stdexcept>
 
 namespace {
@@ -80,6 +83,7 @@ void MockOriginal(void*, void* textPtr, void* argsPtr, void* tokensPtr) {
     auto& text = *static_cast<MsString*>(textPtr);
     auto& args = *static_cast<Vec<Arg>*>(argsPtr);
     auto& tokens = *static_cast<Vec<Token>*>(tokensPtr);
+    if (tokens.items.empty()) return;  // no token: the text is not reassigned, so a NUL in it stays
     std::string current = Get(text);
     for (int i = static_cast<int>(tokens.items.size()) - 1; i >= 0; --i) {
         const Token& t = tokens.items[static_cast<std::size_t>(i)];
@@ -162,6 +166,130 @@ std::string RunModule(Case& c) {
     Set(text, c.text);
     SB_MetascriptSubst(nullptr, &text, c.args.bytes, c.tokens.bytes);
     return Get(text);
+}
+
+// The game's own answers: a corpus the lab writes by running 0xDB1800 itself under a CPU emulator
+// (eu4-engine-lab scripts/metascript_corpus.py). BELLOWS_METASCRIPT_CORPUS names the file; without it
+// this part is skipped (the corpus comes from eu4.exe, so it is neither here nor in CI).
+// Line: kind, text, args (key:value,... or -), tokens (name:start:end,... or -), ok:<text> | throw:<kind>;
+// every string in hex.
+std::string Unhex(const std::string& hex) {
+    std::string out;
+    for (std::size_t i = 0; i + 1 < hex.size(); i += 2) out.push_back(static_cast<char>(std::stoi(hex.substr(i, 2), nullptr, 16)));
+    return out;
+}
+
+std::vector<std::string> Split(const std::string& s, char sep) {
+    std::vector<std::string> parts;
+    std::string part;
+    std::istringstream in(s);
+    while (std::getline(in, part, sep)) parts.push_back(part);
+    if (!s.empty() && s.back() == sep) parts.emplace_back();
+    return parts;
+}
+
+struct CorpusCase {
+    std::string kind;
+    Case c;
+    bool throws = false;
+    std::string expected;
+};
+
+CorpusCase ParseCorpusLine(const std::string& line) {
+    const std::vector<std::string> f = Split(line, '\t');
+    if (f.size() != 5) throw std::runtime_error("corpus line with " + std::to_string(f.size()) + " fields");
+    CorpusCase cc;
+    cc.kind = f[0];
+    cc.c.text = Unhex(f[1]);
+    if (f[2] != "-") {
+        for (const std::string& item : Split(f[2], ',')) {
+            const std::vector<std::string> kv = Split(item, ':');
+            Arg a;
+            Set(a.key, Unhex(kv.at(0)));
+            Set(a.value, Unhex(kv.at(1)));
+            cc.c.args.items.push_back(a);
+        }
+    }
+    if (f[3] != "-") {
+        for (const std::string& item : Split(f[3], ',')) {
+            const std::vector<std::string> nse = Split(item, ':');
+            Token t;
+            Set(t.name, Unhex(nse.at(0)));
+            t.start = std::stoi(nse.at(1));
+            t.end = std::stoi(nse.at(2));
+            cc.c.tokens.items.push_back(t);
+        }
+    }
+    cc.c.args.Sync();
+    cc.c.tokens.Sync();
+    if (f[4].rfind("ok:", 0) == 0) {
+        cc.expected = Unhex(f[4].substr(3));
+    } else if (f[4] == "throw:out_of_range") {
+        cc.throws = true;
+    } else {
+        throw std::runtime_error("corpus result " + f[4]);
+    }
+    return cc;
+}
+
+const CorpusCase* g_corpusCase = nullptr;
+
+// The original, answered from the corpus: the game's text, or its exception.
+void CorpusOriginal(void*, void* text, void*, void*) {
+    ++g_originalCalls;
+    if (g_corpusCase->throws) throw std::out_of_range("game: suffix out of range");
+    Set(*static_cast<MsString*>(text), g_corpusCase->expected);
+}
+
+// Every case: the reference agrees with the game; the module, asked without a sampled comparison,
+// gives the game's text itself or leaves the case to the original (which then throws where the game does).
+void CheckCorpus(const char* path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        std::fprintf(stderr, "corpus %s: cannot open\n", path);
+        std::exit(1);
+    }
+    int cases = 0, referenceDiffers = 0, moduleDiffers = 0, answered = 0, deferred = 0;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        const CorpusCase cc = ParseCorpusLine(line);
+        ++cases;
+        bool referenceThrows = false;
+        std::string reference;
+        try {
+            reference = RunOriginal(cc.c);
+        } catch (const std::out_of_range&) {
+            referenceThrows = true;
+        }
+        if (referenceThrows != cc.throws || (!cc.throws && reference != cc.expected)) {
+            if (++referenceDiffers <= 5) std::fprintf(stderr, "reference differs from the game: %s\n", line.c_str());
+        }
+        g_original = &CorpusOriginal;
+        g_corpusCase = &cc;
+        g_verifyOnly = false;
+        g_sequence = 2;  // the next call is not one of the sampled comparisons
+        const LONG64 skips = S(&EU4SB_MetascriptStats.skips);
+        Case c = cc.c;
+        bool moduleThrows = false;
+        std::string result;
+        try {
+            result = RunModule(c);
+        } catch (const std::out_of_range&) {
+            moduleThrows = true;
+        }
+        const bool skipped = S(&EU4SB_MetascriptStats.skips) != skips;
+        (skipped ? deferred : answered) += 1;
+        if (moduleThrows != cc.throws || (!cc.throws && result != cc.expected)) {
+            if (++moduleDiffers <= 5) std::fprintf(stderr, "module differs from the game: %s\n", line.c_str());
+        }
+        g_original = &MockOriginal;
+    }
+    std::printf("game corpus: %d cases; module answered %d itself, left %d to the original; "
+                "differences: reference %d, module %d\n",
+                cases, answered, deferred, referenceDiffers, moduleDiffers);
+    assert(cases > 0 && referenceDiffers == 0 && moduleDiffers == 0);
 }
 
 }  // namespace
@@ -273,6 +401,14 @@ int main() {
         Case c = Random(rng);
         assert(RunModule(c) == RunOriginal(c));
         assert(S(&EU4SB_MetascriptStats.readyDisabled) == 1 && S(&EU4SB_MetascriptStats.skips) == 1);
+    }
+
+    if (const char* corpus = std::getenv("BELLOWS_METASCRIPT_CORPUS"); corpus != nullptr && *corpus != '\0') {
+        ResetStats();
+        ready = 0;
+        CheckCorpus(corpus);
+    } else {
+        std::printf("game corpus: skipped (BELLOWS_METASCRIPT_CORPUS not set)\n");
     }
     std::printf("metascript substitution fixture ok\n");
     return 0;
