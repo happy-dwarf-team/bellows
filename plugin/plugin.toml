@@ -218,6 +218,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "relation_month"
+name = "Monthly relation updates"
+description = "Prototype: skips the monthly relation updates that would change nothing. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_flag_index"
 name = "Province flag index"
 description = "Prototype: province walks led by a flag test visit only the provinces that may hold it. Same results."

@@ -45,6 +45,7 @@ code only.
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences; Anbennar 521 → 256 µs a list (serial), base game 712 → 593 µs and 716 → 740 µs (pool), module clocks |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
+| `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
 
@@ -845,6 +846,86 @@ Anbennar and 0.1 s on the base game, small beside `conquer_scan`. The view's hoo
 one country with 5 set bits and a clear byte, cleared by the view: the reason the view's country is scanned by
 the game next. With that, a 1719 session with the view open on Poland for 61 days and on France for 60 more:
 12,194 scans, 11,353 skipped and checked, 0 set bits, 136 view updates, 11 bytes given back.
+
+### relation_month (simulation, prototype)
+
+The monthly update of a country (`0x2F36C0`) runs in the serial country loop for every country once a month. A
+living country first walks every country (loop 1, `0x2F3F20` to `0x2F40A5`) and calls, per target, either the
+expirations of the row (`0xA6BEE0`, with "alive" = the target owns provinces or is of type 7) or, for a target that
+tracks discovery and has not discovered it, the casus belli expirations (`0xA6BCF0`). Then it walks its own
+relation rows (loop 2, `0x2F40B4` to `0x2F4217`; 72 bytes, one per tag: about 1,900 on Anbennar) and for each row
+calls the truce update (`0xA675B0`), the spy network decay (`0xA67550`) and, while the count read at its start is
+above 0, the expiry of the timed opinions in the list `0xA70000` returns. That is about 3.5 million targets and as
+many rows a month on Anbennar. Around each callee the loops call small helpers: up to ten per target in loop 1
+(iterator compare and dereference, the tag tests `0xCFFF0` and `0x985B0`, the row accessor `0xC9CC0`, the
+discovery tests `0x985C0`, `0x985D0`, `0x985E0`, `0xC62E0`, the increment) and four row accessors, the list getter
+and the size call `0x190C90` per row in loop 2.
+
+What each callee writes, from its code (Steam and both GOG builds, compared instruction by instruction):
+
+- truce update: with bit 0 of `+0x45` clear it writes only when the last war (`+0x34`) lies after the start date
+  (game state `+0x1DD4`) and not after today (`+0x1DD0`), and today is not the unset date: then it may set the
+  truce's end and its bit, the "changed" bit and the owner's `+0x2884`. With the bit set it may end the truce;
+- spy decay: returns at once when bit 3 of `+0x46` is set (a network being built) or the network (`int16 +0x18`)
+  is 0 or less;
+- expirations with "alive" = 0: searches the diplomacy's 16-byte list of war reparations (`+0x98`, count
+  `+0xA4`) for the target, makes two virtual calls on the first match's object if it has one, and returns
+  (`0xA6F395`). With no match, or a match without an object, it writes nothing. With "alive" = 1 it does much more
+  and is always called;
+- casus belli expirations: return at once (`0xA6BED1`) when the lookup `0x28CAE0` finds no casus belli on the
+  target: an FNV-1a hash of the target's index, its bucket in the map at diplomacy `+0x338`, a walk of the bucket,
+  and the node's list count `+0x28` above 0.
+
+The module replaces the first instructions of each loop (`replace_block` on `0x2F3F20` and `0x2F40B4`, once per
+country and loop) with its own copy of the loop (`relation_month_core.hpp`) and resumes where the game's loop ends,
+with the registers and frame slots the game's loop leaves. The copy makes every call of the game's loop in the
+game's order, with the helpers inlined and each row fetched again before every call as the game does, and leaves
+out only:
+
+- the truce update when its tests above return, and the spy decay when its do;
+- the casus belli expirations when the lookup would find no casus belli, answered from marks;
+- the expirations with "alive" = 0 when the first reparations entry for the target has no object, from marks.
+
+The marks are arrays by country index stamped with an epoch: one walk of the casus belli map's node list, or of
+the reparations list, answers every target of the country at once, as the game's searches would (of equal keys the
+lookup finds the last in list order, the search the first entry). They are forgotten at every entry and after
+every call of the game the copy makes in loop 1, so no claim about what those calls write is needed: `0xA6BEE0`
+makes virtual calls whose targets are not known statically, and any call may change either list. The timed-opinion
+loop and its removals (`0xA6FFE0`) run as in the game. `symbols.toml` pins both loops whole, every helper the copy
+inlines, the first tests of each callee and the returns they reach, per build with SHA-256.
+
+`"verify"` makes every call the game makes, the left-out ones too, in the same place, and checks each left-out one:
+the game must write nothing the module can see (the row's 72 bytes, both countries' `+0x2884`, the reparations list
+and the casus belli map of the row's diplomacy), and the marks must give the game's own answers (`0x28CAE0` and the
+reparations search). It also calls every helper the copy inlines and goes on with the helper's answer, counting each
+difference. `"on"` checks every 256th left-out call of each kind the same way and, after a difference, makes every
+call from then on and leaves both loops to the game from the next country. `relation_month.tsv` every 5 s.
+
+Offline, `tests/test_relation_month.cpp` reads a corpus made by running the game's own code under an emulator (the
+lab's `relation_month_corpus.py`, outside this repository): the game's loop 1 and loop 2 on synthetic countries,
+rows and timed-opinion lists, with stubs for the five callees that record each call and make writes of their own
+(the removal of a timed opinion, fields the loop reads next, a moved row array); the copies must make the same
+calls with the same arguments in the same order and leave the same registers and frame slots. Each rule is checked
+against the real callee on synthetic input: the truce update and the spy decay must change no byte, the casus belli
+lookup on synthetic maps with the game's bucket layout must give the marks' answers, and the expirations with
+"alive" = 0 must make no virtual call. Without the corpus (CI) that part is skipped.
+
+In the game (Steam 1.37.5, 30 November 2026): `"verify"` over 14 months each of Anbennar, Ante Bellum and the base
+game found 0 differences in 326 million checked left-out calls, 0 helper differences and no mark fallback. In an
+interleaved off/on series of 3 + 3 runs on Anbennar (one year at speed 5), the 1st of the month took a median of
+640 ms with the module and 663 ms without it (−3.5 %, every on run below every off run). Over the year days/s did
+not change measurably (6.753 against 6.744, within the runs' spread). Ante Bellum and the base game were not
+measured for speed.
+
+The trust update of a pair (`0x2F9C50`, called for every country of the container from the same monthly update)
+was read for a no-op exit too and has none cheaper than itself: every test it makes reads the trust of the row of
+this country in the other country's relations, a column walk through about 260 MB on Anbennar, which is where its
+time goes. It is left as it is.
+
+The first version of the module (bellows#277 before the copies) kept the game's loops and answered at four call
+sites. It was exact (0 differences in about 157 million checked calls) but not faster: a left-out row still took
+the jump to the module, the accessor, the list getter and the game's index store and size call, so it removed five
+of a row's eight calls and added about as much, and the first loop's exits removed only the callee's call.
 
 ### province_flag_index (simulation, prototype)
 

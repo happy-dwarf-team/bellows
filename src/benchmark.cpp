@@ -45,10 +45,11 @@ constexpr Counter kCounters[] = {
 };
 
 // The report's 128 fields are nearly gone: a diagnostic, off for every player, gets no mode field, and neither
-// does a prototype that is off by default (conquer_scan, diplo_scan, fixed_read, province_flag_index).
+// does a prototype that is off by default (conquer_scan, diplo_scan, relation_month, fixed_read,
+// province_flag_index).
 constexpr const char* kDiagnostics[] = {"zip_profile",  "token_dict_profile", "range_profile", "tick_profile",
                                         "army_search_profile", "score_probe", "monthly_probe", "conquer_scan",
-                                        "diplo_scan", "fixed_read", "province_flag_index"};
+                                        "diplo_scan", "relation_month", "fixed_read", "province_flag_index"};
 
 bool IsDiagnostic(const char* module) {
     for (const char* name : kDiagnostics) {
