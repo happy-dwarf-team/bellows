@@ -891,8 +891,25 @@ depth > 0. A sampled profile of an off run (wall-time samples of the main thread
 2 January in `0xD7CE90`, 32% in the allocator under it and 14% in `0x1FD1A0`. In one earlier batch the
 autosaves of 1.1.1361 of two off and two first-version runs were byte for byte the same apart from
 `campaign_id` and `campaign_length`, which differ between every two sessions (off against off as well); in the batch of the table the runs part from about
-1 December 1360 in every setting, off against off as well, so its saves show nothing either way. A series of
-this version (one hook) is pending.
+1 December 1360 in every setting, off against off as well, so its saves show nothing either way.
+
+A second batch under the same conditions measured this version, with the index-bypassed build as a control
+(three interleaved runs a setting, median (range)):
+
+| Setting | 2 Jan 1360 | 1 Feb 1360 | 2 Jan 1361 | Year (366 days) |
+| --- | ---: | ---: | ---: | ---: |
+| off | 12.74 s (12.72–12.89) | 4.64 s (4.60–4.73) | 13.43 s (13.40–13.60) | 93.1 s (91.3–100.8) |
+| this version | 8.29 s (7.90–9.06) | 4.16 s (3.98–4.23) | 8.52 s (8.41–8.63) | 91.3 s (90.5–94.4) |
+| index bypassed | 8.38 s (8.22–9.14) | 4.01 s (3.94–4.11) | 8.82 s (8.74–8.86) | 86.3 s (82.5–90.8) |
+
+On the pulse days this version and off do not overlap (2 January −35%, 2 January 1361 −37%, 1 February −10%), and
+this version is as fast as the bypassed build. The year's totals overlap in this batch (off 91.3–100.8 s), so it
+does not settle the gain over the whole year. `"verify"` of this version over the year: 208 million reads for a
+scope compared, 0 differences; 2,675 reads had no owner, and the reads at depth > 0 (6.6 million) and on other
+threads went to the game's function. In `"on"` each run made 0.21 million sampled checks, with 0 differences, and
+never turned itself off. The three off runs and one bypassed run end in the same 1.1.1361 save apart from
+`campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
+as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
 
 ### save_compress (saving)
 
