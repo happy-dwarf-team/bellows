@@ -43,7 +43,7 @@ code only.
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
-| `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
+| `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
@@ -819,7 +819,9 @@ A longer `"on"` session on Anbennar (the same build and save, 11.11.1444 to 2.3.
 Lab, the per-call tests and the empty list (29.11.2026, Steam 1.37.5, normal Process Lasso rule, not SIMULATION
 conditions; the lab's native drive at speed 5, no input in the measured span). With every call checked: 0
 differences in 6,086 lists on Anbennar (11.11.1444 to 11.1.1446), 2,086 on Ante Bellum (11.11.1444 to 11.11.1445)
-and 135 on the base game (17.3.1719 to 17.3.1720). Interleaved against the module without them (before, after,
+and 135 on the base game (17.3.1719 to 17.3.1720); again on 30.11 with the tests counted in the checked calls
+(they left out 81–93% of the land candidates on the mod sets and 25% on the base game): 0 differences in 1,843
+lists on M&T (1.1.1360 to 1.1.1361), 6,067 on Anbennar, 2,055 on Ante Bellum and 130 on the base game. Interleaved against the module without them (before, after,
 after, before, before, after; one game year each, 3 runs an arm, 2 for the base game's "after"), medians:
 
 | | Loop a list, before → after | Loop a game year | Land candidates left out | Empty lists a year | Days/s before (range) | Days/s after (range) |
@@ -827,13 +829,14 @@ after, before, before, after; one game year each, 3 runs an arm, 2 for the base 
 | Anbennar | 291 → 181 µs | 1.51 → 0.96 s | 92% | 67–76 | 6.52 (5.62–7.39) | 7.02 (6.97–7.54) |
 | Ante Bellum | 281 → 222 µs | 0.58 → 0.46 s | 84% | 28–37 | 12.67 (11.88–13.49) | 11.42 (10.15–13.25) |
 | Base game | 724 → 736 µs | 0.10 → 0.09 s | 25% | 4 | 3.88 (3.48–4.47) | 3.98 (3.95–4.01) |
+| M&T (30.11) | 409 → 266 µs | 0.63 → 0.27 s | 80% | 33–44 | 5.25 (5.22–5.54) | 5.48 (5.43–5.67) |
 
-By the module's clocks the tests save about 0.55 s a game year on Anbennar and 0.13 s on Ante Bellum; the base
-game's few lists go deep and keep their time. The days/s ranges overlap on every set: the game reseeds its AI at
+By the module's clocks the tests save about 0.55 s a game year on Anbennar, 0.37 s on M&T and 0.13 s on Ante Bellum; the base
+game's few lists go deep and keep their time. The days/s ranges overlap or touch on every set: the game reseeds its AI at
 load, so runs of one arm play different years (their list counts differ by up to 15%), and the spread between them
 is ten or more times the saving. With most candidates left out, the chooser moved from the serial loop (before:
 4,870 of Anbennar's 5,175 lists) to the pool on the short array (after: 5,493 of 5,836). Not measured: SIMULATION
-conditions, M&T.
+conditions.
 
 The same one-thread loop for the opinion row of the country's opinion cache update (`0x38B1F0`, item `0x432E70`) was
 tried in the same sessions and dropped: the same values (9,771 rows, 0 differences), faster on the base game
