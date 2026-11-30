@@ -12,10 +12,10 @@
 // itself treats as equal share an entry). A miss calls the original and
 // stores its answer.
 //
-// The tree only grows: "get or add" (0x170D410) inserts a word and then, in
-// the same call, appends it to the run-time token vector (0x242B8A0). That
-// call and the token teardown (0x170D910, a language reload) are the only
-// code that writes the vector. Hence:
+// Between teardowns the tree only grows: "get or add" (0x170D410) inserts a
+// word and then, in the same call, appends it to the run-time token vector
+// (0x242B8A0). That call and the token teardown (0x170D910) are the only code
+// that writes the vector. Hence:
 // - a cached hit (pointer to the word's value) stays valid while the tree is
 //   not rebuilt: same root and a run-time token count that did not drop (the
 //   count is read without the game's lock, so a read across a reallocation
@@ -28,7 +28,15 @@
 //   before the mark, or the lookup saw it), and is kept while no call is in
 //   flight and no word logged after its mark has its key's hash. Otherwise
 //   the tree is asked again. The game's token count plays no part in it.
-// - the teardown deletes the tokens: the module turns itself off before it.
+// - the teardown (the first start without a language, after its language
+//   screen; and at exit) deletes the run-time tokens, empties the tree and
+//   clears the initialised flag (0x2357B30). The next lexer inserts the static
+//   tokens again, outside 0x170D410, and sets the flag after them. So the
+//   caches start again: the hook raises a generation once the teardown has
+//   returned, each thread's cache is emptied at its next call in a new
+//   generation, calls during the teardown go to the tree and store nothing,
+//   and a miss gets a mark only while the flag is set (otherwise it is asked
+//   again). A cache filled before the teardown is never read after it.
 // "verify" = compute both, return the original's value, count mismatches;
 // "on" = return the cache answer, compare every 256th call per thread and
 // disable on a mismatch. The module stays on for the whole session (save
@@ -72,6 +80,9 @@ volatile LONG g_addedBroken = 0;  // the log is incomplete (no memory, too long)
 const void* g_dict = nullptr;
 const uintptr_t volatile* g_dynamicBegin = nullptr;
 const uintptr_t volatile* g_dynamicEnd = nullptr;
+const unsigned char volatile* g_initialised = nullptr;  // the static tokens are in the tree
+volatile LONG g_teardownsInFlight = 0;
+volatile LONG g_generation = 0;  // teardowns done
 bool g_verifyOnly = false;
 volatile LONG g_disabled = 0;
 
@@ -89,6 +100,7 @@ struct Cache {
     std::size_t mask = 0, used = 0;
     const void* root = nullptr;
     std::uint32_t maxCount = 0;
+    LONG generation = 0;
     // Plain counters, summed at the report. kept: cached misses still valid after words were added.
     std::uint64_t requests = 0, hits = 0, misses = 0, skips = 0, verifications = 0, mismatches = 0, flushes = 0,
                   kept = 0;
@@ -173,15 +185,23 @@ std::uint64_t WordHash(const char* word, std::size_t size) noexcept {
 // The mark of a miss about to be looked up: the log's length, read while no call of 0x170D410 is in flight. A
 // word in the tree before the lookup is then logged before the mark, or the lookup sees it; a call starting
 // later logs its word after the mark. (A call publishes its entry before it leaves the in-flight count.)
+// Before the static tokens are in the tree (after a teardown), a miss gets no mark: they are inserted outside
+// 0x170D410.
 std::uint32_t LogMark() noexcept {
-    if (g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0) return kNoMark;
+    if (g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0 || g_teardownsInFlight != 0 ||
+        *g_initialised == 0) {
+        return kNoMark;
+    }
     return static_cast<std::uint32_t>(g_loggedCount);
 }
 
 // A miss marked `mark`, asked for again: still a miss when no call is in flight and none of the words logged
 // since can be the key. `now` is the mark to keep.
 bool MissStillValid(std::uint64_t h, bool high, std::uint32_t mark, std::uint32_t& now) noexcept {
-    if (mark == kNoMark || g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0) return false;
+    if (mark == kNoMark || g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0 ||
+        g_teardownsInFlight != 0) {
+        return false;
+    }
     // Nothing logged since the mark: no word was added (any key, also one with a byte >= 0x80).
     if (static_cast<std::uint32_t>(g_loggedCount) == mark && g_addsInFlight == 0) {
         now = mark;
@@ -201,7 +221,8 @@ bool MissStillValid(std::uint64_t h, bool high, std::uint32_t mark, std::uint32_
 }
 
 // Cache answer for key; falls back to the original for long keys or when no cache exists.
-void* CachedLookup(Cache& c, void* dict, const char* key, bool& fromCache) {
+// `generation`: g_generation, read before the call checked that no teardown is in flight.
+void* CachedLookup(Cache& c, void* dict, const char* key, LONG generation, bool& fromCache) {
     fromCache = false;
     char lower[kMaxKey];
     std::uint64_t h = kHashSeed;
@@ -220,12 +241,14 @@ void* CachedLookup(Cache& c, void* dict, const char* key, bool& fromCache) {
     }
     h = HashEnd(h);
 
-    // Tree rebuilt (cleared and refilled): forget everything. A full cache starts again too.
+    // A teardown since this cache was filled, or the tree rebuilt (cleared and refilled): forget everything. A full
+    // cache starts again too.
     const void* root = sb::Read<const void*>(g_dict, kDictRoot);
     const std::uint32_t count = DynamicCount();  // read before the lookup that may fill a slot
-    if (root != c.root || count < c.maxCount || c.used >= kMaxEntries) {
+    if (generation != c.generation || root != c.root || count < c.maxCount || c.used >= kMaxEntries) {
         if (c.used != 0) ++c.flushes;
         c.Reset(c.used >= kMaxEntries ? kInitialSlots : c.slots.size());
+        c.generation = generation;
         c.root = root;
         c.maxCount = count;
     } else if (count > c.maxCount) {
@@ -322,12 +345,18 @@ int SB_TokenDictAdd(const void* word, bool flag) {
     return result;
 }
 
-// 0x170D910 deletes the run-time tokens (a language reload, and at exit): the cached answers point into them.
+// 0x170D910 deletes the run-time tokens and empties the tree (the first start without a language, and at exit):
+// the cached answers point into them. Calls meanwhile go to the tree; the new generation, raised once the teardown
+// has returned, empties each cache at its next call.
 void SB_TokenDictDestroy() {
-    if (InterlockedExchange(&g_disabled, 2) == 0) {
-        sb::Log(ANVIL_LOG_INFO, "token_dict_cache: the game deletes its run-time tokens; cache off for the session");
-    }
+    InterlockedIncrement(&g_teardownsInFlight);
     g_destroy();
+    const LONG generation = InterlockedIncrement(&g_generation);
+    InterlockedDecrement(&g_teardownsInFlight);
+    if (!Disabled()) {
+        sb::Log(ANVIL_LOG_INFO, "token_dict_cache: the game deleted its run-time tokens; caches start again (teardown %ld)",
+                generation);
+    }
 }
 
 void* SB_TokenDictCache(void* dict, const char* key) {
@@ -335,8 +364,15 @@ void* SB_TokenDictCache(void* dict, const char* key) {
     Cache* c = ThreadCache();
     if (c == nullptr) return g_lookup(dict, key);
     ++c->requests;
+    // The generation before the teardown check: a teardown starting after the check raises it, and the entries this
+    // call stores are dropped at the next call.
+    const LONG generation = g_generation;
+    if (g_teardownsInFlight != 0) {
+        ++c->skips;
+        return g_lookup(dict, key);
+    }
     bool fromCache = false;
-    void* answer = CachedLookup(*c, dict, key, fromCache);
+    void* answer = CachedLookup(*c, dict, key, generation, fromCache);
     if (fromCache && (g_verifyOnly || (c->requests & 255) == 1)) {
         ++c->verifications;
         void* actual = g_lookup(dict, key);
@@ -366,6 +402,7 @@ bool InstallTokenDictCache(anvil::Host& host, Mode mode) {
     g_dict = host.data(sym::token_dict);
     g_dynamicBegin = host.data(sym::token_dynamic_begin);
     g_dynamicEnd = host.data(sym::token_dynamic_end);
+    g_initialised = host.data(sym::token_initialised);
     g_verifyOnly = mode == Mode::Verify;
     // The log of added words first: the cache keeps a miss only by it.
     Undo undo;
@@ -414,9 +451,11 @@ void Report(bool benchmark) {
     InterlockedExchange64(&s.duplicateKeys, static_cast<LONG64>(flushes));
     InterlockedExchange(&s.cacheDisabled, g_disabled == 1 ? 1 : 0);
     LogStats("token_dict_cache", s);
-    Log(ANVIL_LOG_INFO, "token_dict_cache: %zu thread caches, %llu entries; %llu misses kept after %zu added words%s",
+    Log(ANVIL_LOG_INFO,
+        "token_dict_cache: %zu thread caches, %llu entries; %llu misses kept after %zu added words; %ld token "
+        "teardowns%s",
         caches, static_cast<unsigned long long>(entries), static_cast<unsigned long long>(kept), added,
-        g_addedBroken != 0 ? " (log incomplete: misses no longer kept)" : "");
+        static_cast<long>(g_generation), g_addedBroken != 0 ? " (log incomplete: misses no longer kept)" : "");
     if (!benchmark) return;
     bench::SetCounters("token_dict_cache", s);
     bench::Get().set("token_dict_cache.thread_caches", caches);

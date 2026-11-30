@@ -287,8 +287,15 @@ word logged after its mark has the key's hash (a word with a byte ≥ 0x80
 matches every key); otherwise the tree is asked again. The game's token count,
 read without the game's lock, plays no part in a miss: a read across the
 vector's reallocation (old begin, new end) only empties the cache. The token
-teardown (`0x170D910`, a language reload) turns the module off before it runs.
-The module no longer stops at the ready marker: save reads go through the same
+teardown (`0x170D910`: on the first start without a language, after its
+language screen, and at exit) deletes the run-time tokens, empties the tree
+and clears the initialised flag (`0x2357B30`); the next lexer inserts the
+static tokens again outside the get-or-add and sets the flag after them. The
+module starts again instead of turning off: once the teardown returns, a
+generation is raised and each thread's cache is emptied at its next call;
+calls during the teardown go to the tree and store nothing; a miss gets a mark
+only while the flag is set. Menu returns and further save loads do not call
+the teardown. The module no longer stops at the ready marker: save reads go through the same
 tokenizer. A full thread cache (2^20 entries) starts again small; the log
 holds at most 2^23 words, after which misses are no longer kept.
 

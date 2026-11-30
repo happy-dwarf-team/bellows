@@ -24,6 +24,7 @@ std::deque<TNode> g_nodes;
 std::deque<int> g_values;
 alignas(8) unsigned char g_dictObj[0x18] = {};
 uintptr_t g_vector[3] = {};  // begin, end, capacity of the run-time token vector
+unsigned char g_initialisedFlag = 1;  // the static tokens are in the tree
 std::vector<void*> g_records;
 int g_originalCalls = 0;
 
@@ -113,6 +114,7 @@ int main() {
     g_dict = g_dictObj;
     g_dynamicBegin = &g_vector[0];
     g_dynamicEnd = &g_vector[1];
+    g_initialised = &g_initialisedFlag;
     g_caches = new std::vector<Cache*>();
     g_added = new std::vector<Added>();
     g_add = &MockAdd;
@@ -280,14 +282,48 @@ int main() {
     CloseHandle(thread);
     assert(g_caches->size() == cachesBefore + 1);
 
-    // The token teardown turns the cache off before the game deletes the tokens.
-    static int destroyed = 0;
-    g_destroy = [] { ++destroyed; };
+    // The token teardown (0x170D910): the caches start again, the module stays on.
     g_disabled = 0;
+    static int destroyed = 0;
+    // A teardown that leaves the tree as it was: the new generation alone empties the cache.
+    g_destroy = [] { ++destroyed; };
+    void* no = TreeLookup("no");
+    assert(Cached("no") == no);
+    std::uint64_t flushes = Sum(&Cache::flushes);
     SB_TokenDictDestroy();
     calls = g_originalCalls;
-    assert(destroyed == 1 && g_disabled == 2 && Cached("no") == TreeLookup("no") && g_originalCalls == calls + 1);
-    g_disabled = 0;
+    assert(destroyed == 1 && g_generation == 1 && g_teardownsInFlight == 0 && g_disabled == 0);
+    assert(Cached("no") == no && g_originalCalls == calls + 1 && Sum(&Cache::flushes) == flushes + 1);
+    assert(Cached("no") == no && g_originalCalls == calls + 1);  // cached again
+    // The game's teardown: tokens deleted, tree emptied, flag cleared. A call during it goes to the tree and stores
+    // nothing.
+    static void* duringTeardown = nullptr;
+    g_destroy = [] {
+        ++destroyed;
+        duringTeardown = SB_TokenDictCache(g_dictObj, "no");
+        Root() = nullptr;
+        g_records.clear();
+        g_vector[0] = g_vector[1] = 0;
+        g_initialisedFlag = 0;
+    };
+    const std::uint64_t skips = Sum(&Cache::skips);
+    SB_TokenDictDestroy();
+    assert(destroyed == 2 && g_generation == 2 && g_teardownsInFlight == 0 && g_disabled == 0);
+    assert(duringTeardown == no && Sum(&Cache::skips) == skips + 1);
+    // The next lexer inserts the static tokens again outside 0x170D410 and sets the flag after them. A miss looked
+    // up before the flag is set has no mark (no word of that insertion is logged): it is asked again.
+    AddWord("a", false);  // the tree's root from now on
+    calls = g_originalCalls;
+    assert(Cached("no") == nullptr && g_originalCalls == calls + 1);
+    void* noAgain = AddWord("no", false);
+    g_initialisedFlag = 1;
+    assert(Cached("no") == noAgain && g_originalCalls == calls + 2);
+    // From then on misses are kept again across logged adds.
+    assert(Cached("ghost") == nullptr);
+    Add("after_teardown");
+    calls = g_originalCalls;
+    assert(Cached("ghost") == nullptr && Cached("no") == noAgain && g_originalCalls == calls);
+    assert(Cached("after_teardown") == TreeLookup("after_teardown"));
 
     std::printf("token dict cache ok: %zu caches, %llu hits, %llu misses, %llu misses kept, %zu words logged\n",
                 g_caches->size(), static_cast<unsigned long long>(Sum(&Cache::hits)),
