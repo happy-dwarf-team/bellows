@@ -891,6 +891,21 @@ was read for a no-op exit too and has none cheaper than itself: every test it ma
 this country in the other country's relations, a column walk through about 260 MB on Anbennar, which is where its
 time goes. It is left as it is.
 
+Lab check (Steam 1.37.5, one machine, 29–30 November 2026):
+
+| Run | Result |
+| --- | --- |
+| `verify`, 14 months each: Anbennar from 1444.11.11, the base game from 1719.3.17, Ante Bellum from 1444.11.11 | 0 differences in about 157 million checked calls; no site disabled. Rows skipped: 91 % on Anbennar (its timed opinions keep the rest), 99.9 % in the other two |
+| days/s and the 1st of the month, off/on interleaved (O, R, R, O), 231 days, speed 5, unpinned | no gain. Anbennar: the 1st of the month was slower with the module in each of the 7 months (median +27 ms of about 630 ms; the normal days of the two "off" runs alone differ by 10 %); Ante Bellum and the base game within the spread of their runs |
+
+Why there is no gain: a skipped row of the second loop still takes the jump to the module, the game's row accessor,
+the list getter for the count test, the date reads and the game's own index store and size call after it. That
+removes five of the row's eight calls and adds about as much. In `verify`, the truce update and spy decay of 44.4
+million skipped rows on Anbennar took 625 ms, timer included: at most about 45 ms a month to win. The first loop's exits
+remove only the callee's call; the calls before it (iterator, filter, discovery tests) stay. A larger gain would
+need the loops themselves replaced (a tight scan of the rows that resumes the game's loop at the first row with
+work, and per-country marks of the reparations and casus belli targets), which this module does not do.
+
 ### save_compress (saving)
 
 On by default since 0.18.0 (`save_compress_threads` stays off). With `compress_autosave = yes` (and for every other compressed
