@@ -1377,6 +1377,29 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x195750 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x195780 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x195780 }
 
+# army_search_memo's rough_travel.cpp: the path search's travel-time estimate (rough_travel_core.hpp).
+
+[symbol.rough_travel]
+memory = "code"
+signature = "int32_t* (int32_t* out, void* from, void* to)"
+values.rough_travel_map = { at = 8, rip_relative = 12, type = "const unsigned char* const" }
+note = "0x96C400 (the path search's estimate between two provinces): pixel distance, Newton's integer sqrt, r * 1000 / 3; the whole function, which the hook replaces; its load of the map global is fixed per build (the value reads it)"
+
+[symbol.rough_travel.build."eu4-1.37.5-steam-win64"]
+rva = 0x96C400
+sha256 = "BD83FDB25C34E1453284BA9B2C84659A2FFFD35894D084A83070A4D6CBE1B9FB"
+size = 275
+
+[symbol.rough_travel.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x96B630
+sha256 = "2CAF7302E28835A10D711BDC0CDAF79DEE81FA1F784D0EFBD099ACE5A4926A6A"
+size = 275
+
+[symbol.rough_travel.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x96B630
+sha256 = "2CAF7302E28835A10D711BDC0CDAF79DEE81FA1F784D0EFBD099ACE5A4926A6A"
+size = 275
+
 [symbol.army_speed_modifier_call]
 memory = "code"
 note = "0x1A6800 (an army's speed through a province): 0xD40790(army, &out, 0xFB, 0, 0), the speed modifier of the army"
