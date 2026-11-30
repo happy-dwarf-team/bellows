@@ -154,8 +154,13 @@ DWORD WINAPI WriterThread(void*) {
 
 namespace sb {
 
+// modifier_value_scan (off by default): set before the modules install.
+bool g_wanted = false;
+
+void SetModifierLookup(bool on) { g_wanted = on; }
+
 bool InstallModifierLookup(anvil::Host& host, Mode mode) {
-    if (mode == Mode::Off) return false;
+    if (mode == Mode::Off || !g_wanted) return false;
     g_verifyOnly = mode == Mode::Verify;
     try {
         g_dir = new std::wstring(host.data_dir().wstring());
@@ -177,6 +182,7 @@ bool InstallModifierLookup(anvil::Host& host, Mode mode) {
 }
 
 void ReportModifierLookup() {
+    if (g_dir == nullptr) return;  // not installed (modifier_value_scan off, or the merge off)
     Flush(t_counters);  // the reporting thread's own; the others flush as they run
     WriteFile();
     LogStats("modifier_merge lookup", EU4SB_ModifierLookupStats);

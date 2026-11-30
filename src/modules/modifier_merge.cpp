@@ -231,7 +231,8 @@ bool InstallModifierMerge(anvil::Host& host, Mode mode) {
         CloseHandle(thread);
     }
     Log(ANVIL_LOG_INFO, "modifier_merge: %s large modifier merges with an index", g_verifyOnly ? "verifying" : "speeding up");
-    // The value lookup 0x8E6BD0 shares the switch and the check; the merge works without it.
+    // The value lookup 0x8E6BD0 (a prototype, off unless modifier_value_scan is on) shares the switch and the
+    // check; the merge works without it.
     try {
         InstallModifierLookup(host, mode);
     } catch (...) {

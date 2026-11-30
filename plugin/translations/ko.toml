@@ -125,3 +125,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "Compresses as the game does as well and compares; on several threads, decodes each part again." = "게임 방식으로도 압축해 비교합니다. 여러 스레드에서는 각 부분을 다시 풀어 봅니다."
 "Check: Skip transfer compression" = "검증: 전송 압축 건너뛰기"
 "Keeps the game's copy and checks that nothing reads it." = "게임의 사본을 유지하고 아무것도 그것을 읽지 않는지 확인합니다."
+"Prototype: modifier value scan" = "시제품: 수정치 값 검색"
+"Prototype: reads one value of a modifier list eight entries at a time. Same values." = "시제품: 수정치 목록의 값 하나를 한 번에 8개 항목씩 읽습니다. 같은 값입니다."

@@ -605,6 +605,8 @@ int main(int argc, char** argv) {
         assert(OwnedBy("redirect_call " + std::to_string(SYM_METASCRIPT_BLOCKS_CALL), "metascript_blocks"));
         assert(OwnedBy("hook_function " + std::to_string(SYM_PORT_TABLE), "port_table"));
         assert(OwnedBy("hook_function " + std::to_string(SYM_MODIFIER_MERGE), "modifier_merge"));
+        // The value lookup is a prototype behind modifier_value_scan, which the stand-in host leaves off.
+        assert(!Live("hook_function " + std::to_string(SYM_MODIFIER_VALUE)));
         assert(OwnedBy("swap_pointer " + std::to_string(SYM_ZIP_IO_READ_SLOT), "diagnostics"));
         for (auto s : {SYM_ARMY_SEARCH, SYM_SCORE_MOVE, SYM_MONTHLY_TICK, SYM_COUNTRY_MONTH, SYM_RANGE_MIN_DISTANCE}) {
             assert(OwnedBy("hook_function " + std::to_string(s), "diagnostics"));

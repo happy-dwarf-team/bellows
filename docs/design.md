@@ -625,12 +625,17 @@ game's function for good after a difference. Per-call counters are per thread (t
 of times a day on every simulation thread); `modifier_lookup.tsv` has them, with the scanned lengths in
 `"verify"`.
 
+It is off by default (`modifier_value_scan`, under the modifier merge module) until an in-game `"verify"`
+run has shown it gives the game's values.
+
 Lab, offline: the game's function under a CPU emulator on 6,054 generated lists (edge cases, random
-lists of 0 to 700 entries, fuzz with duplicate ids, negative counts and any dense byte), and natively on
-200,000 random lists with the game's own bytes copied into the test: 0 differences. The game spends 6
-instructions per scanned entry; natively an absent id in a list of 256 entries took 125 ns in the game's
-code and 39 ns with the scan (an E-core, warm cache), lists up to 4 entries the same. What the game's
-lists hold, and so the gain in a year, is what the in-game `"verify"` run measures.
+lists of 0 to 700 entries, fuzz with duplicate ids, negative counts and any dense byte), 0 differences;
+`test_modifier_lookup` runs that corpus (`BELLOWS_MODIFIER_VALUE_CORPUS`) and, in CI, 300,000 random lists
+against the game's loop written out. A lab-only harness (not in this repository) ran the game's own bytes
+natively on 200,000 random lists, 0 differences: the game spends 6 instructions per scanned entry, an
+absent id in a list of 256 entries took 125 ns in the game's code and 39 ns with the scan (an E-core, warm
+cache), lists up to 4 entries the same. What the game's lists hold, and so the gain in a year, is what the
+in-game `"verify"` run measures.
 
 ### army_search_memo (simulation)
 
