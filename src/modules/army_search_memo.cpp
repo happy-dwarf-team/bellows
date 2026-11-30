@@ -187,6 +187,13 @@ bool InstallArmySearchMemo(anvil::Host& host, Mode mode) {
     undo.add(g_movesHook);
     g_moves = g_movesHook.next_pointer();
     undo.keep();
+    // The path search's travel-time estimate (rough_travel.cpp) shares the switch and the check; the memo works
+    // without it.
+    try {
+        InstallRoughTravel(host, mode);
+    } catch (...) {
+        Log(ANVIL_LOG_WARNING, "army_search_memo: the travel-time estimate stays the game's (its hook was refused)");
+    }
     InterlockedExchange(&EU4SB_ArmySearchMemoStats.mode, g_verifyOnly ? 2 : 1);
     InterlockedExchange(&EU4SB_ArmySearchMemoStats.initialized, 1);
     HANDLE thread = CreateThread(nullptr, 0, WriterThread, nullptr, 0, nullptr);
@@ -196,12 +203,20 @@ bool InstallArmySearchMemo(anvil::Host& host, Mode mode) {
     }
     Log(ANVIL_LOG_INFO, "army_search_memo: %s the army's zone-of-control flag once per AI army search",
         g_verifyOnly ? "verifying" : "computing");
+    // The naval-base distance loop (naval_bases.cpp) shares the switch and the check; the memo works without it.
+    try {
+        InstallNavalBases(host, mode);
+    } catch (...) {
+        Log(ANVIL_LOG_WARNING, "army_search_memo: the naval-base distance loop stays the game's (its hooks were refused)");
+    }
     return true;
 }
 
 void ReportArmySearchMemo() {
     // No benchmark counters: the report is at its limit of 128 fields; the mode is there, the counters in the log.
     LogStats("army_search_memo", EU4SB_ArmySearchMemoStats);
+    ReportNavalBases();
+    ReportRoughTravel();
 }
 
 }  // namespace sb

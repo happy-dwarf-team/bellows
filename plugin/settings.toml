@@ -103,6 +103,33 @@ module = "diagnostics"
 group = "Profiles"
 restart = true
 
+[setting.province_loop_probe]
+type = "bool"
+default = false
+label = "Province loop probe"
+description = "Provinces walked and passed by the script loops over provinces, and flag counts, in province_loop*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.alloc_probe]
+type = "bool"
+default = false
+label = "Heap allocation probe"
+description = "The game's heap calls per day class, thread and size, in alloc_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.stat_probe]
+type = "bool"
+default = false
+label = "File attribute probe"
+description = "File attribute queries that still reach the system, by caller, in stat_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
 [setting.zip_profile]
 type = "bool"
 default = false
@@ -317,6 +344,33 @@ restart = true
 type = "bool"
 default = false
 label = "Check: Diplomacy change scan"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.relation_month_check]
+type = "bool"
+default = false
+label = "Check: Monthly relation updates"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.province_flag_index_check]
+type = "bool"
+default = false
+label = "Check: Province flag index"
+description = "Visits every province as the game does and counts the ones the index would have skipped. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.variable_read_check]
+type = "bool"
+default = false
+label = "Check: Script variable read"
 description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true

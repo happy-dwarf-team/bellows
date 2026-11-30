@@ -26,16 +26,16 @@ int main() {
     p.CheckpointLeave(0xA, 130, 150);
     p.CheckpointEnter(0xB, 170);
     p.CheckpointLeave(0xB, 170, 170);
-    p.DayEnd(200);
+    p.DayEnd(200, day + 1);
     // The next day: the same path, longer first segment.
     p.DayStart(day + 31, 300);
     p.CheckpointEnter(0xA, 360);
     p.CheckpointLeave(0xA, 360, 361);
     p.CheckpointEnter(0xB, 371);
     p.CheckpointLeave(0xB, 371, 371);
-    p.DayEnd(381);
+    p.DayEnd(381, day + 32);
     // Leaving a day twice changes nothing.
-    p.DayEnd(999);
+    p.DayEnd(999, 0);
     assert(p.days() == 2);
 
     std::ostringstream segments, frames, days;
@@ -82,7 +82,7 @@ int main() {
         p.DayStart(day + 32, 400);
         p.CheckpointEnter(0xA, 405);
         p.CheckpointLeave(0xA, 405, 405);
-        p.DayEnd(410);
+        p.DayEnd(410, day + 33);
         std::ostringstream all, onlyFirst;
         p.WriteSegments(all, 1.0);
         p.WriteSegments(onlyFirst, 1.0, true);
@@ -91,6 +91,21 @@ int main() {
         assert(Has(all.str(), "0xA\tend\t1\t5\t5"));
         assert(onlyFirst.str().find("0xA\tend") == std::string::npos);
         assert(sb::TickProfile::DayOfMonth(day + 32) == 2 && sb::TickProfile::DayOfMonth(day + 364) == 31);
+    }
+    // Day classes in both conventions: 1720.1.1 (tick 80), 1720.2.1 (tick 80), 1720.2.2 (tick 10).
+    {
+        std::ostringstream classes;
+        p.WriteClasses(classes, 1.0);
+        const std::string c = classes.str();
+        std::printf("%s", c.c_str());
+        assert(Has(c, "entry\tjan1\t1\t100\t20\t80\t80\t80\t80"));
+        assert(Has(c, "entry\tfeb1\t1\t81\t1\t80\t80\t80\t80"));
+        assert(Has(c, "entry\tsecond\t1\t10\t0\t10\t10\t10\t10"));
+        assert(Has(c, "after\tjan2\t1\t100\t20\t80\t80\t80\t80"));
+        assert(Has(c, "after\tsecond\t1\t81\t1\t80\t80\t80\t80"));
+        assert(Has(c, "after\tnormal\t1\t10\t0\t10\t10\t10\t10"));
+        assert(c.find("entry\tnormal") == std::string::npos);
+        assert(Has(c, "odd_days\t\t0\t\t\t\t\t\t"));
     }
 
     std::printf("tick_profile ok\n");
