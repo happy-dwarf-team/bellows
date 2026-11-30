@@ -359,6 +359,13 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+# The settings profile (Anvil ADR 0015): Automatic picks a profile below for the enabled mods; under
+# a profile its modules and values apply, and the player's own choices wait for Custom.
+[setting.profile]
+type = "profile"
+label = "Settings profile"
+description = "Automatic picks the profile for the enabled mods; changing any option switches to Custom."
+
 # The mode settings of 1.x, which the modules' switches replace (Anvil ADR 0013, point 4). At the
 # first start of 2.0, Anvil turns the module off for a player whose file says "off" (and on for one
 # of a module off by default that the file turned on), and removes the value from the file.
@@ -465,3 +472,16 @@ module = "save_compress"
 [retired.transfer_skip]
 module = "transfer_skip"
 off = ["off"]
+
+# Settings profiles (Anvil ADR 0015). Automatic takes the first profile whose `match` an enabled
+# mod meets, else `default`. A profile sets only what it lists: the rest keeps its default.
+[profile.default]
+label = "Default"
+description = "Bellows' defaults, for the base game and any mod without a profile of its own."
+
+# Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"). It equals
+# Default until measurements on that mod show a module or value that suits it better.
+[profile.mt3]
+label = "M&T 3.0"
+description = "For Meiou and Taxes 3.0; today the same as Default."
+match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]

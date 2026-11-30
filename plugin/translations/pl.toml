@@ -135,3 +135,7 @@ status = "draft"            # "checked" once a native speaker checked it
 "Compresses as the game does as well and compares; on several threads, decodes each part again." = "Kompresuje też tak jak gra i porównuje; przy kilku wątkach ponownie dekoduje każdą część."
 "Check: Skip transfer compression" = "Kontrola: Pomiń kompresję do przesyłu"
 "Keeps the game's copy and checks that nothing reads it." = "Zachowuje kopię gry i sprawdza, że nic jej nie czyta."
+"Settings profile" = "Profil ustawień"
+"Automatic picks the profile for the enabled mods; changing any option switches to Custom." = "Automatyczny wybiera profil dla włączonych modów; zmiana dowolnej opcji przełącza na Własny."
+"Default" = "Domyślny"
+"M&T 3.0" = "M&T 3.0"

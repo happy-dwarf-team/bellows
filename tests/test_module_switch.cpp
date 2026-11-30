@@ -87,11 +87,31 @@ int main() {
     assert(declared.size() == 32 && declared.size() <= 32);  // Anvil's limit is 32 modules
     assert(declared.at("diagnostics") == false);
 
+    // The settings profile (Anvil ADR 0015): Default, and M&T 3.0 by its Workshop item, which sets
+    // nothing of its own yet. A profile names only declared modules and settings.
+    assert(settings["profile"]["type"].value<std::string>() == "profile");
+    const toml::table& profiles = *schema["profile"].as_table();
+    assert(profiles.contains("default") && !profiles["default"].as_table()->contains("match"));
+    const toml::table& mt3 = *profiles["mt3"].as_table();
+    assert(mt3["match"][0]["workshop_id"].value<std::string>() == "2630437525");
+    assert(!mt3.contains("modules") && !mt3.contains("values"));
+    for (const auto& [id, node] : profiles) {
+        const toml::table& p = *node.as_table();
+        assert(p["description"].value<std::string>().value().size() <= 110);
+        if (const toml::table* m = p["modules"].as_table()) {
+            for (const auto& [module, on] : *m) assert(declared.contains(std::string(module.str())) && on.is_boolean());
+        }
+        if (const toml::table* v = p["values"].as_table()) {
+            for (const auto& [setting, value] : *v) assert(settings.contains(setting.str()) && setting.str() != "profile");
+        }
+    }
+
     // Every setting belongs to a declared module and repeats no switch (ADR 0013, point 5).
     std::set<std::string> checks;
     for (const auto& [key, node] : settings) {
         const toml::table& s = *node.as_table();
         const std::string name(key.str());
+        if (name == "profile") continue;  // the selector is the plugin's, above
         const std::string module = s["module"].value<std::string>().value_or("");
         if (!declared.contains(module)) std::printf("setting %s: module '%s' not declared\n", name.c_str(), module.c_str());
         assert(declared.contains(module));

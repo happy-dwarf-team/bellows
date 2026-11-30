@@ -135,3 +135,7 @@ status = "draft"            # "checked" once a native speaker checked it
 "Compresses as the game does as well and compares; on several threads, decodes each part again." = "게임 방식으로도 압축해 비교합니다. 여러 스레드에서는 각 부분을 다시 풀어 봅니다."
 "Check: Skip transfer compression" = "검증: 전송 압축 건너뛰기"
 "Keeps the game's copy and checks that nothing reads it." = "게임의 사본을 유지하고 아무것도 그것을 읽지 않는지 확인합니다."
+"Settings profile" = "설정 프로필"
+"Automatic picks the profile for the enabled mods; changing any option switches to Custom." = "자동은 활성화된 모드에 맞는 프로필을 고릅니다. 옵션을 변경하면 사용자 지정으로 전환됩니다."
+"Default" = "기본"
+"M&T 3.0" = "M&T 3.0"
