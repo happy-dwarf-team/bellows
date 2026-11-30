@@ -578,20 +578,26 @@ capital). The game walks A's outgoing links depth first with no visited set,
 so a node reachable along several paths is walked once per path: under the
 lab's CPU emulator one call on the base game's graph (80 nodes, 159 links)
 takes ~130,000 instructions on average over all ordered pairs and up to
-~4.4 million. `trade_downstream_core.hpp` reads the same links once per node
-array (manager `+0x18`, count `+0x24`, node stride `0x138`, definition
-`+0xA8`, outgoing records `+0x98..+0xA0` of `0x78` bytes, target index at
-`+0x30 -> +0xD8`) into one bit row per node, and answers with a bit test. The
-table is built again when the manager, the array or its count changes. It
-refuses a graph with a cycle (the game's walk would not end) and leaves to the
-game's function a node outside the array, a node whose definition pointer
-changed since the build and a node that can reach an index outside
-`1..count-1` (the null node, whose links the table does not read). The
-function's bytes are the same in all three builds. `"verify"` runs the game's
-function on every call the table answers and compares; `"on"` compares every
-1024th such call of a thread and goes back to the game's function for good
-after a difference. `trade_downstream.tsv` has the counters. It shares the
-switch rather than adding a module because of Anvil's limit of 32 modules.
+~4.4 million. `trade_downstream_core.hpp` walks the same links of the live
+graph in the same order (manager `+0x18`, count `+0x24`, node stride `0x138`,
+definition `+0xA8`, outgoing records `+0x98..+0xA0` of `0x78` bytes, target
+index at `+0x30 -> +0xD8`) but enters each node once, with per-thread stamps:
+a node it finished holds neither B nor a way out of the walk, so walking it
+again, as the game does, returns false as well. Nothing is kept between calls,
+so no change of the graph can leave it stale; a random New World, for one,
+rewrites the links of the base game's definitions in place (`0x8BD6D0`). It
+leaves to the game's function a link back to a node on the walk's path (a
+cycle: the game's walk would not end), a link to an index outside
+`1..count-1` met before B (the null node, whose links it does not read), a
+node without a definition or with a broken record vector, and A outside the
+array. On the base game's graph it takes ~230 ns a call against ~4.7 µs for
+the game's walk written out in C++ (`test_trade_downstream` with the corpus).
+The function's bytes are the same in all three builds. `"verify"` runs the
+game's function on every call the walk answers and compares; `"on"` compares
+every 1024th such call of a thread and goes back to the game's function for
+good after a difference. `trade_downstream.tsv` has the counters. It shares
+the switch rather than adding a module because of Anvil's limit of 32
+modules.
 
 ### modifier_merge (simulation)
 
