@@ -13,8 +13,13 @@
 // a call site of the keyword lookup that is not a plain call. The keyword lookup goes through the
 // game's call site (0x170EA12) as it stands, so token_dict_cache and any redirect there still answer.
 // A comment is skipped here and the tokenizer then calls itself through the lexer's vtable as the
-// game's does, which enters the other plugins' hooks again; a quoted string with a backslash, one that
-// does not close or is too long goes to the game's quoted-string reader (0x170DF00).
+// game's does, which enters the other plugins' hooks again (a run of N comment lines nests N calls, in
+// the game's code too: the frame the hook keeps across that call is smaller than the game's, and the
+// check's copies are not on that path); a quoted string with a backslash, one that does not close or
+// is too long goes to the game's quoted-string reader (0x170DF00), whose exceptions pass through.
+// Not modelled, as no plugin does it: another change inside the tokenizer's body or on the stream's
+// slots and the reader (they are not called on this path), and a keyword-lookup redirect that reads
+// the stream (it is stored after the token).
 //
 // The check runs the module's tokenizer on copies of the lexer and of the stream's reading state, then
 // the game's code on the real ones, and compares the return value, the lexer's bytes +0x10..+0x220
@@ -152,7 +157,25 @@ void CheckComment(Thread& t, const std::uint8_t* lexer, const void* stream) noex
     }
 }
 
-int Checked(Thread& t, std::uint8_t* lexer, void* stream, const tl::Stream& start, LookupFn lookup) noexcept {
+// What SB_TextLexer does once Answer returned. A run of comments nests one call per line, so the
+// frame kept across the nested call is SB_TextLexer's alone, without Answer's and Checked's locals.
+enum class Then : int { Return, Next, Again, NextComment };
+struct Step {
+    Then then;
+    int value;
+};
+
+// The nested call after a comment the check left to the game's code has returned.
+void CommentLeft() noexcept {
+    Thread* t = t_state;
+    // Compared in the nested call; left when another hook answered it without the game's code.
+    if (t != nullptr && t->expect.lexer != nullptr) {
+        t->expect.lexer = nullptr;
+        ++t->unchecked;
+    }
+}
+
+Step Checked(Thread& t, std::uint8_t* lexer, void* stream, const tl::Stream& start, LookupFn lookup) {
     alignas(16) std::uint8_t shadow[tl::kLexBytes];
     std::memcpy(shadow, lexer, sizeof(shadow));
     tl::Stream ours = start;
@@ -173,60 +196,45 @@ int Checked(Thread& t, std::uint8_t* lexer, void* stream, const tl::Stream& star
             checkable = false;
         }
     } else if (r.outcome == tl::Outcome::Comment) {
+        // The game's code skips it and calls itself: compared there (CheckComment), from SB_TextLexer's frame.
         t.expect.lexer = lexer;
         t.expect.stream = ours;
         std::memcpy(t.expect.bytes, shadow, sizeof(shadow));
+        return {Then::NextComment, 0};
     }
     const int actual = g_next(lexer);
-    if (r.outcome == tl::Outcome::Comment) {
-        // Compared in the nested call; left when another hook answered it without the game's code.
-        if (t.expect.lexer != nullptr) {
-            t.expect.lexer = nullptr;
-            ++t.unchecked;
-        }
-        return actual;
-    }
     tl::Stream game;
     if (!checkable || !tl::LoadStream(stream, game)) {
         ++t.unchecked;
-        return actual;
+        return {Then::Return, actual};
     }
     ++t.verifications;
     if (actual != r.value || game != ours ||
         std::memcmp(lexer + tl::kLexSaved, shadow + tl::kLexSaved, tl::kLexBytes - tl::kLexSaved) != 0) {
         Mismatch(t, "a token", lexer, shadow, game, ours, actual, r.value);
     }
-    return actual;
+    return {Then::Return, actual};
 }
 
-}  // namespace
-
-extern "C" {
-// requests = calls, hits = tokens answered here, misses = quoted strings sent to the game's reader,
-// skips = calls sent to the game's tokenizer, verifications / mismatches = checks, duplicateKeys = calls
-// left unchecked, mode = 1 on / 2 verify, cacheDisabled = turned off after a difference.
-__declspec(dllexport) sb::Stats EU4SB_TextLexerStats = SB_STATS_INIT;
-
-int SB_TextLexer(void* raw) noexcept {
-    auto* lexer = static_cast<std::uint8_t*>(raw);
-    if (raw == nullptr || g_disabled != 0) return g_next(raw);
+__declspec(noinline) Step Answer(std::uint8_t* lexer) {
+    if (g_disabled != 0) return {Then::Next, 0};
     Thread* t = ThisThread();
-    if (t == nullptr) return g_next(raw);
+    if (t == nullptr) return {Then::Next, 0};
     void* stream = tl::Field<void*>(lexer, tl::kLexStream);
-    if (t->expect.lexer == raw && stream != nullptr) CheckComment(*t, lexer, stream);
+    if (t->expect.lexer == lexer && stream != nullptr) CheckComment(*t, lexer, stream);
     ++t->calls;
     // The game's first branch: a token put back is returned again.
     if (lexer[tl::kLexUnget] == 1) {
         lexer[tl::kLexUnget] = 0;
         ++t->answered;
-        return tl::Field<int>(lexer, tl::kLexSaved);
+        return {Then::Return, tl::Field<int>(lexer, tl::kLexSaved)};
     }
     tl::Stream s;
     LookupFn lookup = nullptr;
     if (stream == nullptr || tl::Field<const void*>(stream, 0) != g_streamVtable || !tl::LoadStream(stream, s) ||
         (lookup = LiveLookup()) == nullptr) {
         ++t->passed;
-        return g_next(raw);
+        return {Then::Next, 0};
     }
     if (!g_classesReady) InitOnceExecuteOnce(&g_classesOnce, FillClasses, nullptr, nullptr);
     if (g_verifyOnly || (t->calls & kSample) == 0) return Checked(*t, lexer, stream, s, lookup);
@@ -237,16 +245,45 @@ int SB_TextLexer(void* raw) noexcept {
     switch (r.outcome) {
     case tl::Outcome::Token:
         ++t->answered;
-        return r.value;
+        return {Then::Return, r.value};
     case tl::Outcome::Comment:
         ++t->answered;
-        return (*reinterpret_cast<GetTokFn* const*>(raw))[1](raw);
+        return {Then::Again, 0};
     case tl::Outcome::Quoted:
         ++t->quoted;
         g_readQuoted(stream, lexer + tl::kLexType);
-        return 1;
+        return {Then::Return, 1};
     }
-    return r.value;
+    return {Then::Return, r.value};
+}
+
+}  // namespace
+
+extern "C" {
+// requests = calls, hits = tokens answered here, misses = quoted strings sent to the game's reader,
+// skips = calls sent to the game's tokenizer, verifications / mismatches = checks, duplicateKeys = calls
+// left unchecked, mode = 1 on / 2 verify, cacheDisabled = turned off after a difference.
+__declspec(dllexport) sb::Stats EU4SB_TextLexerStats = SB_STATS_INIT;
+
+// Not noexcept: the game's reader allocates, and its exception goes to the game's handler as without the module.
+int SB_TextLexer(void* raw) {
+    if (raw == nullptr) return g_next(raw);
+    const Step step = Answer(static_cast<std::uint8_t*>(raw));
+    switch (step.then) {
+    case Then::Return:
+        return step.value;
+    case Then::Again:
+        // After a comment: the tokenizer again through the lexer's vtable, as the game's code does.
+        return (*reinterpret_cast<GetTokFn* const*>(raw))[1](raw);
+    case Then::NextComment: {
+        const int actual = g_next(raw);
+        CommentLeft();
+        return actual;
+    }
+    case Then::Next:
+        break;
+    }
+    return g_next(raw);
 }
 }
 
