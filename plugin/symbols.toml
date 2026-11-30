@@ -1529,3 +1529,161 @@ size = 58
 rva = 0xF00570
 sha256 = "75F8ECA67D8E4890F6AD3982CF00D5DF29449EA7C13852321CB95F40DA116CF1"
 size = 58
+
+# --- variable_index (prototype, off by default) ------------------------------------------
+# A province's (+0x238) and a country's (+0x330) script variables: a 0x50-byte object, its vtable at +0 and an
+# std::unordered_map of string -> fixed-point at +0x10 (nodes: key +0x10, value +0x30). The module answers the
+# lookups of 0xD7C3B0, 0xD7C450, 0xD7C330 and 0xD7CE90 from an index of (map, name) -> node, which 0x417110
+# drops per map; the values stay in the game's nodes.
+
+[symbol.variable_get]
+memory = "code"
+signature = "int32_t* (void* vars, int32_t* out, const void* name)"
+note = "0xD7C3B0: a script variable's value: hash of the name, bucket walk of the map at vars + 0x10, the node's +0x30 or 0; the whole function"
+
+[symbol.variable_get.build."eu4-1.37.5-steam-win64"]
+rva = 0xD7C3B0
+sha256 = "9A2537A5C5BDBE7D450ED7E99496109C69B1F9246481F3B50355C900B1CE6072"
+size = 155
+
+[symbol.variable_get.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD7AB60
+sha256 = "9C0B3BCCF514EB272EE6A1B2495193F11BD73DC5ABFD4D1E68B48F6F6CA2F71D"
+size = 155
+
+[symbol.variable_get.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD7AB60
+sha256 = "9C0B3BCCF514EB272EE6A1B2495193F11BD73DC5ABFD4D1E68B48F6F6CA2F71D"
+size = 155
+
+[symbol.variable_set]
+memory = "code"
+signature = "void (void* vars, const void* name, const int32_t* value)"
+note = "0xD7C450: sets a script variable: the walk of 0xD7C3B0, an insert (0xD7DA20) when absent, then node + 0x30 = *value; the whole function"
+
+[symbol.variable_set.build."eu4-1.37.5-steam-win64"]
+rva = 0xD7C450
+sha256 = "5CA43A82F404DCD33AA6EA2C053FE0DFA5D516FDDC69F7CAC7503211A27D4964"
+size = 173
+
+[symbol.variable_set.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD7AC00
+sha256 = "F534ECB319E290220821FF7BCB9DADA1705A2D7F2E4A12FED93DE415013BE73F"
+size = 173
+
+[symbol.variable_set.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD7AC00
+sha256 = "F534ECB319E290220821FF7BCB9DADA1705A2D7F2E4A12FED93DE415013BE73F"
+size = 173
+
+[symbol.variable_has]
+memory = "code"
+signature = "bool (void* vars, const void* name)"
+note = "0xD7C330: whether the map at vars + 0x10 has the name; the whole function"
+
+[symbol.variable_has.build."eu4-1.37.5-steam-win64"]
+rva = 0xD7C330
+sha256 = "549D155D7DF4E9107D6EBEA68CCD145C483FF2111AC591C0AF36B6BF5723D647"
+size = 121
+
+[symbol.variable_has.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD7AAE0
+sha256 = "DAC946555335C8B58D80E86732FEFD39C103E994F201FCC3B6764CC8D6893FC1"
+size = 121
+
+[symbol.variable_has.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD7AAE0
+sha256 = "DAC946555335C8B58D80E86732FEFD39C103E994F201FCC3B6764CC8D6893FC1"
+size = 121
+
+[symbol.variable_read_owner]
+memory = "code"
+signature = "int32_t* (int32_t* out, const void* scope, const void* name)"
+values.trigger_depth = { at = 59, rip_relative = 63, type = "unsigned char" }
+values.scope_province_offset = { at = 235, size = 1, is = 0x28 }
+values.province_size = { at = 243, size = 4, is = 0x2E10 }
+values.owner_game_state = { at = 250, rip_relative = 254, type = "const unsigned char* const" }
+values.provinces_offset = { at = 257, size = 4, is = 0x1CA8 }
+values.province_variables_offset = { at = 263, size = 4, is = 0x238 }
+values.scope_override_tag_offset = { at = 277, size = 4, is = 0x44 }
+values.scope_tag_offset = { at = 282, size = 4, is = 0x2C }
+values.scope_override_flag_offset = { at = 288, size = 1, is = 0x4B }
+values.owner_country_root = { at = 311, rip_relative = 315, type = "const unsigned char* const" }
+values.owner_country_list_offset = { at = 326, size = 4, is = 0x118 }
+values.country_variables_offset = { at = 337, size = 4, is = 0x330 }
+note = "0xD7CE90: the value of a variable for a scope: with the per-thread trigger depth (tbb combinable) > 0 the trigger's local sets first; then the province of scope + 0x28 when > 0, else the country of the tag at + 0x44 (when byte + 0x4B) or + 0x2C when its top byte is set; builds two vectors of one map on the heap on every call; the first 349 bytes, to the country's map"
+
+[symbol.variable_read_owner.build."eu4-1.37.5-steam-win64"]
+rva = 0xD7CE90
+sha256 = "CEBBD69CB4CD16064E8A377C79F9C13C5106FC2C2D3F6A980979964EAEA28DDB"
+size = 349
+
+[symbol.variable_read_owner.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD7B640
+sha256 = "FCC4D21699DE27C3CB3B46C94BB07431E207EC33F585BA9CE383A1CC0552B523"
+size = 349
+
+[symbol.variable_read_owner.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD7B640
+sha256 = "FCC4D21699DE27C3CB3B46C94BB07431E207EC33F585BA9CE383A1CC0552B523"
+size = 349
+
+[symbol.trigger_depth_lookup]
+memory = "code"
+signature = "int32_t* (void* combinable, bool* exists)"
+note = "0xDF320: tbb combinable's per-thread element (found by thread id, created when missing); 0xD7CE90 reads the trigger depth through it"
+
+[symbol.trigger_depth_lookup.build."eu4-1.37.5-steam-win64"]
+rva = 0xDF320
+sha256 = "63C10E94C0A8CFD2A34CDA28D8FA7BDAB55473D102B0E5C58D2B00791F9B47E4"
+size = 18
+
+[symbol.trigger_depth_lookup.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xDF350
+sha256 = "63C10E94C0A8CFD2A34CDA28D8FA7BDAB55473D102B0E5C58D2B00791F9B47E4"
+size = 18
+
+[symbol.trigger_depth_lookup.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xDF350
+sha256 = "63C10E94C0A8CFD2A34CDA28D8FA7BDAB55473D102B0E5C58D2B00791F9B47E4"
+size = 18
+
+[symbol.variable_map_clear]
+memory = "code"
+signature = "void (void* map)"
+note = "0x417110: clear() of a string-keyed std::unordered_map, shared by many map types (identical code folding): frees every node; the destructor of the variables object calls it first"
+
+[symbol.variable_map_clear.build."eu4-1.37.5-steam-win64"]
+rva = 0x417110
+sha256 = "EA8A74A3D5F5AF4012264D546845D05F1819192DC48FB829E7F74DA288B4DF36"
+size = 36
+
+[symbol.variable_map_clear.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x416FE0
+sha256 = "EA8A74A3D5F5AF4012264D546845D05F1819192DC48FB829E7F74DA288B4DF36"
+size = 36
+
+[symbol.variable_map_clear.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x416FE0
+sha256 = "EA8A74A3D5F5AF4012264D546845D05F1819192DC48FB829E7F74DA288B4DF36"
+size = 36
+
+[symbol.variable_map_find]
+memory = "code"
+signature = "void** (void* map, void** out, const void* name, uint64_t hash)"
+note = "0x1FD1A0: the bucket walk of a string-keyed std::unordered_map (shared by many map types): out[1] = the node with the name or null; hash = the caller's hash of the name; the whole function"
+
+[symbol.variable_map_find.build."eu4-1.37.5-steam-win64"]
+rva = 0x1FD1A0
+sha256 = "CE99C6825F6E8918853B1E98C78E1D6A0D0496EEB2F8D35DB380665CE9F6A788"
+size = 204
+
+[symbol.variable_map_find.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1FD170
+sha256 = "736A9C7040D3420171430C165A521B16553EEAA4649FEDC65268D9DDB1F764B5"
+size = 204
+
+[symbol.variable_map_find.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1FD170
+sha256 = "736A9C7040D3420171430C165A521B16553EEAA4649FEDC65268D9DDB1F764B5"
+size = 204
