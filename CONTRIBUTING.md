@@ -33,7 +33,7 @@ the list in the README, [Compatibility](README.md#compatibility): the module ids
 `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_*` and
 `save_compress_threads` with their ranges and values, and the Anvil requirement. The diagnostics
 (`zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile`,
-`army_search_profile`, `score_probe`, `monthly_probe`), log lines, counters,
+`army_search_profile`, `score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`), log lines, counters,
 Benchmark fields and `.tsv` files are outside it: changing them is a `feat`
 or `fix` without `!`. A new default for a module is not breaking either; say
 it in the title.

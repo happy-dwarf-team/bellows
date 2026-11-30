@@ -95,6 +95,33 @@ module = "diagnostics"
 group = "Profiles"
 restart = true
 
+[setting.province_loop_probe]
+type = "bool"
+default = false
+label = "Province loop probe"
+description = "Provinces walked and passed by the script loops over provinces, and flag counts, in province_loop*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.alloc_probe]
+type = "bool"
+default = false
+label = "Heap allocation probe"
+description = "The game's heap calls per day class, thread and size, in alloc_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.stat_probe]
+type = "bool"
+default = false
+label = "File attribute probe"
+description = "File attribute queries that still reach the system, by caller, in stat_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
 [setting.zip_profile]
 type = "bool"
 default = false
