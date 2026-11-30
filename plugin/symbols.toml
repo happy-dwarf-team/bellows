@@ -1804,6 +1804,46 @@ rva = 0x762D30
 sha256 = "D055259DE6245B9E9B0AE7655D8C4035A2529D48F163024F01B85DC847259883"
 size = 13513
 
+[symbol.knowledge_load_state]
+memory = "code"
+signature = "bool (void* state, void* loader)"
+note = "0x74B8A0: reads a save into the game state; its readers write provinces' cultures without 0xA15C60"
+
+[symbol.knowledge_load_state.build."eu4-1.37.5-steam-win64"]
+rva = 0x74B8A0
+sha256 = "2143572BF4CE002B316101CFC8A55588ACDD3DD9C0426CDB32ED746CE3A15F7C"
+size = 380
+
+[symbol.knowledge_load_state.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x74AAA0
+sha256 = "8C59CF2AA3EFEB88ACEE51DDD918C8142AACBDA71D4404337FDF413E9048A147"
+size = 380
+
+[symbol.knowledge_load_state.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x74AAA0
+sha256 = "8C59CF2AA3EFEB88ACEE51DDD918C8142AACBDA71D4404337FDF413E9048A147"
+size = 380
+
+[symbol.knowledge_init_game]
+memory = "code"
+signature = "void (void* idler)"
+note = "0x81AB20: sets up the game data after a load (0x5D0D7C) and for a new game (0x80B185); runs 0x93FE30 for every country through 0x777B80 before the first frame"
+
+[symbol.knowledge_init_game.build."eu4-1.37.5-steam-win64"]
+rva = 0x81AB20
+sha256 = "08C255246482F85802DA8D0C77A6E9E1190D58F712AD02C3E5798DB41E2D8B92"
+size = 686
+
+[symbol.knowledge_init_game.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x819E80
+sha256 = "D281F4454F2C1788570CE807E355F00A187A1F319963C7A6D02BD676E187544D"
+size = 686
+
+[symbol.knowledge_init_game.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x819E80
+sha256 = "D281F4454F2C1788570CE807E355F00A187A1F319963C7A6D02BD676E187544D"
+size = 686
+
 [symbol.knowledge_core_lists]
 memory = "code"
 values.core_list_offset = { at = 20, size = 4, is = 0x1378 }

@@ -50,6 +50,17 @@ int main() {
     assert(open([](ki::PairFacts& g) { g.league = true; }));
     assert(open([](ki::PairFacts& g) { g.rowSurrender = ki::kYearTwo; }));
     assert(!open([](ki::PairFacts& g) { g.rowSurrender = ki::kYearTwo - 1; }));
+    // Below the lowest date the 32-bit subtraction of 0xCFD70 wraps to a large year.
+    assert(!open([](ki::PairFacts& g) { g.rowSurrender = ki::kYearLow; }));
+    assert(open([](ki::PairFacts& g) { g.rowSurrender = ki::kYearLow - 1; }));
+    assert(open([](ki::PairFacts& g) { g.rowSurrender = INT32_MIN; }));
+    assert(static_cast<std::int32_t>(static_cast<std::uint32_t>(ki::kYearLow) - static_cast<std::uint32_t>(ki::kYearZero)) == INT32_MIN);
+
+    // A province's cores: 8-byte tags compared by the 16-bit index, as the walk does.
+    const std::uint64_t cores[] = {0x0100000500000000ull, 0x0000002A00000000ull, 0x01000000FFFF0000ull};
+    assert(ki::TagsHold(cores, cores + 3, 5) && ki::TagsHold(cores, cores + 3, 0x2A));  // the set byte is not read
+    assert(!ki::TagsHold(cores, cores + 1, 0x2A) && !ki::TagsHold(cores, cores + 3, 6));
+    assert(ki::TagsHold(cores, cores + 3, 0) && !ki::TagsHold(nullptr, nullptr, 5) && !ki::TagsHold(cores + 2, cores, 5));
     assert(open([](ki::PairFacts& g) { g.rowAttitude = 3; }));
     assert(open([](ki::PairFacts& g) { g.rowBits = 1; }));
     assert(!open([](ki::PairFacts& g) { g.rowBits = 0xFE; }));  // the four bits and the others: not the truce

@@ -26,7 +26,10 @@ constexpr std::uint8_t kClaimBit = 0x04;    // S has a claim on a province of C
 constexpr std::uint8_t kColonyBit = 0x40;   // the colony-claim test holds for a province of C
 constexpr std::uint8_t kWalkBits = kCultureBit | kCoreBit | kClaimBit | kColonyBit;
 constexpr std::uint8_t kTruceBit = 0x01;
-constexpr std::int32_t kYearTwo = 43817520;  // the first hour of year 2 (0xCFD70)
+constexpr std::int32_t kYearZero = 43800000;  // 0xCFD70 subtracts it in 32 bits, which wraps below
+constexpr std::int32_t kYearTwo = 43817520;   // the first hour of year 2 (0xCFD70)
+// The lowest date 0xCFD70 gives a year <= 1 for; below it the subtraction wraps to a large year.
+constexpr std::int32_t kYearLow = static_cast<std::int32_t>(-2147483647 - 1 + kYearZero);
 constexpr std::int16_t kSpyLimit = 100;
 
 // The country index of a tag as the game reads it: the low 16 bits of the high half, with their sign.
@@ -53,6 +56,15 @@ inline bool HoldsIndex(const unsigned char* data, std::int32_t count, int index)
     return false;
 }
 
+// A province's cores (+0x490..+0x498, 8-byte tags) hold S as the walk compares them: the 16-bit index only.
+inline bool TagsHold(const std::uint64_t* b, const std::uint64_t* e, int index) noexcept {
+    if (b == nullptr || e < b) return false;
+    for (const std::uint64_t* t = b; t != e; ++t) {
+        if (static_cast<std::int16_t>(*t >> 32) == static_cast<std::int16_t>(index)) return true;
+    }
+    return false;
+}
+
 // What the pair body 0x94152D..0x941DC7 reads. With every branch of it shut, the body only sets the row's
 // +0x1C to 0 and clears bits 5 and 7 of +0x45; the truce update then changes nothing.
 struct PairFacts {
@@ -74,7 +86,7 @@ inline bool BodyIsTrivial(const PairFacts& f) noexcept {
     if ((f.rowFlags & 2) != 0 || (f.reverseFlags & 2) != 0) return false;
     if (f.rowSpy >= kSpyLimit || f.reverseSpy >= kSpyLimit) return false;
     if (f.atWarInSet || f.inLists || f.coalition || f.parentHolds || f.league) return false;
-    if (f.rowSurrender >= kYearTwo) return false;
+    if (f.rowSurrender >= kYearTwo || f.rowSurrender < kYearLow) return false;
     if (f.rowAttitude != 0) return false;
     if ((f.rowBits & kTruceBit) != 0) return false;
     // The truce update acts when the last war is not after today and after the start date.

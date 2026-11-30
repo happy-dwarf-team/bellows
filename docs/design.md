@@ -867,19 +867,31 @@ or `+0x4C0`, and of the functions that own them (29.11.2026):
 
 - culture `+0x440`: the province constructor, the save reader and `0xA15C60`, the only setter;
 - owner `+0x468`: the constructor, the province clear and `0xA00270`;
-- cores and claims: the setters keep each country's lists of the provinces it has a core on (`+0x1378`) and a
-  claim on (`+0x1390`) in step with the provinces, and the tag switch `0x763B70` rebuilds them from the provinces
-  (`0x2CE550`).
+- cores and claims: the setters append to each country's lists of the provinces it has a core on (`+0x1378`) and
+  a claim on (`+0x1390`), and the tag switch `0x763B70` rebuilds them from the provinces (`0x2CE550`). The lists
+  can hold more than the provinces: the add-claim command (`0xE74424`) appends to `+0x1390` before it calls
+  `0xA069C0`, which returns without writing `+0x4C0` on a province S has a core on (the permanent-claim command,
+  `0xE74734`, does the same), and the lists are saved and read apart from the provinces, so a list entry outlives the
+  session.
+- the save reader `0x74B8A0` writes cultures without `0xA15C60`, and the game data setup `0x81AB20` (after a load,
+  `0x5D0D7C`, and for a new game, `0x80B185`) refreshes every country (`0x777B80`) before the first frame, that
+  is before anvil-game's session event.
 
-**The bits.** The module gives the core and claim bits from the owners of the provinces in S's two lists, the
-culture bit from an index of the provinces by culture group, and the colony bit from the countries that own a
-neighbour of a province of S or of a country whose overlord is S, evaluated with the game's own functions above.
-The index is rebuilt once a game day, after `0xA15C60` or `0x763B70` ran, on a new session and when the province
-array moved; reading it takes a shared lock. A refresh goes to the game while a save loads (`+0x74C8`), while
-`0xA00270`, `0xA15C60` or `0x763B70` run, inside another refresh, when S has no primary culture or capital, and
+**The bits.** The module gives the core and claim bits from the owners of the provinces in S's two lists, each
+entry confirmed by the province itself as the walk reads it (S's 16-bit index among the cores `+0x490..+0x498`, or
+in the claim list `+0x4C0`); the culture bit from an index of the provinces by culture group; and the colony bit
+from the countries that own a neighbour of a province of S or of a living country whose overlord is S, evaluated
+with the game's own functions above. The index is rebuilt once a game day, after `0xA15C60`, `0xA00270` or
+`0x763B70` ran, after `0x74B8A0` and around `0x81AB20`, on a new session and when the province array moved;
+reading it takes a shared lock. Each rebuild also checks that every province's owner is on the living-country
+list, where the subjects come from; until the next rebuild a failed check leaves the bits to the game. A refresh
+goes to the game while a save loads (`+0x74C8`), while `0xA00270`, `0xA15C60`, `0x763B70`, `0x74B8A0` or
+`0x81AB20` run, inside another refresh, when S has no primary culture or capital or has the country index 0
+(`0xA1D330` compares owner indexes without the tag's set byte, so an unowned province counts as such an S's), and
 when S holds a papal colonial grant. A pair goes to the game when C has no capital and is not of kind 1, or when
-its colonial region's index is not among the grants. Otherwise the hook at `0x941DC7` puts the four bits in the
-registers and jumps to `0x941FD7`, so the game writes the row itself.
+its colonial region's index is not among the grants. An allocation that fails leaves the rest of the refresh to
+the game. Otherwise the hook at `0x941DC7` puts the four bits in the registers and jumps to `0x941FD7`, so the
+game writes the row itself.
 
 **The pair update.** The pair update reads and writes much more than the row, but every branch of it is shut when:
 
@@ -890,7 +902,8 @@ registers and jumps to `0x941FD7`, so the game writes the row itself.
 - S and C are not in coalitions against the same country (`0x2C6370`, `+0x18F8`), the row's diplomacy object (`row+0`) holds C in none of
   its `+0x1A0`, `+0x1B8` and `+0x128` entries (`0xA69FF0`, `0xA6A1B0`, `0xA6ADE0`), and S's league (vtable slot
   `0x40` of `+0x1948`) is not active with C in the same league;
-- the row's `+0x38` is before the year 2 (`0xCFD70`), `+0x25` is clear (`0xA758C0` is then false), bit 0 of
+- the row's `+0x38` is before the year 2 and not below the date where `0xCFD70`'s 32-bit subtraction of
+  43,800,000 wraps, `+0x25` is clear (`0xA758C0` is then false), bit 0 of
   `+0x45` is clear and the last war (`+0x34`) is after today or not after the start date (the truce update
   `0xA675B0` then changes nothing).
 

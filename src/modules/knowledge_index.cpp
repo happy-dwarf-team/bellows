@@ -12,11 +12,17 @@
 //
 // The module gives the bits from:
 // - core and claim: S's own lists of the provinces it has a core and a claim on (+0x1378, +0x1390), which the
-//   game keeps with every add and removal and rebuilds from the provinces after a tag switch (0x2CE550): the
-//   owner of each such province gets the bit.
+//   game appends to with every add and rebuilds from the provinces after a tag switch (0x2CE550). The lists
+//   can hold a province the province itself does not confirm (the add_claim command appends before 0xA069C0,
+//   which returns early on a cored province, and the lists are saved apart from the provinces), so each entry
+//   is checked against the province's cores (+0x490..+0x498) or claims (+0x4C0) as the walk reads them; the
+//   owner of each confirmed province gets the bit.
 // - culture group: the provinces of each culture group, rebuilt each day, after a culture change (0xA15C60,
-//   the only setter outside construction and the save reader) and in each session; the owner of each
-//   province of S's group gets the bit.
+//   the only setter outside construction and the save reader), after an owner change, after a save is read
+//   (0x74B8A0) and around the game data setup (0x81AB20, which refreshes every country before the first
+//   frame); the owner of each province of S's group gets the bit. The same rebuild checks that every owner
+//   of a province is on the living-country list the subjects are taken from; a day where one is not leaves
+//   its refreshes' bits to the game.
 // - colony claim: the provinces that list a province of S or of a country whose overlord is S among their
 //   neighbours (a superset of where 0xA1D330 can be true), from a reverse neighbour index built in each
 //   session; for each, the module runs the game's own tests (0x3D7C00, 0x9FABE0, 0xA1D330) for its owner.
@@ -24,9 +30,11 @@
 // "The owner of a province" stands for "a country whose list of owned provinces holds it": the check below
 // compares them for every pair.
 //
-// A refresh is the game's while a save loads, while a province changes owner or culture or a tag switch
-// runs (they call the refresh themselves), when S has no capital or culture, and for a refresh inside a
-// refresh. A pair is the game's when C has no capital and its tag is not of kind 1.
+// A refresh is the game's while a save loads or the game data is set up, while a province changes owner or
+// culture or a tag switch runs (they call the refresh themselves), when S has no capital or culture or has
+// the country index 0 (0xA1D330 compares owner indexes without the tag's set byte, so an unowned province
+// counts as such an S's), and for a refresh inside a refresh. A pair is the game's when C has no capital and
+// its tag is not of kind 1. An allocation that fails leaves the rest of the refresh to the game.
 //
 // The pair's body: knowledge_index_core.hpp's BodyIsTrivial reads what each of the body's branches tests;
 // when every one is shut, the body only zeroes the row's +0x1C and clears bits 5 and 7 of +0x45 (the truce
@@ -68,11 +76,15 @@ anvil::FunctionHook<void(void*, const char*)> g_refreshHook;
 anvil::FunctionHook<void(void*, const void*, bool, bool)> g_cultureHook;
 anvil::FunctionHook<void(void*, const void*)> g_ownerHook;
 anvil::FunctionHook<void(void*, void*, void*)> g_tagsHook;
+anvil::FunctionHook<bool(void*, void*)> g_loadHook;
+anvil::FunctionHook<void(void*)> g_initHook;
 anvil::Change g_pairSite, g_walkSite, g_doneSite;
 void (*g_refresh)(void*, const char*) = nullptr;
 void (*g_setCulture)(void*, const void*, bool, bool) = nullptr;
 void (*g_setOwner)(void*, const void*) = nullptr;
 void (*g_changeTags)(void*, void*, void*) = nullptr;
+bool (*g_loadState)(void*, void*) = nullptr;
+void (*g_initGame)(void*) = nullptr;
 TopOverlordFn g_topOverlord = nullptr;
 OverseasFn g_overseas = nullptr;
 AdjacentFn g_adjacent = nullptr;
@@ -110,14 +122,16 @@ bool g_verifyOnly = false;
 volatile LONG g_bitsOff = 0;    // after a difference of the bits, in "on"
 volatile LONG g_bodyOff = 0;    // after a difference of a body, in "on"
 volatile LONG g_session = 1;    // session events
-volatile LONG g_mutating = 0;   // threads inside an owner or culture change or a tag switch
-volatile LONG g_cultureDirty = 1;
+volatile LONG g_mutating = 0;   // threads inside an owner or culture change, a tag switch, a load or the setup
+volatile LONG g_cultureDirty = 1;  // the culture groups and the owner check are to be rebuilt
 std::wstring* g_dir = nullptr;
 
 // Counters.
 volatile LONG64 g_calls = 0, g_callsIndex = 0, g_callsBody = 0, g_checkedCalls = 0;
 volatile LONG64 g_nativeLoading = 0, g_nativeMutating = 0, g_nativeNested = 0, g_nativeGrant = 0,
-                g_nativeMissing = 0, g_nativeIndex = 0, g_nativeOff = 0;
+                g_nativeMissing = 0, g_nativeIndex = 0, g_nativeOff = 0, g_nativeOwners = 0, g_nativeZero = 0,
+                g_nativeAlloc = 0;
+volatile LONG64 g_loadCalls = 0, g_initCalls = 0, g_listUnconfirmed = 0;
 volatile LONG64 g_pairs = 0, g_pairsNative = 0, g_diffCulture = 0, g_diffCore = 0, g_diffClaim = 0,
                 g_diffColony = 0;
 volatile LONG64 g_bodyTrivial = 0, g_bodyChecks = 0, g_bodyWhole = 0, g_bodyDiffs = 0;
@@ -137,6 +151,7 @@ struct Index {
     const void* probe = nullptr;  // province 1's static data then
     bool reverseOk = false;
     bool groupsOk = false;
+    bool ownersOk = false;  // every province owner is on the living-country list
     ki::Groups groups;
     ki::Reverse reverse;
 };
@@ -232,6 +247,30 @@ void RebuildGroups(const unsigned char* root, std::size_t count) {
     x.groupsOk = true;
 }
 
+// Whether every province's owner is on the living-country list, which BuildBits takes S's subjects from
+// (0xA1D330 reads a neighbour's owner's overlord whatever list it is on).
+void CheckOwners(const unsigned char* root, std::size_t count) {
+    Index& x = *g_index;
+    x.ownersOk = false;
+    const unsigned char* db = g_countryDb != nullptr ? *g_countryDb : nullptr;
+    if (db == nullptr) return;
+    const auto n = static_cast<std::size_t>(std::max(0, Load<std::int32_t>(db, o.countryCount)));
+    std::vector<std::uint8_t> living(n, 0);
+    const auto* active = Load<unsigned char* const*>(root, o.activeList);
+    const std::int32_t activeCount = Load<std::int32_t>(root, o.activeCount);
+    for (std::int32_t i = 0; active != nullptr && i < activeCount; ++i) {
+        if (active[i] == nullptr) continue;
+        const int k = ki::TagIndex(Load<std::uint64_t>(active[i], o.tag));
+        if (k >= 0 && static_cast<std::size_t>(k) < n) living[static_cast<std::size_t>(k)] = 1;
+    }
+    for (std::size_t i = 0; i < count; ++i) {
+        const int owner = OwnerOf(Province(root, static_cast<int>(i)));
+        if (owner < 0) continue;
+        if (static_cast<std::size_t>(owner) >= n || living[static_cast<std::size_t>(owner)] == 0) return;
+    }
+    x.ownersOk = true;
+}
+
 void RebuildReverse(const unsigned char* root, std::size_t count) {
     Index& x = *g_index;
     std::vector<std::pair<int, int>> links;
@@ -268,37 +307,84 @@ bool EnsureIndex(const unsigned char* root) {
     Index& w = *g_index;
     const unsigned char* map = g_map != nullptr ? *g_map : nullptr;
     bool ok = count > 1 && map != nullptr && Load<const void*>(map, o.mapProvinces) == base;
+    bool failed = false;
     if (!ok) {
-        w.groupsOk = w.reverseOk = false;
+        w.groupsOk = w.reverseOk = w.ownersOk = false;
     } else {
-        if (w.session != session || w.provinces != count || w.base != base || w.probe != probe || !w.reverseOk) {
-            RebuildReverse(root, count);
-            InterlockedIncrement64(&g_rebuildSessions);
-            w.base = base;
-            w.probe = probe;
+        try {
+            if (w.session != session || w.provinces != count || w.base != base || w.probe != probe || !w.reverseOk) {
+                w.reverseOk = false;
+                RebuildReverse(root, count);
+                InterlockedIncrement64(&g_rebuildSessions);
+                w.base = base;
+                w.probe = probe;
+            }
+            // Cleared before the rebuild: a change during it marks the index again.
+            InterlockedExchange(&g_cultureDirty, 0);
+            w.groupsOk = false;
+            RebuildGroups(root, count);
+            CheckOwners(root, count);
+            InterlockedIncrement64(&g_rebuildDays);
+            w.session = session;
+            w.day = today;
+            w.provinces = count;
+        } catch (...) {
+            w.groupsOk = w.reverseOk = w.ownersOk = false;
+            w.groups.Clear();
+            InterlockedExchange(&g_cultureDirty, 1);
+            ok = false;
+            failed = true;
         }
-        InterlockedExchange(&g_cultureDirty, 0);
-        RebuildGroups(root, count);
-        InterlockedIncrement64(&g_rebuildDays);
-        w.session = session;
-        w.day = today;
-        w.provinces = count;
     }
     ReleaseSRWLockExclusive(&g_lock);
-    if (!ok && Logging()) sb::Log(ANVIL_LOG_WARNING, "knowledge_index: the province arrays do not match; refreshes are the game's");
+    if (!ok && Logging()) {
+        sb::Log(ANVIL_LOG_WARNING, failed ? "knowledge_index: the index could not be built; refreshes are the game's"
+                                          : "knowledge_index: the province arrays do not match; refreshes are the game's");
+    }
+    return ok;
+}
+
+// Whether the day's owner check passed (EnsureIndex ran first).
+bool OwnersOk() noexcept {
+    AcquireSRWLockShared(&g_lock);
+    const bool ok = g_index->ownersOk;
+    ReleaseSRWLockShared(&g_lock);
     return ok;
 }
 
 // --- the bits of one refresh -----------------------------------------------------------------------------
 
-void MarkList(const unsigned char* root, const unsigned char* s, std::size_t listOffset, std::uint8_t bit,
-              std::size_t provinces, Work& w) {
+// The province's own record of a core of S, as the walk reads it (0x941E5A).
+bool ProvinceHasCore(const unsigned char* p, int sIndex) noexcept {
+    return ki::TagsHold(Load<const std::uint64_t*>(p, o.coresBegin), Load<const std::uint64_t*>(p, o.coresEnd), sIndex);
+}
+
+// The province's own record of a claim of S, as the walk reads it (0x941EA8: a list of tags, next at +0x10).
+bool ProvinceHasClaim(const unsigned char* p, int sIndex) noexcept {
+    int guard = 0;
+    for (const unsigned char* node = Load<const unsigned char*>(p, o.claims); node != nullptr && guard < (1 << 20);
+         node = Load<const unsigned char*>(node, o.listNext), ++guard) {
+        if (static_cast<std::int16_t>(Load<std::uint64_t>(node, 0) >> 32) == static_cast<std::int16_t>(sIndex)) return true;
+    }
+    return false;
+}
+
+void MarkList(const unsigned char* root, const unsigned char* s, int sIndex, std::size_t listOffset,
+              std::uint8_t bit, std::size_t provinces, Work& w) {
+    const bool core = bit == ki::kCoreBit;
     int guard = 0;
     for (const unsigned char* node = Load<const unsigned char*>(s, listOffset); node != nullptr && guard < (1 << 22);
          node = Load<const unsigned char*>(node, o.listNext), ++guard) {
         const int id = Load<std::int32_t>(node, 0);
         if (id < 0 || static_cast<std::size_t>(id) >= provinces) continue;
-        if (std::uint8_t* b = w.bits.At(OwnerOf(Province(root, id)))) *b |= bit;
+        const unsigned char* p = Province(root, id);
+        std::uint8_t* b = w.bits.At(OwnerOf(p));
+        if (b == nullptr || (*b & bit) != 0) continue;
+        if (core ? ProvinceHasCore(p, sIndex) : ProvinceHasClaim(p, sIndex)) {
+            *b |= bit;
+        } else {
+            InterlockedIncrement64(&g_listUnconfirmed);
+        }
     }
 }
 
@@ -328,6 +414,10 @@ bool ColonyClaim(Call& c, Work& w, const unsigned char* province, unsigned char*
     return g_adjacent(const_cast<unsigned char*>(province), c.sTag);
 }
 
+void BuildBitsLocked(Call& c, Work& w, const Index& x, std::size_t provinces, std::size_t n);
+
+// The four bits toward every country, for the refresh `c`; false when they are the game's. May throw before
+// it takes the lock (the sites catch it).
 bool BuildBits(Call& c) {
     const sb::ScopedTicks t(&g_ticksBits);
     Work& w = WorkOf();
@@ -348,9 +438,25 @@ bool BuildBits(Call& c) {
         ReleaseSRWLockShared(&g_lock);
         return false;
     }
+    try {
+        BuildBitsLocked(c, w, x, provinces, n);
+    } catch (...) {
+        ReleaseSRWLockShared(&g_lock);
+        InterlockedIncrement64(&g_nativeAlloc);
+        return false;
+    }
+    ReleaseSRWLockShared(&g_lock);
+    c.built = true;
+    return true;
+}
+
+// The bits under the index's shared lock; BuildBits catches what it throws.
+void BuildBitsLocked(Call& c, Work& w, const Index& x, std::size_t provinces, std::size_t n) {
+    const unsigned char* root = c.root;
+    const unsigned char* s = c.s;
     w.seen.Begin(provinces);
-    MarkList(root, s, o.coreList, ki::kCoreBit, provinces, w);
-    MarkList(root, s, o.claimList, ki::kClaimBit, provinces, w);
+    MarkList(root, s, c.sIndex, o.coreList, ki::kCoreBit, provinces, w);
+    MarkList(root, s, c.sIndex, o.claimList, ki::kClaimBit, provinces, w);
     const auto* culture = Load<const unsigned char*>(s, o.primaryCulture);
     if (const std::vector<int>* group = x.groups.Find(Load<const void*>(culture, o.cultureGroup))) {
         for (const int id : *group) {
@@ -402,9 +508,6 @@ bool BuildBits(Call& c) {
             if (ColonyClaim(c, w, province, country, owner)) *bits |= ki::kColonyBit;
         });
     }
-    ReleaseSRWLockShared(&g_lock);
-    c.built = true;
-    return true;
 }
 
 // --- the body test -----------------------------------------------------------------------------------------
@@ -528,9 +631,17 @@ Call* Current(const anvil::Cpu& cpu) noexcept {
     return c;
 }
 
-void AtPair(anvil::Cpu& cpu) {
-    Call* c = Current(cpu);
-    if (c == nullptr) return;
+// After a failed allocation at a site: the rest of the refresh is the game's (nothing of the game's state
+// was changed yet at that site).
+void LeaveToGame(Call& c) noexcept {
+    c.bits = false;
+    c.body = false;
+    c.bodyPending = false;
+    c.pendingRow = nullptr;
+    InterlockedIncrement64(&g_nativeAlloc);
+}
+
+void AtPairImpl(anvil::Cpu& cpu, Call* c) {
     FinishPending(*c);
     c->bodyPending = false;
     if (!c->body || g_bodyOff != 0) return;
@@ -560,9 +671,17 @@ void AtPair(anvil::Cpu& cpu) {
     cpu.rip = g_walkStart;
 }
 
-void AtWalk(anvil::Cpu& cpu) {
+void AtPair(anvil::Cpu& cpu) {
     Call* c = Current(cpu);
     if (c == nullptr) return;
+    try {
+        AtPairImpl(cpu, c);
+    } catch (...) {
+        LeaveToGame(*c);
+    }
+}
+
+void AtWalkImpl(anvil::Cpu& cpu, Call* c) {
     auto* row = reinterpret_cast<unsigned char*>(cpu.r13);
     if (c->bodyPending) CheckBody(*c, row);
     if (!c->bits || g_bitsOff != 0) return;
@@ -592,6 +711,16 @@ void AtWalk(anvil::Cpu& cpu) {
     cpu.r9 = r.r9;
     cpu.rip = g_walkEnd;
     InterlockedIncrement64(&EU4SB_KnowledgeIndexStats.hits);
+}
+
+void AtWalk(anvil::Cpu& cpu) {
+    Call* c = Current(cpu);
+    if (c == nullptr) return;
+    try {
+        AtWalkImpl(cpu, c);
+    } catch (...) {
+        LeaveToGame(*c);
+    }
 }
 
 void AtPairsDone(anvil::Cpu& cpu) {
@@ -683,10 +812,14 @@ void RefreshDetour(void* country, const char* source) {
             volatile LONG64* why = nullptr;
             if (Load<const void*>(s, o.primaryCulture) == nullptr || Load<const void*>(s, o.capital) == nullptr) {
                 why = &g_nativeMissing;
+            } else if (call.sIndex <= 0) {
+                why = &g_nativeZero;
             } else if (HoldsGrant(s, call.sIndex, &call.grants)) {
                 why = &g_nativeGrant;
             } else if (!EnsureIndex(root)) {
                 why = &g_nativeIndex;
+            } else if (!OwnersOk()) {
+                why = &g_nativeOwners;
             } else {
                 call.bits = true;
             }
@@ -727,7 +860,38 @@ void OwnerDetour(void* province, const void* params) {
     InterlockedIncrement64(&g_ownerCalls);
     InterlockedIncrement(&g_mutating);
     g_setOwner(province, params);
+    InterlockedExchange(&g_cultureDirty, 1);  // the owner check is to be redone
     InterlockedDecrement(&g_mutating);
+}
+
+// A save read and the game data setup: their refreshes are the game's, and the index is rebuilt after them
+// (the save reader writes cultures without 0xA15C60, and anvil-game's session event comes only with the
+// first frame, after the setup has refreshed every country).
+struct Replacing {
+    Replacing() noexcept {
+        InterlockedIncrement(&g_session);
+        InterlockedExchange(&g_cultureDirty, 1);
+        InterlockedIncrement(&g_mutating);
+    }
+    ~Replacing() {
+        InterlockedIncrement(&g_session);
+        InterlockedExchange(&g_cultureDirty, 1);
+        InterlockedDecrement(&g_mutating);
+    }
+    Replacing(const Replacing&) = delete;
+    Replacing& operator=(const Replacing&) = delete;
+};
+
+bool LoadDetour(void* state, void* loader) {
+    InterlockedIncrement64(&g_loadCalls);
+    const Replacing r;
+    return g_loadState(state, loader);
+}
+
+void InitDetour(void* idler) {
+    InterlockedIncrement64(&g_initCalls);
+    const Replacing r;
+    g_initGame(idler);
 }
 
 void TagsDetour(void* state, void* first, void* second) {
@@ -750,7 +914,8 @@ void WriteFile() {
                "\tpairs_walked\tchecked\tmismatches\tdiff_culture\tdiff_core\tdiff_claim\tdiff_colony\tbits_disabled"
                "\tbodies_trivial\tbodies_skipped\tbodies_checked\tbodies_whole\tbody_diffs\tbody_disabled\tcandidates"
                "\tevaluations\tday_rebuilds\tsession_rebuilds\trefresh_ms\trefresh_game_ms\tbits_ms\tbuild_ms"
-               "\towner_changes\tculture_changes\ttag_switches\n"
+               "\towner_changes\tculture_changes\ttag_switches\tto_game_owners\tto_game_index0\tto_game_alloc"
+               "\tsave_reads\tgame_setups\tlist_unconfirmed\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << g_callsIndex << "\t" << g_callsBody
             << "\t" << s.skips << "\t" << g_nativeLoading << "\t" << g_nativeMutating << "\t" << g_nativeNested << "\t"
             << g_nativeGrant << "\t" << g_nativeMissing << "\t" << g_nativeIndex << "\t" << g_nativeOff << "\t" << g_pairs
@@ -760,7 +925,8 @@ void WriteFile() {
             << g_bodyDiffs << "\t" << g_bodyOff << "\t" << g_candidates << "\t" << g_evaluations << "\t"
             << g_rebuildDays << "\t" << g_rebuildSessions << "\t" << g_ticksRefresh * ms << "\t"
             << g_ticksRefreshNative * ms << "\t" << g_ticksBits * ms << "\t" << g_ticksBuild * ms << "\t" << g_ownerCalls
-            << "\t" << g_cultureCalls << "\t" << g_tagCalls << "\n";
+            << "\t" << g_cultureCalls << "\t" << g_tagCalls << "\t" << g_nativeOwners << "\t" << g_nativeZero << "\t"
+            << g_nativeAlloc << "\t" << g_loadCalls << "\t" << g_initCalls << "\t" << g_listUnconfirmed << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\knowledge_index.tsv", out.str());
     } catch (...) {
     }
@@ -874,6 +1040,12 @@ bool InstallKnowledgeIndex(anvil::Host& host, Mode mode) {
     host.hook(g_tagsHook, sym::knowledge_change_tags, &TagsDetour);
     undo.add(g_tagsHook);
     g_changeTags = g_tagsHook.next_pointer();
+    host.hook(g_loadHook, sym::knowledge_load_state, &LoadDetour);
+    undo.add(g_loadHook);
+    g_loadState = g_loadHook.next_pointer();
+    host.hook(g_initHook, sym::knowledge_init_game, &InitDetour);
+    undo.add(g_initHook);
+    g_initGame = g_initHook.next_pointer();
     g_pairSite = host.mid_hook(sym::knowledge_pair, &AtPair);
     undo.add(g_pairSite);
     g_walkSite = host.mid_hook(sym::knowledge_walk, &AtWalk);
