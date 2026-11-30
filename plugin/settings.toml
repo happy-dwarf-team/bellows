@@ -314,6 +314,33 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.relation_month_check]
+type = "bool"
+default = false
+label = "Check: Monthly relation updates"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.province_flag_index_check]
+type = "bool"
+default = false
+label = "Check: Province flag index"
+description = "Visits every province as the game does and counts the ones the index would have skipped. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.variable_read_check]
+type = "bool"
+default = false
+label = "Check: Script variable read"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.save_compress_check]
 type = "bool"
 default = false
