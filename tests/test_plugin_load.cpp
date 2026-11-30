@@ -151,6 +151,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"conquer_scan", CFG_CONQUER_SCAN_CHECK},
     {"diplo_scan", CFG_DIPLO_SCAN_CHECK},
     {"relation_month", CFG_RELATION_MONTH_CHECK},
+    {"province_flag_index", CFG_PROVINCE_FLAG_INDEX_CHECK},
     {"save_compress", CFG_SAVE_COMPRESS_CHECK},
     {"transfer_skip", CFG_TRANSFER_SKIP_CHECK},
     {"history_add", CFG_HISTORY_ADD_CHECK},
@@ -531,15 +532,15 @@ int main(int argc, char** argv) {
     const std::string rest = ", metascript_subst=off, metascript_blocks=on, attr_cache=" + std::string(modules ? "on" : "verify") +
                              ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, loc_index=on, range_profile=" + diag +
                              ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag +
-                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, save_compress=on, "
+                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, province_flag_index=on, save_compress=on, "
                              "transfer_skip=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", verifypath_session=" + (modules ? "off" : "on");
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (30), each once.
-        assert(g_manifestModules.size() == 30 && g_moduleCalls.size() == 30);
+        // The code asks for exactly plugin.toml's modules (31), each once.
+        assert(g_manifestModules.size() == 31 && g_moduleCalls.size() == 31);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));

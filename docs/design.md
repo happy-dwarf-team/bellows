@@ -46,6 +46,7 @@ code only.
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences; Anbennar 521 → 256 µs a list (serial), base game 712 → 593 µs and 716 → 740 µs (pool), module clocks |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
+| `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
 
 The table's start-up modules are in the order they were ported; §6a has the
@@ -925,6 +926,60 @@ The first version of the module (bellows#277 before the copies) kept the game's 
 sites. It was exact (0 differences in about 157 million checked calls) but not faster: a left-out row still took
 the jump to the module, the accessor, the list getter and the game's index store and size call, so it removed five
 of a row's eight calls and added about as much, and the first loop's exits removed only the callee's call.
+
+### province_flag_index (simulation, prototype)
+
+`every_province` (the effect, `0x6367A0`) and `any_province` (the trigger, `0xC1F860`) walk the game state's
+province list (`+0x1CD8`, its count at `+0x1CE4`) in its order. For each entry they skip the province when bit 3
+of its template's byte `+0x228` is clear (`any_province` also when bit 3 of `+0x229` is set), point the scope
+at it (province id at the scope's `+0x28`, the tag at `+0x2C` set to `---`), and evaluate the limit's children
+(the effect) or the trigger's children in order, stopping at the first false one. The effect then runs its
+effects, whose count it reads once per province; the trigger returns true at the first province whose children
+are all true.
+
+The flag test (`0xC4DB60`, vtable `rip_relative` from `0xBA89A0`) returns false for a scope without a province,
+asks its own virtual (`0xC49790`) for the flag id, which is the word at `+0x68` when the dynamic name at `+0x80`
+is empty, and scans two vectors of 16-bit ids in the province: `+0x1C8..+0x1D0` and `+0x208..+0x210` (each vector
+of a flag object at `+0x1B8` and `+0x1F8`, `+0x10` into it; dates in a second vector at `+0x28`). A scan of every
+call that grows either vector of a flag object (`rel32` calls of the two vector growers of `eu4.exe`) finds two
+writers: set (`0x7371F0`, 57 callers; the variant by name tail-calls it) and the reader of a flag block in a save
+(`0x737390`, called through a vtable). Nothing copies a flag object or a province as a whole. Clears need no
+hook (see below).
+
+So the module keeps, for each flag id the walks ask for, a bitset over the list's positions with every position
+whose province may hold the flag:
+
+- built when a walk first asks for the flag, from both vectors of every listed province, after the bitset is
+  published (a set during the build is then either seen by the scan or sets the bit itself);
+- the hooks after set and after the save reader set the bit of every id they leave in the object (only when that
+  flag has a bitset, and only for objects inside a listed province);
+- a set bit whose province no longer has the flag is cleared when the walk reaches it ("healed"), after another
+  look at the vectors, and set again if the flag is there; positions whose entry has no province id (`<= 0`) are
+  always set, because the game visits them too.
+
+The bitset is a superset of the provinces that hold the flag. A walk whose first child is the game's flag test
+with a static name visits the set positions only, in order, taking the next set position from the live bitset
+after each visit: a province given the flag by an earlier province's body is visited if it comes later in the
+list, as in the game, and one that lost it is healed and skipped. Each visit is the game's own code for one
+province (the template bytes, the scope, every child in order, the effects counted once), so the effects, their
+order and the result are the game's; the skipped positions are those where the game's first child returns
+false and nothing else runs. Other walks (a dynamic flag name, another first child, another thread than the
+main one) go to the game's function. The layout of the list (its pointer, count and the province array, and the
+ids at each position) is rebuilt when one of them changes, and dropped at every new session and after each of
+the two functions that refill the list in place (`0x76E450`, called by the game state's clear, the random map and
+the `map_random` console command; `0x74E660`, at setup). Both set the count to 0 and append, keeping the buffer
+when it is big enough, so the pointer and count may come out the same with other provinces at the positions. A
+scan of every `disp32` store to `+0x1CD8` and `+0x1CE4` finds no other writer but the game state's destructor.
+Old layouts and bitsets are kept until the plugin unloads, so a walk on another thread never reads freed memory.
+
+`"verify"` visits every position as the game does and counts the provinces with the flag whose bit is clear,
+and the positions whose province id differs from the layout's; `"on"` does that for every 64th walk and gives
+every walk back to the game after a miss. `province_flag_index.tsv` every 5 s; `province_flag_index_core.hpp` and
+its test hold what does not touch the game. The test compares the indexed walk with the full walk on 20,000
+random worlds (with stale bits, flags set and cleared by the body, entries without a province, a second child)
+and, with `SB_PROVINCE_WALK_CORPUS`, with the game's own walks: the lab runs `0x6367A0` and `0xC1F860` with the
+game's flag test under a CPU emulator on generated province lists (20,000 cases, 30 November 2026: 0
+differences; the index visited 113,164 of 407,272 positions).
 
 ### save_compress (saving)
 
