@@ -981,6 +981,72 @@ and, with `SB_PROVINCE_WALK_CORPUS`, with the game's own walks: the lab runs `0x
 game's flag test under a CPU emulator on generated province lists (20,000 cases, 30 November 2026: 0
 differences; the index visited 113,164 of 407,272 positions).
 
+### variable_read (simulation, prototype)
+
+A province (`+0x238` of its record) and a country (`+0x330`) keep their script variables in a 0x50-byte object
+with an `unordered_map` of name (an MSVC `std::string`) to a fixed-point `int32` (×1000) at `+0x10`: the map's
+list head at `+0x08`, its size at `+0x10`, its buckets at `+0x18`, its mask at `+0x30`; a node is next, prev, the
+key at `+0x10` and the value at `+0x30`. The game hashes a name with an inline FNV-1 loop (one multiply per
+byte, the byte sign-extended) and walks the bucket with `0x1FD1A0` (shared by many map types), which compares
+sizes and bytes.
+
+`0xD7CE90` is the read for a scope, behind `check_variable`, `is_variable_equal` and every `which = <variable>`
+operand. At trigger depth 0 (a per-thread counter read through `0xDF320`) the owner is the province when the
+scope has one (`+0x28` > 0), else the country of the scope's tag (`+0x44` when the byte `+0x4B`, that tag's top
+byte, is set, else `+0x2C`; a tag without its top byte has no owner and reads 0). It inlines the hash and the
+walk, and on every call builds the one-element owner list in a vector, copies it into a second one and frees
+both: two allocations and two frees per read. At depth > 0 it also reads a trigger's local variables.
+
+On the main thread at depth 0 the module picks the same owner and finds the name with the game's hash and
+`0x1FD1A0`, without the vectors. It keeps nothing of the game's, so there is nothing to drop on a clear or a
+load. Depth > 0, other threads and a tag whose country slot is empty run the game's function. `"verify"` runs
+the game's function for every read and compares its value with the module's; the game's answer is returned.
+`"on"` compares every 1024th read and, after a difference, leaves every read to the game. `variable_read.tsv`
+every 5 s; `variable_read_core.hpp` and its test hold the owner choice and the layouts.
+
+The first version of the module also kept an index of (map, name) → node and answered the value, presence and
+store functions (`0xD7C3B0`, `0xD7C330`, `0xD7C450`) from it, with `0x417110` (the map's clear) dropping a map's
+table. Verified over the lab year below (554 million answers compared, 0 differences), it was slower than the
+game's walk: a lab build of the same module with the index bypassed (every lookup the game's hash and walk, the
+read for a scope still without the vectors) was faster on every pulse, so the index was taken out.
+
+Lab check (30.11.2026, Steam 1.37.5, MEIOU and Taxes, an observer session from 1.1.1360 to 3.1.1361 at speed 5,
+6 + 6 pool workers, the main thread on CPU 4, the process on `0xFE`, `-seed=12345` with a tie-break plugin so
+that runs repeat): the save has 12 million variables, 11.2 million of them in provinces (about 3,300 a province),
+with 8,207 names whose median length is 3 bytes. Three interleaved runs a setting, median (range), day times
+from the native date marker:
+
+| Setting | 2 Jan 1360 | 1 Feb 1360 | 2 Jan 1361 | Year (366 days) |
+| --- | ---: | ---: | ---: | ---: |
+| off | 12.91 s (12.74–12.99) | 4.83 s (4.70–4.89) | 13.50 s (13.32–13.96) | 106.1 s (102.1–106.2) |
+| first version, with the index | 10.98 s (10.83–11.14) | 4.32 s (4.28–4.35) | 11.41 s (11.38–11.45) | 99.3 s (98.4–99.6) |
+| index bypassed | 8.61 s (8.55–8.65) | 4.11 s (4.10–4.11) | 9.14 s (9.12–9.23) | 95.8 s (95.0–96.7) |
+
+In the verify run of the first version `0xD7CE90` was 203 million of the calls at depth 0 and 6.6 million at
+depth > 0. A sampled profile of an off run (wall-time samples of the main thread, 85 on 2 January) put 49% of
+2 January in `0xD7CE90`, 32% in the allocator under it and 14% in `0x1FD1A0`. In one earlier batch the
+autosaves of 1.1.1361 of two off and two first-version runs were byte for byte the same apart from
+`campaign_id` and `campaign_length`, which differ between every two sessions (off against off as well); in the batch of the table the runs part from about
+1 December 1360 in every setting, off against off as well, so its saves show nothing either way.
+
+A second batch under the same conditions measured this version, with the index-bypassed build as a control
+(three interleaved runs a setting, median (range)):
+
+| Setting | 2 Jan 1360 | 1 Feb 1360 | 2 Jan 1361 | Year (366 days) |
+| --- | ---: | ---: | ---: | ---: |
+| off | 12.74 s (12.72–12.89) | 4.64 s (4.60–4.73) | 13.43 s (13.40–13.60) | 93.1 s (91.3–100.8) |
+| this version | 8.29 s (7.90–9.06) | 4.16 s (3.98–4.23) | 8.52 s (8.41–8.63) | 91.3 s (90.5–94.4) |
+| index bypassed | 8.38 s (8.22–9.14) | 4.01 s (3.94–4.11) | 8.82 s (8.74–8.86) | 86.3 s (82.5–90.8) |
+
+On the pulse days this version and off do not overlap (2 January −35%, 2 January 1361 −37%, 1 February −10%), and
+this version is as fast as the bypassed build. The year's totals overlap in this batch (off 91.3–100.8 s), so it
+does not settle the gain over the whole year. `"verify"` of this version over the year: 208 million reads for a
+scope compared, 0 differences; 2,675 reads had no owner, and the reads at depth > 0 (6.6 million) and on other
+threads went to the game's function. In `"on"` each run made 0.21 million sampled checks, with 0 differences, and
+never turned itself off. The three off runs and one bypassed run end in the same 1.1.1361 save apart from
+`campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
+as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
+
 ### save_compress (saving)
 
 On by default since 0.18.0 (`save_compress_threads` stays off). With `compress_autosave = yes` (and for every other compressed

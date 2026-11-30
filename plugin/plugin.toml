@@ -234,6 +234,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "variable_read"
+name = "Script variable read"
+description = "Prototype: reads a script variable for a scope without the game's two heap allocations per read. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "save_compress"
 name = "Save compression"
 description = "Compresses saves faster. The file is the game's, byte for byte, unless you choose several threads."
