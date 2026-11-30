@@ -88,6 +88,18 @@ must not throw.
 (`tests/test_plugin_load.cpp`) and runs `anvil check plugin` (the schemas and
 `symbols.lock`).
 
+`test_metascript_subst` can also check the module and its reference against
+the game's own answers: a corpus the lab writes by running the game's
+function under a CPU emulator. Set `BELLOWS_METASCRIPT_CORPUS` to the file
+before `ctest`; without it that part is skipped, as in CI (the corpus comes
+from `eu4.exe` and is not in this repository).
+
+`test_fixed_read` does the same with `SB_FIXED_READ_GAME_CORPUS`: the
+game's own answers of `0x170F620` (returned value and out value) for edge
+cases, a grid of number shapes, random texts and the number tokens of saves.
+`SB_FIXED_READ_CORPUS` is a different file, a plain list of tokens, and
+prints how many of them the module answers and the time per token.
+
 ## Game addresses
 
 Every address, expected code, pointer target and export the modules use is

@@ -130,6 +130,14 @@ group = "Loading"
 affects_gameplay = false
 
 [[modules]]
+id = "fixed_read"
+name = "Number reading"
+description = "Reads plain decimal numbers in scripts and saves without the C runtime's slow parser. Same values."
+group = "Loading"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "checksum_defer"
 name = "Checksum after the databases"
 description = "Starts the game's checksum after the databases load; about 1 s off a big mod set's start."

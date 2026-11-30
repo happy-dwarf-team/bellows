@@ -233,6 +233,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.fixed_read_check]
+type = "bool"
+default = false
+label = "Check: Number reading"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.checksum_defer_check]
 type = "bool"
 default = false
