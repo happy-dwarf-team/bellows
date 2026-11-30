@@ -1141,6 +1141,40 @@ after a mismatch.
 Lab: `"verify"` on the 1821 save (37,995 entries), on a vanilla save (4,311) and in a session that loaded the 1719
 save and played on (35,081): 0 differences. Interleaved "Continue" with `verifypath_session`: 6.79 s without it, 6.27 s with it.
 
+### fixed_read (start-up and loading, prototype)
+
+`0x170F620` reads a token as a fixed-point number (value × 1000, 32 bits): `sscanf("%i")` for the whole part,
+false when nothing matched; without a `.` anywhere in the text the value is whole × 1000; with one, at most three
+characters after the first `.` are copied over `"000"`, that buffer's leading `0`s are skipped and a second
+`sscanf("%i")` reads the fraction, negated for a negative whole part; a text that starts with `-` and has a whole
+part of 0 is negated once more (`-0.5`). Two `sscanf` calls under the CRT's locale per value, and the function has
+some 300 callers, the reader of saved variables among them, so a big mod's save costs millions of them.
+
+An entry hook through Anvil's chain answers only `-?D{1,6}(\.D*)?` (the whole text, D a decimal digit) with no
+leading `0` before another digit, as whole × 1000 + the first three fraction digits (truncated), with the game's
+sign rule; everything else (`010` and `0x10`, which `%i` reads as octal and hex, `+1`, `.5`, seven digits and more,
+text after the number, dates) goes to the game's code. On that subset the two agree by construction
+(`fixed_read_core.hpp`): no octal reading is possible, the game drops the fraction's leading zeros before `%i`, and
+six digits keep the value inside int32. The module is on for the whole session (start-up, the menu and every save
+load). `"verify"` runs the game's code on every call, returns its answer and counts differences; `"on"` compares
+every 256th answer per thread and goes back to the game's code for good after a difference.
+
+`tests/test_fixed_read.cpp` checks `Parse` against the disassembly written out in C++ with the CRT's `sscanf`:
+every whole part to 9,999 and a stride to 999,999 with 18 fractions and both signs, 2 million random texts over
+digits, `-`, `.`, `x`, `+`, `e` and space, and, with `SB_FIXED_READ_CORPUS`, any token list. The lab ran it on every
+number token of the script folders of the base game, MEIOU and Taxes, Anbennar and Ante Bellum (8.2 million on
+MEIOU and Taxes alone; 99.6 % of its distinct ones in the subset) and of five saves (38.7 million): 0 differences.
+With `SB_FIXED_READ_GAME_CORPUS` it also checks both against the game's own answers, which the lab records by
+running the function on eu4.exe's bytes under a CPU emulator (1,053,429 texts: 0 differences).
+
+In the game (lab, Steam 1.37.5): `"verify"` over a start and a "Continue" found 0 differences on Anbennar (1.38 M
+calls), Ante Bellum (0.85 M) and MEIOU and Taxes (15.46 M; all but about 3,000 answered by the module). Loading a
+246 MB MEIOU and Taxes 1360 save took 7.01 s with the module (median of 5, 7.01–7.03) against 8.23 s without it
+(median of 5, 8.14–8.41), interleaved, the same save and mod set; the sampled check compared about 60,000 answers
+per run with 0 differences. On Anbennar and Ante Bellum the game spends about 0.13 s and 0.07 s in the function, so
+the gain there is at most that and was not timed. The game's two other number readers (`0x1703FB0`, atoi-based, and
+`0x170F7D0`) cost at most 0.16 s of a MEIOU and Taxes start together and are left alone.
+
 ### checksum_defer (loading)
 
 Start-up queues the game's checksum task (`0x2178D0`, the body of the long task that reads the files of

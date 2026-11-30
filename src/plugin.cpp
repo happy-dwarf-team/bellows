@@ -67,6 +67,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"save_compress report", sb::ReportSaveCompress},
         {"transfer_skip report", sb::ReportTransferSkip},
         {"history_add report", sb::ReportHistoryAdd},
+        {"fixed_read report", sb::ReportFixedRead},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -167,6 +168,8 @@ struct Bellows : anvil::Plugin {
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
+            // hooks the entry of 0x170F620 for the whole session.
+            Feature("fixed_read", sb::InstallFixedRead, &cfg::fixed_read_check),
             Feature("checksum_defer", sb::InstallChecksumDefer, &cfg::checksum_defer_check),
             // its hook on 0x769EA0 sits at the entry, frame_pacing's inside the function.
             Profile("tick_profile", sb::InstallTickProfile, cfg::tick_profile),
