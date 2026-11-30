@@ -1646,6 +1646,9 @@ class go to `province_loop_probe.tsv`, per share of passing candidates to
 `province_loop_ratio.tsv`, the heaviest call sites to
 `province_loop_effects.tsv`; on days that start on a 1st a histogram of the
 provinces' two flag-vector lengths goes to `province_flags.tsv`.
+`province_flag_index` hooks the same two walks and serves the flag-first ones
+without the game's walk, so the probe's walked, candidate and pass counts
+describe the game's own walks only with that module off.
 
 ### alloc_probe (diagnostic)
 
