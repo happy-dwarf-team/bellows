@@ -141,3 +141,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "Compresses as the game does as well and compares; on several threads, decodes each part again." = "同時依遊戲的方式壓縮並比較；使用多執行緒時重新解碼每個部分。"
 "Check: Skip transfer compression" = "校驗：略過傳輸壓縮"
 "Keeps the game's copy and checks that nothing reads it." = "保留遊戲的副本並檢查沒有任何地方讀取它。"
+"Prototype: modifier value scan" = "原型：修正值查找"
+"Prototype: reads one value of a modifier list eight entries at a time. Same values." = "原型：每次掃描八個條目來讀取修正列表中的一個值。值相同。"

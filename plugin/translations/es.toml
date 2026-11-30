@@ -141,3 +141,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "Compresses as the game does as well and compares; on several threads, decodes each part again." = "Comprime también como el juego y compara; con varios hilos, vuelve a descodificar cada parte."
 "Check: Skip transfer compression" = "Verificación: Omitir la compresión de transferencia"
 "Keeps the game's copy and checks that nothing reads it." = "Conserva la copia del juego y comprueba que nada la lee."
+"Prototype: modifier value scan" = "Prototipo: búsqueda de valores de modificadores"
+"Prototype: reads one value of a modifier list eight entries at a time. Same values." = "Prototipo: lee un valor de una lista de modificadores de ocho entradas en ocho. Los mismos valores."

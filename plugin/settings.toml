@@ -49,6 +49,14 @@ description = "React at once draws a frame for every input; waiting skips more f
 module = "frame_pacing"
 restart = false
 
+[setting.modifier_value_scan]
+type = "bool"
+default = false
+label = "Prototype: modifier value scan"
+description = "Prototype: reads one value of a modifier list eight entries at a time. Same values."
+module = "modifier_merge"
+restart = true
+
 [setting.save_compress_threads]
 type = "bool"
 default = false

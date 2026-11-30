@@ -614,6 +614,31 @@ late-game years vary by ±3 s between runs, so not conclusive). The module gives
 the game's own lists and checks itself against the game's merge in the running
 game, so it is on by default.
 
+**Value lookup (prototype, draft).** The same switch and check also cover `0x8E6BD0`, which reads one value
+from a list: a dense list answers an id up to `0x286` by index; every other list (and a dense one for a
+higher id) is scanned in order for the first entry with the id, 0 when none has it, one compare and branch
+per entry; the value then goes through the id's value object in the definitions table, when there is one,
+or is written out. It has some 460 direct callers. `modifier_lookup_core.hpp` scans eight entries per step
+with SSE2 and walks a step with a hit in order, so the first entry still wins, and reads exactly the
+`count` entries; the value object is called as the game calls it. It shares the module's switch rather
+than taking one of Anvil's 32 module slots. `"verify"` runs the game's function on every call without a
+value object and compares; `"on"` does that for every 1,024th such call of a thread and goes back to the
+game's function for good after a difference. Per-call counters are per thread (the function runs millions
+of times a day on every simulation thread); `modifier_lookup.tsv` has them, with the scanned lengths in
+`"verify"`.
+
+It is off by default (`modifier_value_scan`, under the modifier merge module) until an in-game `"verify"`
+run has shown it gives the game's values.
+
+Lab, offline: the game's function under a CPU emulator on 6,054 generated lists (edge cases, random
+lists of 0 to 700 entries, fuzz with duplicate ids, negative counts and any dense byte), 0 differences;
+`test_modifier_lookup` runs that corpus (`BELLOWS_MODIFIER_VALUE_CORPUS`) and, in CI, 300,000 random lists
+against the game's loop written out. A lab-only harness (not in this repository) ran the game's own bytes
+natively on 200,000 random lists, 0 differences: the game spends 6 instructions per scanned entry, an
+absent id in a list of 256 entries took 125 ns in the game's code and 39 ns with the scan (an E-core, warm
+cache), lists up to 4 entries the same. What the game's lists hold, and so the gain in a year, is what the
+in-game `"verify"` run measures.
+
 ### army_search_memo (simulation)
 
 `0xD45250` asks `0xD40AE0(army, 0xE0, 0)` for every move it checks, and `0x1A6800` asks `0xD40790(army, 0xFB)` for every

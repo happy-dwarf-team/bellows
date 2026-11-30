@@ -100,6 +100,9 @@ cases, a grid of number shapes, random texts and the number tokens of saves.
 `SB_FIXED_READ_CORPUS` is a different file, a plain list of tokens, and
 prints how many of them the module answers and the time per token.
 
+`test_modifier_lookup` does the same with `BELLOWS_MODIFIER_VALUE_CORPUS`:
+the game's own answers of `0x8E6BD0` on generated modifier lists.
+
 `test_naval_bases` does the same with `BELLOWS_NAVAL_BASES_CORPUS`: the
 game's own results of the distance loop of `0x2E3E10` on generated province
 lists and pixels.
