@@ -118,6 +118,29 @@ inline std::uint8_t WriteBits(std::uint8_t old, const WalkRegisters& r) noexcept
     if ((r.r9 & 0xFF) != 0) v |= kClaimBit;
     return v;
 }
+// Whether 0x94201B calls 0x38B340: the claim bit of `old` (the +0x45 before the write) differs from r9b.
+inline bool ClaimChanged(std::uint8_t old, const WalkRegisters& r) noexcept {
+    return static_cast<std::uint8_t>((old >> 2) & 1) != static_cast<std::uint8_t>(r.r9 & 0xFF);
+}
+// The colony bit as 0x941FF6 leaves r8b for that call (neg): 0xFF or 0.
+inline unsigned char ColonyArgument(const WalkRegisters& r) noexcept {
+    return static_cast<unsigned char>(0u - static_cast<unsigned>(r.r8 & 0xFF));
+}
+
+// The loop head's filter (0x941480..0x9414EF): true when the element goes to 0x94205A without a pair body,
+// for C's 16-bit index equal to S's, a tag without its set byte, a tag of kind 7, or the index of the rebels,
+// the pirates or the natives.
+inline bool LoopSkipsPair(std::uint64_t sTag, std::uint64_t cTag, int rebel, int pirate, int natives) noexcept {
+    const int c = TagIndex(cTag);
+    return c == TagIndex(sTag) || !TagSet(cTag) || TagKind(cTag) == 7 || c == rebel || c == pirate || c == natives;
+}
+
+// The bit of index `index` in the friend bitset (0x94206B..0x942098), set or cleared.
+inline void SetFriendBit(std::uint32_t* words, int index, bool on) noexcept {
+    const std::uint32_t bit = 1u << (static_cast<unsigned>(index) & 31u);
+    std::uint32_t& w = words[static_cast<unsigned>(index) >> 5];
+    w = on ? (w | bit) : (w & ~bit);
+}
 
 // A value per index that reads as T{} unless set since the last Begin. One thread uses it.
 template <typename T> class Stamped {

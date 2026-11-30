@@ -1582,6 +1582,14 @@ values.claims_offset = { at = 8315, size = 4, is = 0x4C0 }
 values.colonial_region_offset = { at = 8472, size = 4, is = 0x8A0 }
 values.grants_offset = { at = 8512, size = 1, is = 0x78 }
 values.country_count_offset = { at = 9214, size = 4, is = 0x100 }
+values.knowledge_rebel_index = { at = 5795, rip_relative = 5799, type = "const int" }
+values.knowledge_pirate_index = { at = 5807, rip_relative = 5811, type = "const int" }
+values.knowledge_natives_index = { at = 5819, rip_relative = 5823, type = "const int" }
+values.knowledge_opinion_db = { at = 8691, rip_relative = 8695, type = "const unsigned char* const" }
+values.row_self_tag_offset = { at = 8698, size = 1, is = 0x8 }
+values.opinion_list_offset = { at = 8710, size = 4, is = 0x118 }
+values.row_other_tag_offset = { at = 8717, size = 1, is = 0x10 }
+values.friend_bits_offset = { at = 8782, size = 4, is = 0x1B50 }
 note = "0x93FE30, a country's daily refresh of what it knows of the others; for each other living country C (the list at root + 0x1D08) a block over the relation row S->C (S + 0x1510 + C.index * 72): the per-pair body 0x94152D..0x941DC7, then the walk over C's provinces that sets four bits of the row's +0x45 (0x941DC7..0x941FD7)"
 
 [symbol.knowledge_refresh.build."eu4-1.37.5-steam-win64"]
@@ -1644,6 +1652,55 @@ size = 7
 build."eu4-1.37.5-steam-win64" = { rva = 0x9420B1 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x9412E1 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x9412E1 }
+
+[symbol.knowledge_loop]
+memory = "code"
+note = "0x93FE30: the head of the loop over the living countries, rsi = the element (also at rsp + 0x60), r14 = the end; reached from the loop's entry and its back edge 0x9420A8 only. Filtered countries go to 0x94205A; after the last element the loop leaves at 0x9420AE (r12 = 0), which reads none of the loop's registers or slots"
+sha256 = "C5ED959C9CE3D95481E91B541149A0A8511097B646F9CECCB790BEE1CEA84662"
+size = 8
+build."eu4-1.37.5-steam-win64" = { rva = 0x941480 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x9406B0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x9406B0 }
+
+[symbol.knowledge_friend]
+memory = "code"
+signature = "bool (void* country, void* other, uint64_t tag, void* reason)"
+note = "0x35A470: whether S counts C as a friend; called by the loop for every element with C's tag and a null reason, its answer goes into S + 0x1B50's bit of C's index"
+
+[symbol.knowledge_friend.build."eu4-1.37.5-steam-win64"]
+rva = 0x35A470
+sha256 = "A928FDBEDEC593FB1F7455A2FB4FE78B4D0AF8355832848B1E1CB1AF51904CA4"
+size = 889
+
+[symbol.knowledge_friend.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x35A340
+sha256 = "DE55C02CF3A1CF5D4975702B923C73FECF57430520F2C168484F34993876C72C"
+size = 889
+
+[symbol.knowledge_friend.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x35A340
+sha256 = "DE55C02CF3A1CF5D4975702B923C73FECF57430520F2C168484F34993876C72C"
+size = 889
+
+[symbol.knowledge_opinion]
+memory = "code"
+signature = "void (void* country, uint64_t tag, unsigned char colony)"
+note = "0x38B340: called by the loop on the row's own country (+0x8) toward the row's other tag (+0x10) when the claim bit changed; the loop passes the colony bit as 0xFF or 0"
+
+[symbol.knowledge_opinion.build."eu4-1.37.5-steam-win64"]
+rva = 0x38B340
+sha256 = "CF45C088D575471201941392FCD5D89D9A8765F113DD248DB28317EF94A9D82B"
+size = 495
+
+[symbol.knowledge_opinion.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x38B210
+sha256 = "BD46504F7F4104272B66CF8AE3B01A82D8629051C6B79BD09AFA773E440E3C4F"
+size = 495
+
+[symbol.knowledge_opinion.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x38B210
+sha256 = "BD46504F7F4104272B66CF8AE3B01A82D8629051C6B79BD09AFA773E440E3C4F"
+size = 495
 
 [symbol.knowledge_top_overlord]
 memory = "code"

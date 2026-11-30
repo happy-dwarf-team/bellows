@@ -93,6 +93,36 @@ int main() {
         }
     }
 
+    // The call of 0x38B340: when the claim bit of the old +0x45 differs from r9b; the colony bit as 0xFF or 0.
+    for (unsigned bits = 0; bits < 256; ++bits) {
+        const auto b = static_cast<std::uint8_t>(bits & ki::kWalkBits);
+        const ki::WalkRegisters r = ki::Registers(b);
+        for (unsigned old : {0x00u, 0x04u, 0xFBu, 0xFFu}) {
+            assert(ki::ClaimChanged(static_cast<std::uint8_t>(old), r) == (((old & ki::kClaimBit) != 0) != ((b & ki::kClaimBit) != 0)));
+        }
+        assert(ki::ColonyArgument(r) == ((b & ki::kColonyBit) ? 0xFF : 0x00));
+    }
+
+    // The loop head's filter.
+    const std::uint64_t sTag = 0x0100000500000000ull;
+    assert(!ki::LoopSkipsPair(sTag, 0x0100000600000000ull, 1, 2, 3));
+    assert(ki::LoopSkipsPair(sTag, 0x0100000500000000ull, 1, 2, 3));   // S itself, by the 16-bit index
+    assert(ki::LoopSkipsPair(sTag, 0x0101000500000000ull | (1ull << 40), 1, 2, 3) == false);
+    assert(ki::LoopSkipsPair(sTag, 0x0000000600000000ull, 1, 2, 3));   // not set
+    assert(ki::LoopSkipsPair(sTag, 0x0107000600000000ull, 1, 2, 3));   // kind 7
+    assert(!ki::LoopSkipsPair(sTag, 0x0106000600000000ull, 1, 2, 3));
+    assert(ki::LoopSkipsPair(sTag, 0x0100000100000000ull, 1, 2, 3) && ki::LoopSkipsPair(sTag, 0x0100000200000000ull, 1, 2, 3) &&
+           ki::LoopSkipsPair(sTag, 0x0100000300000000ull, 1, 2, 3));
+
+    // The friend bitset.
+    std::uint32_t words[3] = {0, 0xFFFFFFFFu, 0};
+    ki::SetFriendBit(words, 33, false);
+    ki::SetFriendBit(words, 64, true);
+    ki::SetFriendBit(words, 0, true);
+    assert(words[0] == 1u && words[1] == 0xFFFFFFFDu && words[2] == 1u);
+    ki::SetFriendBit(words, 0, false);
+    assert(words[0] == 0u);
+
     // Stamped values: cleared by Begin, out of range is null.
     ki::Stamped<std::uint8_t> s;
     s.Begin(4);
