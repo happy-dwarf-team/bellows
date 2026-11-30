@@ -314,6 +314,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.province_flag_index_check]
+type = "bool"
+default = false
+label = "Check: Province flag index"
+description = "Visits every province as the game does and counts the ones the index would have skipped. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.save_compress_check]
 type = "bool"
 default = false

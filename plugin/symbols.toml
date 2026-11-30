@@ -1565,3 +1565,279 @@ size = 58
 rva = 0xF00570
 sha256 = "75F8ECA67D8E4890F6AD3982CF00D5DF29449EA7C13852321CB95F40DA116CF1"
 size = 58
+
+# --- province_flag_index (prototype, off by default) ----------------------------------------
+# The every_province effect (0x6367A0) and the any_province trigger (0xC1F860) walk the province list at game state
+# + 0x1CD8 (count + 0x1CE4) and test each province's limit children in order. When the first child is the province
+# flag test (vtable from 0xBA89A0) with a static name, the module walks only the provinces its index says may hold
+# the flag; 0x7371F0 and 0x737390, the two functions that add ids to a flag object, keep the index a superset.
+
+[symbol.province_walk_effect]
+memory = "code"
+signature = "void (void* effect, void* scope, int32_t flags)"
+values.scope_stack_offset = { at = 0x30, size = 1, is = 0x20 }
+values.walk_game_state = { at = 0x3A, rip_relative = 0x3E, type = "const unsigned char* const" }
+values.list_offset = { at = 0x41, size = 4, is = 0x1CD8 }
+values.list_count_offset = { at = 0x48, size = 4, is = 0x1CE4 }
+values.template_offset = { at = 0x66, size = 1, is = 0x28 }
+values.template_visible_offset = { at = 0x69, size = 4, is = 0x228 }
+values.province_id_offset = { at = 0x72, size = 1, is = 0x20 }
+values.scope_tag_stack_offset = { at = 0x77, size = 1, is = 0x4C }
+values.scope_province_stack_offset = { at = 0x8B, size = 1, is = 0x48 }
+values.children_offset = { at = 0x8F, size = 1, is = 0x40 }
+values.child_count_offset = { at = 0x93, size = 1, is = 0x4C }
+values.evaluate_slot = { at = 0xAD, size = 1, is = 0x30 }
+values.effects_end_offset = { at = 0xBE, size = 1, is = 0x18 }
+values.effects_offset = { at = 0xC2, size = 1, is = 0x10 }
+values.execute_slot = { at = 0xE6, size = 1, is = 0x78 }
+note = "0x6367A0: every_province: a scope from the caller's (0x6F7140), then for each entry of the province list whose template has bit 3 of +0x228: the scope's province (+0x28) and tag (+0x2C, \"---\"), the children at +0x40 (count +0x4C) through vtable +0x30 until one is false, else every effect of the vector at +0x10 through vtable +0x78; the whole function"
+
+[symbol.province_walk_effect.build."eu4-1.37.5-steam-win64"]
+rva = 0x6367A0
+sha256 = "367B9FED0684F07731C3B18A744F10138D3DCB08DD939DB01AED3831B5AE3C2B"
+size = 296
+
+[symbol.province_walk_effect.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x636270
+sha256 = "C08898208C2260258DDC509AA240B1CABDBE6BB4D1A2868CE9A94AAE8CC67E8F"
+size = 296
+
+[symbol.province_walk_effect.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x636270
+sha256 = "C08898208C2260258DDC509AA240B1CABDBE6BB4D1A2868CE9A94AAE8CC67E8F"
+size = 296
+
+[symbol.province_walk_trigger]
+memory = "code"
+signature = "bool (void* trigger, void* scope)"
+values.scope_stack_offset = { at = 0x27, size = 1, is = 0x20 }
+values.list_offset = { at = 0x38, size = 4, is = 0x1CD8 }
+values.list_count_offset = { at = 0x3F, size = 4, is = 0x1CE4 }
+values.template_offset = { at = 0x52, size = 1, is = 0x28 }
+values.template_visible_offset = { at = 0x55, size = 4, is = 0x228 }
+values.template_hidden_offset = { at = 0x5E, size = 4, is = 0x229 }
+values.province_id_offset = { at = 0x67, size = 1, is = 0x20 }
+values.scope_tag_stack_offset = { at = 0x6C, size = 1, is = 0x4C }
+values.scope_province_stack_offset = { at = 0x81, size = 1, is = 0x48 }
+values.children_offset = { at = 0x85, size = 1, is = 0x08 }
+values.child_count_offset = { at = 0x89, size = 1, is = 0x14 }
+values.evaluate_slot = { at = 0xA0, size = 1, is = 0x30 }
+note = "0xC1F860: any_province: as 0x6367A0, but entries whose template has bit 3 of +0x229 are left out too, the children are at +0x8 (count +0x14), and the first entry whose children are all true answers true; the whole function"
+
+[symbol.province_walk_trigger.build."eu4-1.37.5-steam-win64"]
+rva = 0xC1F860
+sha256 = "680CF7C11338566BC6DBA7E54E15B6C723B41CA59CBD66F689B94612F7C39E9E"
+size = 225
+
+[symbol.province_walk_trigger.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC1E010
+sha256 = "261CAD4851F5229BB36D89B0305902F303C374D1F6D52B78EC020B87DE496A9D"
+size = 225
+
+[symbol.province_walk_trigger.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC1E010
+sha256 = "261CAD4851F5229BB36D89B0305902F303C374D1F6D52B78EC020B87DE496A9D"
+size = 225
+
+[symbol.province_flag_test]
+memory = "code"
+signature = "bool (void* trigger, void* scope)"
+values.scope_province_check_offset = { at = 0x24, size = 1, is = 0x28 }
+values.flag_getter_slot = { at = 0x304, size = 4, is = 0x80 }
+values.scope_province_offset = { at = 0x30E, size = 1, is = 0x28 }
+values.province_size = { at = 0x312, size = 4, is = 0x2E10 }
+values.provinces_offset = { at = 0x320, size = 4, is = 0x1CA8 }
+values.flags_end_offset = { at = 0x327, size = 4, is = 0x1D0 }
+values.flags_offset = { at = 0x32E, size = 4, is = 0x1C8 }
+values.permanent_flags_end_offset = { at = 0x348, size = 4, is = 0x210 }
+values.permanent_flags_offset = { at = 0x34F, size = 4, is = 0x208 }
+note = "0xC4DB60: the province flag test: a scope without a province (+0x28 == 0) logs an error and answers false; else the flag id from vtable +0x80, then a scan of the province's two int16 vectors (+0x1C8..+0x1D0, then +0x208..+0x210; province = game state + 0x1CA8 base + id * 0x2E10). Not hooked: the module reads its layout; the whole function"
+
+[symbol.province_flag_test.build."eu4-1.37.5-steam-win64"]
+rva = 0xC4DB60
+sha256 = "33D5FD40266A9FB08984CF9C0A59F0729C70BF586451DA3B4D2588E99737ED1E"
+size = 896
+
+[symbol.province_flag_test.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC4C310
+sha256 = "70C2559078CCB608CCDB1455DC4FF84CA8EA74183F9F0CFFD1BF99CD78A59425"
+size = 896
+
+[symbol.province_flag_test.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC4C310
+sha256 = "70C2559078CCB608CCDB1455DC4FF84CA8EA74183F9F0CFFD1BF99CD78A59425"
+size = 896
+
+[symbol.flag_test_flag]
+memory = "code"
+signature = "uint16_t (void* trigger, void* scope)"
+values.flag_offset = { at = 0x26, size = 1, is = 0x68 }
+values.dynamic_name_size_offset = { at = 0x2A, size = 4, is = 0x80 }
+note = "0xC49790: a flag test's flag id: the int16 at +0x68 when the scope suffix name at +0x70 is empty (size +0x80 == 0), else the name with the scope's tag or province id appended, looked up under a lock. Not hooked: the module reads its layout; the whole function"
+
+[symbol.flag_test_flag.build."eu4-1.37.5-steam-win64"]
+rva = 0xC49790
+sha256 = "2A17721A5D5622E700D20BBB8E9DD38FA70C18E47FEE505DCC5A271A30F36936"
+size = 626
+
+[symbol.flag_test_flag.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC47F40
+sha256 = "8580D3BE3298E5D7A2B3390B4C4ABBF269478D627404A6660C2C6AA31E5CA201"
+size = 626
+
+[symbol.flag_test_flag.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC47F40
+sha256 = "8580D3BE3298E5D7A2B3390B4C4ABBF269478D627404A6660C2C6AA31E5CA201"
+size = 626
+
+[symbol.flag_test_make]
+memory = "code"
+signature = "void* (void* out)"
+values.flag_test_vtable = { at = 0x7C, rip_relative = 0x80, type = "const unsigned char" }
+note = "0xBA89A0: makes a province flag test (0x90 bytes, flag -1, empty suffix name) and stores its vtable; the module compares a walk's first child with that vtable. Not hooked; the whole function"
+
+[symbol.flag_test_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA89A0
+sha256 = "472A9959F63A9944E6FFDD2A47428BC7C10CB3D69E9669A17695A900F940D919"
+size = 159
+
+[symbol.flag_test_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA7150
+sha256 = "65BE44C84AB99C22F59ED15DBF0359EAD94B5C275CA205953828E7AE7A42E44D"
+size = 159
+
+[symbol.flag_test_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA7150
+sha256 = "65BE44C84AB99C22F59ED15DBF0359EAD94B5C275CA205953828E7AE7A42E44D"
+size = 159
+
+[symbol.province_flag_add]
+memory = "code"
+signature = "void (void* flags, int16_t flag, uint32_t date)"
+values.ids_offset = { at = 0x50, size = 1, is = 0x10 }
+values.ids_end_offset = { at = 0x54, size = 1, is = 0x18 }
+note = "0x7371F0: sets a flag of a flag object: the date of an id already in the int16 vector at +0x10, else (id != -1) the id appended with its date; the whole function"
+
+[symbol.province_flag_add.build."eu4-1.37.5-steam-win64"]
+rva = 0x7371F0
+sha256 = "1A6CEABCD88BD6976A7589C494D3C373DEBA94CEDE195AF746083CA9A9600787"
+size = 246
+
+[symbol.province_flag_add.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x736420
+sha256 = "0B59C4C0B5D8566C7E255C7AEB6A53B72ECB996C31FA0C907B6E75B35FDFABF3"
+size = 246
+
+[symbol.province_flag_add.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x736420
+sha256 = "0B59C4C0B5D8566C7E255C7AEB6A53B72ECB996C31FA0C907B6E75B35FDFABF3"
+size = 246
+
+[symbol.province_flag_read]
+memory = "code"
+signature = "void (void* flags, void* reader, int32_t a3)"
+note = "0x737390: reads a flag object's ids and dates from a save, appending to its vectors; the whole function"
+
+[symbol.province_flag_read.build."eu4-1.37.5-steam-win64"]
+rva = 0x737390
+sha256 = "E8305834FF1782B2FC7D991952E399FF5E2D4C5A29A991D19183E2D3B948C5E9"
+size = 2329
+
+[symbol.province_flag_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x7365C0
+sha256 = "15FE8882A3672497EFCDFA4074D6E9C06AC55A5DEC2920CBADE80065AF8C3E92"
+size = 2329
+
+[symbol.province_flag_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x7365C0
+sha256 = "15FE8882A3672497EFCDFA4074D6E9C06AC55A5DEC2920CBADE80065AF8C3E92"
+size = 2329
+
+# The two functions that refill the province list in place: each sets the count at + 0x1CE4 to 0 and appends to the
+# list object at + 0x1CD0, keeping its buffer when it is big enough, so the list's address and count may come out
+# the same with other provinces in it. After either, the module drops its layout. A scan of every disp32 store to
+# + 0x1CD8 / + 0x1CE4 finds no other writer but the game state's destructor.
+
+[symbol.province_list_rebuild]
+memory = "code"
+signature = "void (void* game_state)"
+values.list_count_offset = { at = 0x1D, size = 4, is = 0x1CE4 }
+values.list_object_offset = { at = 0x2C, size = 4, is = 0x1CD0 }
+note = "0x76E450: refills the province list (+0x1CD0, count +0x1CE4) from the province pointers at +0x1C90, keeping entries whose id is above 0 and whose template has bit 7 of +0x229; called by the game state's clear, by the random map's setup and by the map_random console command; the whole function"
+
+[symbol.province_list_rebuild.build."eu4-1.37.5-steam-win64"]
+rva = 0x76E450
+sha256 = "60A7BE9CA271CD872F98BF6F4386AACB846499E06608A4AF52D8E8FE9E1ED551"
+size = 198
+
+[symbol.province_list_rebuild.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x76D610
+sha256 = "C382A6CD9EDE1AB0BFE241BA1DB1DFED18115565FB0DE37D418EF2ABBACAD4A6"
+size = 198
+
+[symbol.province_list_rebuild.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x76D610
+sha256 = "C382A6CD9EDE1AB0BFE241BA1DB1DFED18115565FB0DE37D418EF2ABBACAD4A6"
+size = 198
+
+[symbol.province_list_assign]
+memory = "code"
+signature = "void (void* game_state, void* provinces, const void* a3, const void* a4)"
+values.list_count_offset = { at = 0x6E, size = 4, is = 0x1CE4 }
+values.list_object_offset = { at = 0x79, size = 4, is = 0x1CD0 }
+note = "0x74E660: assigns the game state's provinces from the map at setup and refills the province list (+0x1CD0, count +0x1CE4) with them; the whole function"
+
+[symbol.province_list_assign.build."eu4-1.37.5-steam-win64"]
+rva = 0x74E660
+sha256 = "D035BC2894F80BF67765E812D54268995299AA722AAA092F0EBE438104A7C743"
+size = 629
+
+[symbol.province_list_assign.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x74D820
+sha256 = "00F3086F6C486F3CD3E84389FF6EE72A82263FAC17E72834793F7B365A4E6FF8"
+size = 629
+
+[symbol.province_list_assign.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x74D820
+sha256 = "00F3086F6C486F3CD3E84389FF6EE72A82263FAC17E72834793F7B365A4E6FF8"
+size = 629
+
+[symbol.event_scope_construct]
+memory = "code"
+signature = "void* (void* scope, int32_t type, void* parent)"
+note = "0x6F7140: constructs a 0xD0-byte script scope from a parent scope; 0x6367A0 and 0xC1F860 call it with type 0; the whole function"
+
+[symbol.event_scope_construct.build."eu4-1.37.5-steam-win64"]
+rva = 0x6F7140
+sha256 = "6922AAFFA98D60AE7F99CB69BD0C10F2CF5D02427C183E6C5223B0AEA4DF06B0"
+size = 544
+
+[symbol.event_scope_construct.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x6F6430
+sha256 = "A35639A3B5B818B9D755D942DFB483CEF077B616FDB0C4A53C10CFADC5F33696"
+size = 544
+
+[symbol.event_scope_construct.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x6F6430
+sha256 = "A35639A3B5B818B9D755D942DFB483CEF077B616FDB0C4A53C10CFADC5F33696"
+size = 544
+
+[symbol.event_scope_destroy]
+memory = "code"
+signature = "void (void* scope)"
+note = "0x947F0: destroys a script scope made by 0x6F7140; the whole function"
+
+[symbol.event_scope_destroy.build."eu4-1.37.5-steam-win64"]
+rva = 0x947F0
+sha256 = "E2AEE296D867BA84D3187655522C05CACD27871E8BF3DA92181064F2E5017165"
+size = 155
+
+[symbol.event_scope_destroy.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x94820
+sha256 = "732468F0BBC2C8A2A290DAE2AC50FB9F92F4094EA3411139805B20A5C0F57D88"
+size = 155
+
+[symbol.event_scope_destroy.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x94820
+sha256 = "732468F0BBC2C8A2A290DAE2AC50FB9F92F4094EA3411139805B20A5C0F57D88"
+size = 155
