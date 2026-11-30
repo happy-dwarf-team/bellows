@@ -911,11 +911,31 @@ Then the update only sets `+0x1C` (16 bits) to 0 and clears bits 5 and 7 of `+0x
 `0x94152D`, does those two writes and jumps to the walk at `0x941DC7`. Nothing past the walk reads the stack the
 pair update writes.
 
-**Checks.** `"verify"` lets the game run every walk and pair update of every refresh the module would answer, and
-compares the four bits with the module's after each walk; for a pair update it would skip, it compares the row
+**The loop.** A mid hook costs many times a plain call, and two of them per pair (`0x94152D`, `0x941DC7`) cost
+about as much as the pair update and walk they skipped. So in `"on"` one hook at the loop's head `0x941480`
+(`rsi` = the element, also in `[rsp+0x60]`; `r14` = the end; reached only from the loop's entry and its back edge
+`0x9420A8`) runs the elements in a row in C++:
+
+- a C the head's filter skips (S's 16-bit index, an unset tag, kind 7, the rebel, pirate and native indexes read
+  from the head's own globals) gets what `0x94205A` does: `0x35A470(S, C, C's tag, null)` and that answer in the bit
+  of C's index in `S + 0x1B50`;
+- a pair with a trivial update and known bits gets the update's two writes, `row+0x45` as `0x941FD7` writes it,
+  the call `0x38B340(country of row+0x8, row+0x10, colony ? 0xFF : 0)` that `0x942020` makes when the claim bit
+  (bit 2 of the old `+0x45`) differs from the new one, and then the same as a skipped C.
+
+At the first element that is neither (a non-trivial update, unknown bits, a negative index, or an opinion target
+it cannot find) the hook stores that element in `rsi` and `[rsp+0x60]` and returns, so the game runs it from the
+head, with the pair and walk hooks as above; nothing has been written for it. After the last element the hook
+leaves at `0x9420B1` with `r12 = 0` (what `0x9420AE` does); the code from there writes `rsi`, `r13`, `r14`, `r15`,
+`rbx` and the loop's stack slots before it reads them. The order of the game's writes and calls per element is
+kept.
+
+**Checks.** `"verify"` lets the game run every element, walk and pair update of every refresh the module would
+answer. At each element it compares whether the game's head sends it to a pair update with the module's filter;
+it compares the four bits with the module's after each walk; for a pair update it would skip, it compares the row
 and the reverse row with a copy on which it did the two writes, and every 8th time both countries whole.
-`"on"` does this for every 256th refresh; after a difference in the bits every walk is the game's, and after one
-in a pair update every pair update. `knowledge_index.tsv` every 5 s; `knowledge_index_core.hpp` and its test hold
+`"on"` does this for every 256th refresh; after a difference in the bits every walk is the game's, after one
+in a pair update every pair update, and after one in the filter the loop. `knowledge_index.tsv` every 5 s; `knowledge_index_core.hpp` and its test hold
 what does not touch the game.
 
 ### save_compress (saving)
