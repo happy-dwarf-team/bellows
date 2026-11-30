@@ -845,57 +845,54 @@ one country with 5 set bits and a clear byte, cleared by the view: the reason th
 the game next. With that, a 1719 session with the view open on Poland for 61 days and on France for 60 more:
 12,194 scans, 11,353 skipped and checked, 0 set bits, 136 view updates, 11 bytes given back.
 
-### variable_index (simulation, prototype)
+### variable_read (simulation, prototype)
 
 A province (`+0x238` of its record) and a country (`+0x330`) keep their script variables in a 0x50-byte object
 with an `unordered_map` of name (an MSVC `std::string`) to a fixed-point `int32` (×1000) at `+0x10`: the map's
 list head at `+0x08`, its size at `+0x10`, its buckets at `+0x18`, its mask at `+0x30`; a node is next, prev, the
 key at `+0x10` and the value at `+0x30`. The game hashes a name with an inline FNV-1 loop (one multiply per
 byte, the byte sign-extended) and walks the bucket with `0x1FD1A0` (shared by many map types), which compares
-sizes and bytes. The functions over this map:
+sizes and bytes.
 
-- `0xD7C3B0` the value (0 when absent), `0xD7C330` presence, `0xD7C450` a store (insert when absent);
-- `0xD7CE90`, the read for a scope (behind `check_variable`, `is_variable_equal` and every `which = <variable>`
-  operand). At trigger depth 0 (a per-thread counter read through `0xDF320`) the owner is the province when the
-  scope has one (`+0x28` > 0), else the country of the scope's tag (`+0x44` when the byte `+0x4B` is set, else
-  `+0x2C`). It inlines the hash and the walk, and on every call builds the one-element owner list in a vector,
-  copies it into a second one and frees both: two allocations and two frees per read. At depth > 0 it also reads
-  a trigger's local variables;
-- `0x417110`, the map's clear, which frees every node; the object's destructor calls it first. There is no erase
-  and no copy of this map; an insert or rehash relinks the list without moving or freeing a node.
+`0xD7CE90` is the read for a scope, behind `check_variable`, `is_variable_equal` and every `which = <variable>`
+operand. At trigger depth 0 (a per-thread counter read through `0xDF320`) the owner is the province when the
+scope has one (`+0x28` > 0), else the country of the scope's tag (`+0x44` when the byte `+0x4B`, that tag's top
+byte, is set, else `+0x2C`; a tag without its top byte has no owner and reads 0). It inlines the hash and the
+walk, and on every call builds the one-element owner list in a vector, copies it into a second one and frees
+both: two allocations and two frees per read. At depth > 0 it also reads a trigger's local variables.
 
-So a node stays where it is until its map is cleared. The module keeps, per map, an open-addressed table of name
-id → node, and a name table (the name's bytes → a small id, with a front cache by the address of the game's
-string object that is always checked against the stored bytes). On a miss it runs the game's walk with the
-game's hash and remembers the node; a name the map lacks is never remembered, since an insert would make that
-stale. On the main thread it answers `0xD7C3B0`, `0xD7C330`, `0xD7C450` when the node exists (the store the game
-makes into `+0x30`; a new name goes to the game's function, so inserts, rehashes and the list order the save
-writes stay the game's) and `0xD7CE90` at depth 0 with the owner picked as above and no vectors. `0x417110`
-drops that map's table before the game frees the nodes; a clear on another thread of a map with nodes makes the
-main thread drop every table at its next lookup, and so does a load. Other threads and `0xD7CE90` at depth > 0
-run the game's functions. The values are only ever in the game's nodes, so every other reader (the save, the
-seven arithmetic effects, which find the node inline and then call `0xD7C450`) sees the game's state.
+On the main thread at depth 0 the module picks the same owner and finds the name with the game's hash and
+`0x1FD1A0`, without the vectors. It keeps nothing of the game's, so there is nothing to drop on a clear or a
+load. Depth > 0, other threads and a tag whose country slot is empty run the game's function. `"verify"` runs
+the game's function for every read and compares its value with the module's; the game's answer is returned.
+`"on"` compares every 1024th read and, after a difference, leaves every read to the game. `variable_read.tsv`
+every 5 s; `variable_read_core.hpp` and its test hold the owner choice and the layouts.
 
-`"verify"` runs the game's function for every call and compares the node (for `0xD7CE90` also the value) with
-the index's; the game's answer is returned. `"on"` compares every 1024th answer and, after a difference, leaves
-every call to the game. `variable_index.tsv` every 5 s; `variable_index_core.hpp` and its test hold what does
-not touch the game.
+The first version of the module also kept an index of (map, name) → node and answered the value, presence and
+store functions (`0xD7C3B0`, `0xD7C330`, `0xD7C450`) from it, with `0x417110` (the map's clear) dropping a map's
+table. Verified over the lab year below (554 million answers compared, 0 differences), it was slower than the
+game's walk: a lab build of the same module with the index bypassed (every lookup the game's hash and walk, the
+read for a scope still without the vectors) was faster on every pulse, so the index was taken out.
 
 Lab check (30.11.2026, Steam 1.37.5, MEIOU and Taxes, an observer session from 1.1.1360 to 3.1.1361 at speed 5,
-`-seed=12345` with a tie-break plugin so that runs repeat): the save has 12 million variables, 11.2 million of
-them in provinces (about 3,300 a province), with 8,207 names whose median length is 3 bytes.
+6 + 6 pool workers, the main thread on CPU 4, the process on `0xFE`, `-seed=12345` with a tie-break plugin so
+that runs repeat): the save has 12 million variables, 11.2 million of them in provinces (about 3,300 a province),
+with 8,207 names whose median length is 3 bytes. Three interleaved runs a setting, median (range), day times
+from the native date marker:
 
-| Run | Answered or checked | Compared with the game | Differences | 2 Jan | 1 Feb | 2 Jan 1361 | Year |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `"verify"` (with a script profiler) | 342 M | 554 M | 0 | — | — | — | — |
-| off ×2 | — | — | — | 12.79 / 12.46 s | 4.76 / 4.60 s | 13.21 / 13.01 s | 102.3 / 90.7 s |
-| `"on"` ×2 | 344 M / 347 M | 0.54 M / 0.55 M | 0 | 10.74 / 10.80 s | 4.29 / 4.27 s | 11.45 / 11.49 s | 88.2 / 88.4 s |
+| Setting | 2 Jan 1360 | 1 Feb 1360 | 2 Jan 1361 | Year (366 days) |
+| --- | ---: | ---: | ---: | ---: |
+| off | 12.91 s (12.74–12.99) | 4.83 s (4.70–4.89) | 13.50 s (13.32–13.96) | 106.1 s (102.1–106.2) |
+| first version, with the index | 10.98 s (10.83–11.14) | 4.32 s (4.28–4.35) | 11.41 s (11.38–11.45) | 99.3 s (98.4–99.6) |
+| index bypassed | 8.61 s (8.55–8.65) | 4.11 s (4.10–4.11) | 9.14 s (9.12–9.23) | 95.8 s (95.0–96.7) |
 
-88% of the answers came from the index; `0xD7CE90` was 212 million of the calls, 6.6 million of them at depth
-> 0. The autosaves of 1.1.1361 of all four runs are byte for byte the same apart from `campaign_id`, which the
-game draws anew in every session. A sampled profile of an off run (wall-time samples of the main thread, 85 on
-2 January) put 49% of 2 January in `0xD7CE90`, 32% in the allocator under it and 14% in `0x1FD1A0`. Two runs a
-setting are not a series: the year's times have one slow off run, and more runs are pending.
+In the verify run of the first version `0xD7CE90` was 203 million of the calls at depth 0 and 6.6 million at
+depth > 0. A sampled profile of an off run (wall-time samples of the main thread, 85 on 2 January) put 49% of
+2 January in `0xD7CE90`, 32% in the allocator under it and 14% in `0x1FD1A0`. In one earlier batch the
+autosaves of 1.1.1361 of two off and two first-version runs were byte for byte the same apart from
+`campaign_id`, which the game draws anew in every session; in the batch of the table the runs part from about
+1 December 1360 in every setting, off against off as well, so its saves show nothing either way. A series of
+this version (one hook) is pending.
 
 ### save_compress (saving)
 

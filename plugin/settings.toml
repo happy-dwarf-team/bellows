@@ -305,10 +305,10 @@ module = "diagnostics"
 advanced = true
 restart = true
 
-[setting.variable_index_check]
+[setting.variable_read_check]
 type = "bool"
 default = false
-label = "Check: Script variable index"
+label = "Check: Script variable read"
 description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true

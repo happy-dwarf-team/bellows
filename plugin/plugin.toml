@@ -210,9 +210,9 @@ affects_gameplay = false
 default = false
 
 [[modules]]
-id = "variable_index"
-name = "Script variable index"
-description = "Prototype: finds script variables through an index; the values stay in the game's own store. Same values."
+id = "variable_read"
+name = "Script variable read"
+description = "Prototype: reads a script variable for a scope without the game's two heap allocations per read. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false

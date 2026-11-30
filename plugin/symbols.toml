@@ -1530,71 +1530,11 @@ rva = 0xF00570
 sha256 = "75F8ECA67D8E4890F6AD3982CF00D5DF29449EA7C13852321CB95F40DA116CF1"
 size = 58
 
-# --- variable_index (prototype, off by default) ------------------------------------------
+# --- variable_read (prototype, off by default) -------------------------------------------
 # A province's (+0x238) and a country's (+0x330) script variables: a 0x50-byte object, its vtable at +0 and an
-# std::unordered_map of string -> fixed-point at +0x10 (nodes: key +0x10, value +0x30). The module answers the
-# lookups of 0xD7C3B0, 0xD7C450, 0xD7C330 and 0xD7CE90 from an index of (map, name) -> node, which 0x417110
-# drops per map; the values stay in the game's nodes.
-
-[symbol.variable_get]
-memory = "code"
-signature = "int32_t* (void* vars, int32_t* out, const void* name)"
-note = "0xD7C3B0: a script variable's value: hash of the name, bucket walk of the map at vars + 0x10, the node's +0x30 or 0; the whole function"
-
-[symbol.variable_get.build."eu4-1.37.5-steam-win64"]
-rva = 0xD7C3B0
-sha256 = "9A2537A5C5BDBE7D450ED7E99496109C69B1F9246481F3B50355C900B1CE6072"
-size = 155
-
-[symbol.variable_get.build."eu4-1.37.5.2-gog-win64"]
-rva = 0xD7AB60
-sha256 = "9C0B3BCCF514EB272EE6A1B2495193F11BD73DC5ABFD4D1E68B48F6F6CA2F71D"
-size = 155
-
-[symbol.variable_get.build."eu4-1.37.5.0-gog-win64"]
-rva = 0xD7AB60
-sha256 = "9C0B3BCCF514EB272EE6A1B2495193F11BD73DC5ABFD4D1E68B48F6F6CA2F71D"
-size = 155
-
-[symbol.variable_set]
-memory = "code"
-signature = "void (void* vars, const void* name, const int32_t* value)"
-note = "0xD7C450: sets a script variable: the walk of 0xD7C3B0, an insert (0xD7DA20) when absent, then node + 0x30 = *value; the whole function"
-
-[symbol.variable_set.build."eu4-1.37.5-steam-win64"]
-rva = 0xD7C450
-sha256 = "5CA43A82F404DCD33AA6EA2C053FE0DFA5D516FDDC69F7CAC7503211A27D4964"
-size = 173
-
-[symbol.variable_set.build."eu4-1.37.5.2-gog-win64"]
-rva = 0xD7AC00
-sha256 = "F534ECB319E290220821FF7BCB9DADA1705A2D7F2E4A12FED93DE415013BE73F"
-size = 173
-
-[symbol.variable_set.build."eu4-1.37.5.0-gog-win64"]
-rva = 0xD7AC00
-sha256 = "F534ECB319E290220821FF7BCB9DADA1705A2D7F2E4A12FED93DE415013BE73F"
-size = 173
-
-[symbol.variable_has]
-memory = "code"
-signature = "bool (void* vars, const void* name)"
-note = "0xD7C330: whether the map at vars + 0x10 has the name; the whole function"
-
-[symbol.variable_has.build."eu4-1.37.5-steam-win64"]
-rva = 0xD7C330
-sha256 = "549D155D7DF4E9107D6EBEA68CCD145C483FF2111AC591C0AF36B6BF5723D647"
-size = 121
-
-[symbol.variable_has.build."eu4-1.37.5.2-gog-win64"]
-rva = 0xD7AAE0
-sha256 = "DAC946555335C8B58D80E86732FEFD39C103E994F201FCC3B6764CC8D6893FC1"
-size = 121
-
-[symbol.variable_has.build."eu4-1.37.5.0-gog-win64"]
-rva = 0xD7AAE0
-sha256 = "DAC946555335C8B58D80E86732FEFD39C103E994F201FCC3B6764CC8D6893FC1"
-size = 121
+# std::unordered_map of string -> fixed-point at +0x10 (nodes: key +0x10, value +0x30). The module answers
+# 0xD7CE90 at trigger depth 0 on the main thread with the same owner and the game's bucket walk 0x1FD1A0,
+# without the two heap vectors the game builds per call.
 
 [symbol.variable_read_owner]
 memory = "code"
@@ -1647,26 +1587,6 @@ size = 18
 rva = 0xDF350
 sha256 = "63C10E94C0A8CFD2A34CDA28D8FA7BDAB55473D102B0E5C58D2B00791F9B47E4"
 size = 18
-
-[symbol.variable_map_clear]
-memory = "code"
-signature = "void (void* map)"
-note = "0x417110: clear() of a string-keyed std::unordered_map, shared by many map types (identical code folding): frees every node; the destructor of the variables object calls it first"
-
-[symbol.variable_map_clear.build."eu4-1.37.5-steam-win64"]
-rva = 0x417110
-sha256 = "EA8A74A3D5F5AF4012264D546845D05F1819192DC48FB829E7F74DA288B4DF36"
-size = 36
-
-[symbol.variable_map_clear.build."eu4-1.37.5.2-gog-win64"]
-rva = 0x416FE0
-sha256 = "EA8A74A3D5F5AF4012264D546845D05F1819192DC48FB829E7F74DA288B4DF36"
-size = 36
-
-[symbol.variable_map_clear.build."eu4-1.37.5.0-gog-win64"]
-rva = 0x416FE0
-sha256 = "EA8A74A3D5F5AF4012264D546845D05F1819192DC48FB829E7F74DA288B4DF36"
-size = 36
 
 [symbol.variable_map_find]
 memory = "code"

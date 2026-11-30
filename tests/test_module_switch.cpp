@@ -114,7 +114,7 @@ int main() {
         }
     }
     // The features that had a "verify" mode in 1.x, and the modules new since 2.0 (each has a check).
-    const std::set<std::string> since2 = {"conquer_scan", "diplo_scan", "loc_index", "variable_index"};
+    const std::set<std::string> since2 = {"conquer_scan", "diplo_scan", "loc_index", "variable_read"};
     assert(checks.size() == 19 + since2.size());
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
