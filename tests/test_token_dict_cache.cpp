@@ -153,14 +153,15 @@ int main() {
     assert(Sum(&Cache::hits) > 15000);
     assert(Sum(&Cache::skips) > 0);  // the 300-byte key
 
-    // A cached miss is refreshed after a word is added (count grows).
+    // A cached miss is refreshed after its word is added (0x170D410, the only way a word is added at run time).
     g_verifyOnly = false;
     assert(Cached("batch") == nullptr);
-    void* batch = AddWord("batch");
+    Add("batch");
+    void* batch = TreeLookup("batch");
     assert(Cached("batch") == batch && Cached("BATCH") == batch);
     // A cached hit stays valid while words are added.
     void* yes = TreeLookup("yes");
-    AddWord("spawn_rebels");
+    Add("spawn_rebels");
     assert(Cached("Yes") == yes);
 
     // Race window (word in the tree, vector not yet appended): only verify mode can see it.
@@ -223,11 +224,24 @@ int main() {
     calls = g_originalCalls;
     assert(Cached("ghost") == nullptr && g_originalCalls == calls + 1);
     InterlockedDecrement(&g_addsInFlight);
-    // The count grown without a logged call (another path): the tree is asked.
-    AddWord("unlogged");
+    // A miss looked up while a call was in flight has no mark: the next lookup asks the tree again.
     calls = g_originalCalls;
     assert(Cached("ghost") == nullptr && g_originalCalls == calls + 1);
-    // ... and kept again after a logged add.
+    // A run-time token count read across a reallocation (old begin, new end: a count too high) plays no part in
+    // a miss: the key added while the real count grows to that value is found.
+    const uintptr_t realEnd = g_vector[1];
+    const std::uint32_t torn = DynamicCount() + 3;
+    g_vector[1] = g_vector[0] + torn * sizeof(void*);
+    assert(Cached("torn_key") == nullptr);
+    g_vector[1] = realEnd;
+    Add("t1");
+    Add("torn_key");
+    Add("t2");
+    assert(DynamicCount() == torn);
+    void* tornValue = TreeLookup("torn_key");
+    calls = g_originalCalls;
+    assert(tornValue != nullptr && Cached("torn_key") == tornValue && g_originalCalls == calls + 1);
+    // ... and a miss is kept again after a logged add.
     Add("x2");
     calls = g_originalCalls;
     assert(Cached("ghost") == nullptr && g_originalCalls == calls);
@@ -265,6 +279,15 @@ int main() {
     WaitForSingleObject(thread, INFINITE);
     CloseHandle(thread);
     assert(g_caches->size() == cachesBefore + 1);
+
+    // The token teardown turns the cache off before the game deletes the tokens.
+    static int destroyed = 0;
+    g_destroy = [] { ++destroyed; };
+    g_disabled = 0;
+    SB_TokenDictDestroy();
+    calls = g_originalCalls;
+    assert(destroyed == 1 && g_disabled == 2 && Cached("no") == TreeLookup("no") && g_originalCalls == calls + 1);
+    g_disabled = 0;
 
     std::printf("token dict cache ok: %zu caches, %llu hits, %llu misses, %llu misses kept, %zu words logged\n",
                 g_caches->size(), static_cast<unsigned long long>(Sum(&Cache::hits)),

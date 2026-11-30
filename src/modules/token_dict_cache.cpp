@@ -13,17 +13,22 @@
 // stores its answer.
 //
 // The tree only grows: "get or add" (0x170D410) inserts a word and then, in
-// the same call, appends it to the run-time token vector (0x242B8A0). Hence:
+// the same call, appends it to the run-time token vector (0x242B8A0). That
+// call and the token teardown (0x170D910, a language reload) are the only
+// code that writes the vector. Hence:
 // - a cached hit (pointer to the word's value) stays valid while the tree is
-//   not rebuilt: same root and a run-time token count that did not drop;
-// - a cached miss is valid for the run-time token count read before the
-//   lookup that produced it, and stays valid while none of the words added
-//   since then is its key. The module hooks 0x170D410 and logs each word it
-//   added (its lowered hash, and the token count after the call) once the
-//   call has returned; a call still running counts as "in flight". A cached
-//   miss from an older count is kept when no call is in flight (so every word
-//   appended before the count was read is logged) and no logged word after
-//   its count has its key's hash; otherwise the tree is asked again.
+//   not rebuilt: same root and a run-time token count that did not drop (the
+//   count is read without the game's lock, so a read across a reallocation
+//   can be wrong; a wrong count only empties the cache);
+// - a cached miss stays valid while none of the words added since its lookup
+//   is its key. The module hooks 0x170D410 and logs the lowered hash of each
+//   word once the call has returned; a call still running counts as "in
+//   flight". A miss is marked with the log's length, read when no call was
+//   in flight, before its lookup (so every word the tree had then is logged
+//   before the mark, or the lookup saw it), and is kept while no call is in
+//   flight and no word logged after its mark has its key's hash. Otherwise
+//   the tree is asked again. The game's token count plays no part in it.
+// - the teardown deletes the tokens: the module turns itself off before it.
 // "verify" = compute both, return the original's value, count mismatches;
 // "on" = return the cache answer, compare every 256th call per thread and
 // disable on a mismatch. The module stays on for the whole session (save
@@ -38,27 +43,31 @@ namespace {
 
 using LookupFn = void* (*)(void*, const char*);
 using AddFn = int (*)(const void*, bool);
+using DestroyFn = void (*)();
 
 constexpr std::size_t kDictRoot = 0x08;
 constexpr std::size_t kMaxKey = 255;     // longer keys go to the original
 constexpr std::size_t kInitialSlots = 1024;
 constexpr std::size_t kMaxEntries = std::size_t{1} << 20;  // per thread; a full cache starts again
 constexpr std::size_t kMaxScan = 4096;   // logged words looked at to keep one miss
-constexpr std::size_t kMaxLogged = std::size_t{1} << 23;  // words logged at most (16 bytes each)
+constexpr std::size_t kMaxLogged = std::size_t{1} << 23;  // words logged at most (8 bytes each)
+constexpr std::uint32_t kNoMark = 0xFFFFFFFFu;  // a miss looked up while a word was being added: ask again
 
 LookupFn g_lookup = nullptr;  // the rest of the redirected call's chain
 anvil::FunctionHook<void*(void*, const char*)> g_site;
 AddFn g_add = nullptr;
 anvil::HookOf<sym::token_dict_add> g_addHook;
+DestroyFn g_destroy = nullptr;
+anvil::HookOf<sym::token_dict_destroy> g_destroyHook;
 
 // The words 0x170D410 added, in the order their calls returned.
 struct Added {
-    std::uint64_t hash;   // as the cache hashes a key; 0: a word no key can be compared with (a byte >= 0x80)
-    std::uint32_t count;  // the run-time token count when it was logged
+    std::uint64_t hash;  // as the cache hashes a key; 0: a word no key can be compared with (a byte >= 0x80)
 };
 SRWLOCK g_addedLock = SRWLOCK_INIT;
 std::vector<Added>* g_added = nullptr;
 volatile LONG g_addsInFlight = 0;
+volatile LONG g_loggedCount = 0;  // g_added->size(), set under the lock after each entry
 volatile LONG g_addedBroken = 0;  // the log is incomplete (no memory, too long): misses are not kept
 const void* g_dict = nullptr;
 const uintptr_t volatile* g_dynamicBegin = nullptr;
@@ -70,7 +79,7 @@ struct Cache {
     struct Slot {
         std::uint64_t hash;    // 0 = empty
         void* value;           // the tree's answer (may be null)
-        std::uint32_t count;   // run-time token count the answer was read at (misses only)
+        std::uint32_t mark;    // misses: the log's length before the lookup (kNoMark: ask again)
         std::uint32_t offset;  // key bytes in `keys`
         std::uint32_t length;
         std::uint32_t pad;
@@ -85,10 +94,16 @@ struct Cache {
                   kept = 0;
 
     void Reset(std::size_t capacity) {
-        slots.assign(capacity, Slot{});
+        if (capacity < slots.size()) {
+            // A full cache starts again small: give the memory back.
+            std::vector<Slot>(capacity).swap(slots);
+            std::vector<char>().swap(keys);
+        } else {
+            slots.assign(capacity, Slot{});
+            keys.clear();
+        }
         mask = capacity - 1;
         used = 0;
-        keys.clear();
     }
     void Grow() {
         std::vector<Slot> old;
@@ -155,23 +170,33 @@ std::uint64_t WordHash(const char* word, std::size_t size) noexcept {
     return HashEnd(h);
 }
 
-// A miss read at token count `since` and asked for again at `now`: still a miss when every word added in between
-// is logged and none can be the key.
-bool MissStillValid(std::uint64_t h, bool high, std::uint32_t since, std::uint32_t now) noexcept {
-    if (high || g_added == nullptr || g_addedBroken != 0) return false;
-    // No call of 0x170D410 in flight: every word appended before `now` was read is in the log.
-    if (g_addsInFlight != 0) return false;
-    AcquireSRWLockShared(&g_addedLock);
-    bool valid = g_addsInFlight == 0;
-    std::size_t scanned = 0;
-    for (std::size_t i = g_added->size(); valid && i-- > 0;) {
-        const Added& a = (*g_added)[i];
-        if (a.count <= since) break;  // logged before the miss (counts only grow while the tree is not rebuilt)
-        if (++scanned > kMaxScan || a.hash == 0 || a.hash == h) valid = false;
+// The mark of a miss about to be looked up: the log's length, read while no call of 0x170D410 is in flight. A
+// word in the tree before the lookup is then logged before the mark, or the lookup sees it; a call starting
+// later logs its word after the mark. (A call publishes its entry before it leaves the in-flight count.)
+std::uint32_t LogMark() noexcept {
+    if (g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0) return kNoMark;
+    return static_cast<std::uint32_t>(g_loggedCount);
+}
+
+// A miss marked `mark`, asked for again: still a miss when no call is in flight and none of the words logged
+// since can be the key. `now` is the mark to keep.
+bool MissStillValid(std::uint64_t h, bool high, std::uint32_t mark, std::uint32_t& now) noexcept {
+    if (mark == kNoMark || g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0) return false;
+    // Nothing logged since the mark: no word was added (any key, also one with a byte >= 0x80).
+    if (static_cast<std::uint32_t>(g_loggedCount) == mark && g_addsInFlight == 0) {
+        now = mark;
+        return true;
     }
-    // A log that does not reach `now` yet (a call returned, its entry not written): ask the tree.
-    if (valid && (g_added->empty() || g_added->back().count < now)) valid = false;
+    if (high) return false;
+    AcquireSRWLockShared(&g_addedLock);
+    const std::size_t size = g_added->size();
+    bool valid = g_addsInFlight == 0 && size >= mark && size - mark <= kMaxScan;
+    for (std::size_t i = mark; valid && i < size; ++i) {
+        const std::uint64_t a = (*g_added)[i].hash;
+        if (a == 0 || a == h) valid = false;
+    }
     ReleaseSRWLockShared(&g_addedLock);
+    now = static_cast<std::uint32_t>(size);
     return valid;
 }
 
@@ -200,7 +225,7 @@ void* CachedLookup(Cache& c, void* dict, const char* key, bool& fromCache) {
     const std::uint32_t count = DynamicCount();  // read before the lookup that may fill a slot
     if (root != c.root || count < c.maxCount || c.used >= kMaxEntries) {
         if (c.used != 0) ++c.flushes;
-        c.Reset(c.slots.size());
+        c.Reset(c.used >= kMaxEntries ? kInitialSlots : c.slots.size());
         c.root = root;
         c.maxCount = count;
     } else if (count > c.maxCount) {
@@ -210,6 +235,7 @@ void* CachedLookup(Cache& c, void* dict, const char* key, bool& fromCache) {
     for (std::size_t i = h & c.mask;; i = (i + 1) & c.mask) {
         Cache::Slot& s = c.slots[i];
         if (s.hash == 0) {
+            const std::uint32_t mark = LogMark();
             void* value = g_lookup(dict, key);
             ++c.misses;
             if ((c.used + 1) * 2 > c.slots.size()) {
@@ -232,23 +258,25 @@ void* CachedLookup(Cache& c, void* dict, const char* key, bool& fromCache) {
             }
             t.hash = h;
             t.value = value;
-            t.count = count;
+            t.mark = mark;
             t.length = static_cast<std::uint32_t>(n);
             ++c.used;
             return value;
         }
         if (s.hash != h || s.length != n || std::memcmp(c.keys.data() + s.offset, lower, n) != 0) continue;
-        if (s.value == nullptr && s.count != count) {
-            // A miss from before words were added: still a miss when none of them is this key.
-            if (MissStillValid(h, high, s.count, count)) {
-                s.count = count;
+        if (s.value == nullptr) {
+            // A miss: still a miss when none of the words added since its lookup is this key.
+            std::uint32_t now = 0;
+            if (MissStillValid(h, high, s.mark, now)) {
+                if (now != s.mark) ++c.kept;
+                s.mark = now;
                 ++c.hits;
-                ++c.kept;
                 fromCache = true;
                 return nullptr;
             }
+            const std::uint32_t mark = LogMark();
             s.value = g_lookup(dict, key);
-            s.count = count;
+            s.mark = mark;
             ++c.misses;
             return s.value;
         }
@@ -282,7 +310,8 @@ int SB_TokenDictAdd(const void* word, bool flag) {
             if (g_added->size() >= kMaxLogged) {
                 InterlockedExchange(&g_addedBroken, 1);
             } else {
-                g_added->push_back(Added{hash, DynamicCount()});
+                g_added->push_back(Added{hash});
+                InterlockedExchange(&g_loggedCount, static_cast<LONG>(g_added->size()));
             }
         } catch (...) {
             InterlockedExchange(&g_addedBroken, 1);
@@ -291,6 +320,14 @@ int SB_TokenDictAdd(const void* word, bool flag) {
     }
     InterlockedDecrement(&g_addsInFlight);
     return result;
+}
+
+// 0x170D910 deletes the run-time tokens (a language reload, and at exit): the cached answers point into them.
+void SB_TokenDictDestroy() {
+    if (InterlockedExchange(&g_disabled, 2) == 0) {
+        sb::Log(ANVIL_LOG_INFO, "token_dict_cache: the game deletes its run-time tokens; cache off for the session");
+    }
+    g_destroy();
 }
 
 void* SB_TokenDictCache(void* dict, const char* key) {
@@ -335,6 +372,9 @@ bool InstallTokenDictCache(anvil::Host& host, Mode mode) {
     host.hook(g_addHook, sym::token_dict_add, &SB_TokenDictAdd);
     undo.add(g_addHook);
     g_add = g_addHook.next_pointer();
+    host.hook(g_destroyHook, sym::token_dict_destroy, &SB_TokenDictDestroy);
+    undo.add(g_destroyHook);
+    g_destroy = g_destroyHook.next_pointer();
     host.redirect(g_site, sym::token_lookup_tokenizer_call, &SB_TokenDictCache);
     undo.add(g_site);
     g_lookup = g_site.next_pointer();

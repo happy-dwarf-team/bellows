@@ -328,6 +328,24 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x170D410 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x16F7030 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x16F7030 }
 
+[symbol.token_dict_destroy]
+memory = "code"
+signature = "void ()"
+note = "deletes the run-time tokens (a language reload, and at exit); hooked at its entry"
+size = 17
+
+[symbol.token_dict_destroy.build."eu4-1.37.5-steam-win64"]
+rva = 0x170D910
+sha256 = "10CE5BB5C2ED892F80F4CF71D530677CB5BF5000AAB42DE67BEF0B55C693DF39"
+
+[symbol.token_dict_destroy.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F7530
+sha256 = "DD4E4B33A3A005D1010E700ADB5050F54ECD3784688D6A58C370B4D48E167492"
+
+[symbol.token_dict_destroy.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F7530
+sha256 = "DD4E4B33A3A005D1010E700ADB5050F54ECD3784688D6A58C370B4D48E167492"
+
 [symbol.token_lookup_tokenizer_call]
 memory = "code"
 note = "the script tokenizer's keyword lookup"

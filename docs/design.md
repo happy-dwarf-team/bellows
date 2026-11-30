@@ -278,14 +278,18 @@ run-time token count read before the lookup. On by default and kept out of the
 written `config.toml`, so existing files get it too.
 
 Since the session-wide change the module also hooks the get-or-add
-(`0x170D410`) and logs each word it added (the hash of the lowered word and
-the token count) after the call returns. A cached miss from an older count is
-kept when no get-or-add call is in flight, the log reaches the current count
-and no word logged since the miss has the key's hash (a word with a byte
-≥ 0x80 matches every key); otherwise the tree is asked again. The module no
-longer stops at the ready marker: save reads go through the same tokenizer.
-A thread's cache starts again at 2^20 entries; the log holds at most 2^23
-words, after which misses are no longer kept.
+(`0x170D410`, the only code besides the token teardown that writes the
+run-time vector) and logs the hash of each lowered word after the call
+returns. A miss is marked with the log's length, read before its lookup while
+no get-or-add call is in flight, and is kept while no call is in flight and no
+word logged after its mark has the key's hash (a word with a byte ≥ 0x80
+matches every key); otherwise the tree is asked again. The game's token count,
+read without the game's lock, plays no part in a miss: a read across the
+vector's reallocation (old begin, new end) only empties the cache. The token
+teardown (`0x170D910`, a language reload) turns the module off before it runs.
+The module no longer stops at the ready marker: save reads go through the same
+tokenizer. A full thread cache (2^20 entries) starts again small; the log
+holds at most 2^23 words, after which misses are no longer kept.
 
 Lab: verify start 0 mismatches over 8,447,519 cache answers; offline on the
 real keys 261–304 vs 704–723 ms (shuffled) and 137–142 vs 233–246 ms (runs);
