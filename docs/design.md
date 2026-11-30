@@ -1115,6 +1115,16 @@ every whole part to 9,999 and a stride to 999,999 with 18 fractions and both sig
 digits, `-`, `.`, `x`, `+`, `e` and space, and, with `SB_FIXED_READ_CORPUS`, any token list. The lab ran it on every
 number token of the script folders of the base game, MEIOU and Taxes, Anbennar and Ante Bellum (8.2 million on
 MEIOU and Taxes alone; 99.6 % of its distinct ones in the subset) and of five saves (38.7 million): 0 differences.
+With `SB_FIXED_READ_GAME_CORPUS` it also checks both against the game's own answers, which the lab records by
+running the function on eu4.exe's bytes under a CPU emulator (1,053,429 texts: 0 differences).
+
+In the game (lab, Steam 1.37.5): `"verify"` over a start and a "Continue" found 0 differences on Anbennar (1.38 M
+calls), Ante Bellum (0.85 M) and MEIOU and Taxes (15.46 M; all but about 3,000 answered by the module). Loading a
+246 MB MEIOU and Taxes 1360 save took 7.01 s with the module (median of 5, 7.01–7.03) against 8.23 s without it
+(median of 5, 8.14–8.41), interleaved, the same save and mod set; the sampled check compared about 60,000 answers
+per run with 0 differences. On Anbennar and Ante Bellum the game spends about 0.13 s and 0.07 s in the function, so
+the gain there is at most that and was not timed. The game's two other number readers (`0x1703FB0`, atoi-based, and
+`0x170F7D0`) cost at most 0.16 s of a MEIOU and Taxes start together and are left alone.
 
 ### checksum_defer (loading)
 
