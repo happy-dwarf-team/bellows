@@ -222,7 +222,10 @@ private:
         return epoch;
     }
 
+    // A build forgets the marks it replaces before it stamps anything: a build that fails part-way has stamped some
+    // keys under the new epoch, which must not be read as the earlier diplomacy's marks.
     bool BuildCb(const unsigned char* dip, const Layout& l) noexcept {
+        cbFor_ = nullptr;
         const auto* head = At<const unsigned char*>(dip, l.cbMapHead);
         const std::uint64_t size = At<std::uint64_t>(dip, l.cbMapHead + 8);
         if (head == nullptr) return false;
@@ -246,6 +249,7 @@ private:
     }
 
     bool BuildRep(const unsigned char* dip, const Layout& l) noexcept {
+        repFor_ = nullptr;
         const std::int32_t count = At<std::int32_t>(dip, l.reparationsCount);
         const auto* entries = At<const unsigned char*>(dip, l.reparations);
         if (count < 0 || entries == nullptr) return false;

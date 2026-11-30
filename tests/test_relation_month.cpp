@@ -187,6 +187,17 @@ void TestCbMarks() {
     assert(marks.HasCb(dip.data(), 3, l) == 1);  // stale until forgotten: the module forgets after every call
     marks.Dirty();
     assert(marks.HasCb(dip.data(), 3, l) == 0);
+    // A build that fails part-way for another diplomacy must not leave the first one's marks taken as valid: the
+    // failed build has already stamped some keys under a new epoch.
+    Put<std::int32_t>(map.nodes[0].data(), 0x28, 1);
+    marks.Dirty();
+    assert(marks.HasCb(dip.data(), 3, l) == 1);
+    std::vector<unsigned char> other(0x400, 0);
+    CbMap broken;
+    broken.Build(other.data(), {{7, 1}, {8, 1}});
+    Put<unsigned char*>(broken.nodes[1].data(), 0, nullptr);  // the list ends in a null link
+    assert(marks.HasCb(other.data(), 7, l) == -1);
+    assert(marks.HasCb(dip.data(), 3, l) == 1);
 }
 
 void TestCbMap() {
