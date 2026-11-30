@@ -21,13 +21,12 @@
 // - culture group: the provinces of each culture group, rebuilt each day, after a culture change (0xA15C60,
 //   the only setter outside construction and the save reader), after an owner change, after a save is read
 //   (0x74B8A0) and around the game data setup (0x81AB20, which refreshes every country before the first
-//   frame); the owner of each province of S's group gets the bit. The same rebuild checks that every owner
-//   of a province is on the living-country list the subjects are taken from; a day where one is not leaves
-//   its refreshes' bits to the game.
-// - colony claim: the provinces that list a province of S or of a country whose overlord is S among their
-//   neighbours (a superset of where 0xA1D330 can be true), from a reverse neighbour index built in each
-//   session; for each, the module runs the game's own tests (0x3D7C00, 0x9FABE0, 0xA1D330) for its owner.
-//   A refresh where S holds any papal colonial grant is the game's.
+//   frame); the owner of each province of S's group gets the bit.
+// - colony claim: the provinces that list a province of S or of a country whose overlord is S (any country of
+//   the database, on the living-country list or not) among their neighbours (a superset of where 0xA1D330 can
+//   be true), from a reverse neighbour index built in each session; for each, the module runs the game's own
+//   tests (0x3D7C00, 0x9FABE0, 0xA1D330) for its owner. A refresh where S holds any papal colonial grant is the
+//   game's.
 // "The owner of a province" stands for "a country whose list of owned provinces holds it": the check below
 // compares them for every pair.
 //
@@ -145,7 +144,7 @@ volatile LONG g_bodyOff = 0;    // after a difference of a body, in "on"
 volatile LONG g_loopOff = 0;    // after a difference of the loop's filter, in "on"
 volatile LONG g_session = 1;    // session events
 volatile LONG g_mutating = 0;   // threads inside an owner or culture change, a tag switch, a load or the setup
-volatile LONG g_cultureDirty = 1;  // the culture groups and the owner check are to be rebuilt
+volatile LONG g_cultureDirty = 1;  // the culture groups and the tallies are to be rebuilt
 std::wstring* g_dir = nullptr;
 
 // Counters.
@@ -175,7 +174,6 @@ struct Index {
     const void* probe = nullptr;  // province 1's static data then
     bool reverseOk = false;
     bool groupsOk = false;
-    bool ownersOk = false;  // every province owner is on the living-country list
     bool talliesOk = false;
     ki::Tally cores, claims;  // per country index, the provinces holding it
     ki::Groups groups;
@@ -324,30 +322,6 @@ void RebuildTallies(const unsigned char* root, std::size_t count) {
     x.talliesOk = true;
 }
 
-// Whether every province's owner is on the living-country list, which BuildBits takes S's subjects from
-// (0xA1D330 reads a neighbour's owner's overlord whatever list it is on).
-void CheckOwners(const unsigned char* root, std::size_t count) {
-    Index& x = *g_index;
-    x.ownersOk = false;
-    const unsigned char* db = g_countryDb != nullptr ? *g_countryDb : nullptr;
-    if (db == nullptr) return;
-    const auto n = static_cast<std::size_t>(std::max(0, Load<std::int32_t>(db, o.countryCount)));
-    std::vector<std::uint8_t> living(n, 0);
-    const auto* active = Load<unsigned char* const*>(root, o.activeList);
-    const std::int32_t activeCount = Load<std::int32_t>(root, o.activeCount);
-    for (std::int32_t i = 0; active != nullptr && i < activeCount; ++i) {
-        if (active[i] == nullptr) continue;
-        const int k = ki::TagIndex(Load<std::uint64_t>(active[i], o.tag));
-        if (k >= 0 && static_cast<std::size_t>(k) < n) living[static_cast<std::size_t>(k)] = 1;
-    }
-    for (std::size_t i = 0; i < count; ++i) {
-        const int owner = OwnerOf(Province(root, static_cast<int>(i)));
-        if (owner < 0) continue;
-        if (static_cast<std::size_t>(owner) >= n || living[static_cast<std::size_t>(owner)] == 0) return;
-    }
-    x.ownersOk = true;
-}
-
 void RebuildReverse(const unsigned char* root, std::size_t count) {
     Index& x = *g_index;
     std::vector<std::pair<int, int>> links;
@@ -387,7 +361,7 @@ bool EnsureIndex(const unsigned char* root) {
     bool ok = count > 1 && map != nullptr && Load<const void*>(map, o.mapProvinces) == base;
     bool failed = false;
     if (!ok) {
-        w.groupsOk = w.reverseOk = w.ownersOk = w.talliesOk = false;
+        w.groupsOk = w.reverseOk = w.talliesOk = false;
     } else {
         try {
             if (w.session != session || w.provinces != count || w.base != base || w.probe != probe || !w.reverseOk) {
@@ -401,14 +375,13 @@ bool EnsureIndex(const unsigned char* root) {
             InterlockedExchange(&g_cultureDirty, 0);
             w.groupsOk = false;
             RebuildGroups(root, count);
-            CheckOwners(root, count);
             RebuildTallies(root, count);
             InterlockedIncrement64(&g_rebuildDays);
             w.session = session;
             w.day = today;
             w.provinces = count;
         } catch (...) {
-            w.groupsOk = w.reverseOk = w.ownersOk = w.talliesOk = false;
+            w.groupsOk = w.reverseOk = w.talliesOk = false;
             w.groups.Clear();
             InterlockedExchange(&g_cultureDirty, 1);
             ok = false;
@@ -420,14 +393,6 @@ bool EnsureIndex(const unsigned char* root) {
         sb::Log(ANVIL_LOG_WARNING, failed ? "knowledge_index: the index could not be built; refreshes are the game's"
                                           : "knowledge_index: the province arrays do not match; refreshes are the game's");
     }
-    return ok;
-}
-
-// Whether the day's owner check passed (EnsureIndex ran first).
-bool OwnersOk() noexcept {
-    AcquireSRWLockShared(&g_lock);
-    const bool ok = g_index->ownersOk;
-    ReleaseSRWLockShared(&g_lock);
     return ok;
 }
 
@@ -557,13 +522,15 @@ bool BuildBitsLocked(Call& c, Work& w, const Index& x, std::size_t provinces, st
             if (std::uint8_t* b = w.bits.At(OwnerOf(Province(root, id)))) *b |= ki::kCultureBit;
         }
     }
-    // The colony claim: provinces next to S's and its subjects'.
+    // The colony claim: provinces next to S's and its subjects'. The subjects come from every country of the
+    // database, not the living-country list: that list can lag the provinces' owners (the refresh of every
+    // country in 0x75F110 runs before it rebuilds the list), and 0xA1D330 reads a neighbour's owner's overlord
+    // whatever list the owner is on.
     std::vector<int> base;
     AddOwned(s, base);
-    const auto* active = Load<unsigned char* const*>(root, o.activeList);
-    const std::int32_t activeCount = Load<std::int32_t>(root, o.activeCount);
-    for (std::int32_t i = 0; active != nullptr && i < activeCount; ++i) {
-        const unsigned char* country = active[i];
+    const std::int32_t all = Load<std::int32_t>(*g_countryDb, o.countryCount);
+    for (std::int32_t k = 0; k < all; ++k) {
+        const unsigned char* country = CountryAt(k);
         if (country == nullptr || country == s) continue;
         const auto lord = Load<std::uint64_t>(country, o.overlord);
         if (ki::TagSet(lord) && ki::TagIndex(lord) == c.sIndex) AddOwned(country, base);
@@ -1129,8 +1096,6 @@ void RefreshDetour(void* country, const char* source) {
                 why = &g_nativeGrant;
             } else if (!EnsureIndex(root)) {
                 why = &g_nativeIndex;
-            } else if (!OwnersOk()) {
-                why = &g_nativeOwners;
             } else {
                 call.bits = true;
             }
@@ -1171,7 +1136,7 @@ void OwnerDetour(void* province, const void* params) {
     InterlockedIncrement64(&g_ownerCalls);
     InterlockedIncrement(&g_mutating);
     g_setOwner(province, params);
-    InterlockedExchange(&g_cultureDirty, 1);  // the owner check is to be redone
+    InterlockedExchange(&g_cultureDirty, 1);  // the tallies count owned provinces
     InterlockedDecrement(&g_mutating);
 }
 

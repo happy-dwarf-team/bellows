@@ -881,11 +881,12 @@ or `+0x4C0`, and of the functions that own them (29.11.2026):
 entry confirmed by the province itself as the walk reads it (S's 16-bit index among the cores `+0x490..+0x498`, or
 in the claim list `+0x4C0`), and the refresh is the game's when the confirmed provinces are fewer than the owned
 provinces that hold S's index, counted at each rebuild (a list that misses one); the culture bit from an index of the provinces by culture group; and the colony bit
-from the countries that own a neighbour of a province of S or of a living country whose overlord is S, evaluated
+from the countries that own a neighbour of a province of S or of any country whose overlord is S, evaluated
 with the game's own functions above. The index is rebuilt once a game day, after `0xA15C60`, `0xA00270` or
 `0x763B70` ran, after `0x74B8A0` and around `0x81AB20`, on a new session and when the province array moved;
-reading it takes a shared lock. Each rebuild also checks that every province's owner is on the living-country
-list, where the subjects come from; until the next rebuild a failed check leaves the bits to the game. A refresh
+reading it takes a shared lock. The subjects come from the whole country database, not the living-country list
+`+0x1D08`: the refresh of every country in `0x75F110` (after a load, before the first frame) runs before that list
+is rebuilt, and `0xA1D330` reads an owner's overlord whatever list the owner is on. A refresh
 goes to the game while a save loads (`+0x74C8`), while `0xA00270`, `0xA15C60`, `0x763B70`, `0x74B8A0` or
 `0x81AB20` run, inside another refresh, when S has no primary culture or capital or has the country index 0
 (`0xA1D330` compares owner indexes without the tag's set byte, so an unowned province counts as such an S's), and
