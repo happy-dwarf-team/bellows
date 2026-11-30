@@ -49,7 +49,9 @@
 // as above; after the last, the site leaves at 0x9420B1 (r12 = 0, as 0x9420AE).
 //
 // "verify" lets the game run every element, body and walk and compares: whether the head's filter sent the
-// element to a pair body as the module's filter would; after each walk, the row's four bits with the
+// element to a pair body as the module's filter would; when the game is done with an element, what the loop
+// site would have left (the row's +0x1C, +0x1D and +0x45, the call of 0x38B340 and its arguments, and the
+// friend bitset's word changed in C's bit only); after each walk, the row's four bits with the
 // module's; at each trivial body's end, the row with the module's, C's row toward S, and every 8th time S
 // and C whole. "on" does that for every 256th refresh and leaves the bits (or the bodies, or the loop) to
 // the game for good after a difference. A background thread writes the counters every 5 s to knowledge_index.tsv in the
@@ -87,6 +89,7 @@ anvil::FunctionHook<void(void*, const void*)> g_ownerHook;
 anvil::FunctionHook<void(void*, void*, void*)> g_tagsHook;
 anvil::FunctionHook<bool(void*, void*)> g_loadHook;
 anvil::FunctionHook<void(void*)> g_initHook;
+anvil::FunctionHook<void(void*, std::uint64_t, unsigned char)> g_opinionHook;
 anvil::Change g_pairSite, g_walkSite, g_doneSite, g_loopSite;
 void (*g_refresh)(void*, const char*) = nullptr;
 void (*g_setCulture)(void*, const void*, bool, bool) = nullptr;
@@ -152,7 +155,7 @@ volatile LONG64 g_nativeLoading = 0, g_nativeMutating = 0, g_nativeNested = 0, g
                 g_nativeAlloc = 0;
 volatile LONG64 g_loadCalls = 0, g_initCalls = 0, g_listUnconfirmed = 0, g_nativeLists = 0;
 volatile LONG64 g_loopRuns = 0, g_loopPairs = 0, g_loopFiltered = 0, g_loopHanded = 0, g_loopOpinion = 0,
-                g_loopChecks = 0, g_diffFilter = 0;
+                g_loopChecks = 0, g_diffFilter = 0, g_loopCompared = 0, g_diffLoop = 0;
 volatile LONG64 g_pairs = 0, g_pairsNative = 0, g_diffCulture = 0, g_diffCore = 0, g_diffClaim = 0,
                 g_diffColony = 0;
 volatile LONG64 g_bodyTrivial = 0, g_bodyChecks = 0, g_bodyWhole = 0, g_bodyDiffs = 0;
@@ -211,6 +214,24 @@ struct Call {
     // Under check: the loop's element seen last, and whether the module's filter lets it to a pair body.
     const unsigned char* expectC = nullptr;
     bool expectPair = false;
+    // Under check: what the loop site would leave for that element, compared when the game is done with it.
+    struct LoopExpect {
+        bool active = false;
+        bool row = false;            // a pair the site would run: its row bytes and its call of 0x38B340
+        unsigned char* rowAt = nullptr;
+        std::uint8_t b1c = 0, b1d = 0, b45 = 0;
+        bool opinion = false;
+        const void* self = nullptr;
+        std::uint64_t tag = 0;
+        unsigned char colony = 0;
+        std::uint32_t* word = nullptr;  // the friend bitset's word of C's index, and its other bits before
+        std::uint32_t before = 0, bit = 0;
+        // The game's calls of 0x38B340 since.
+        int calls = 0;
+        const void* callSelf = nullptr;
+        std::uint64_t callTag = 0;
+        unsigned char callColony = 0;
+    } loop;
 };
 
 struct Work {
@@ -820,6 +841,8 @@ void AtWalk(anvil::Cpu& cpu) {
     }
 }
 
+void FinishLoopCheck(Call& c);
+
 void AtPairsDone(anvil::Cpu& cpu) {
     Call* c = Current(cpu);
     if (c == nullptr) return;
@@ -829,6 +852,7 @@ void AtPairsDone(anvil::Cpu& cpu) {
         if (c->expectPair) FilterDifference(*c, false);
         c->expectC = nullptr;
     }
+    if (c->check) FinishLoopCheck(*c);
 }
 
 // --- the loop ----------------------------------------------------------------------------------------------
@@ -873,6 +897,86 @@ bool LoopElement(Call& c, Work& w, unsigned char* country, LONG64& pairs, LONG64
     return true;
 }
 
+// Under check: the game is done with the element the prediction is for.
+void FinishLoopCheck(Call& c) {
+    Call::LoopExpect& e = c.loop;
+    if (!e.active) return;
+    e.active = false;
+    InterlockedIncrement64(&g_loopCompared);
+    const char* what = nullptr;
+    if (e.word != nullptr && ((*e.word ^ e.before) & ~e.bit) != 0) {
+        what = "the friend bitset outside C's bit";
+    } else if (e.row && (e.rowAt[0x1C] != e.b1c || e.rowAt[0x1D] != e.b1d || e.rowAt[o.rowBits] != e.b45)) {
+        what = "the row";
+    } else if (e.row && e.opinion != (e.calls != 0)) {
+        what = e.opinion ? "a call of 0x38B340 the game did not make" : "a call of 0x38B340 the module would not make";
+    } else if (e.row && e.opinion &&
+               (e.calls != 1 || e.callSelf != e.self || e.callTag != e.tag || e.callColony != e.colony)) {
+        what = "the arguments of 0x38B340";
+    }
+    if (what == nullptr) return;
+    InterlockedIncrement64(&g_diffLoop);
+    InterlockedIncrement64(&EU4SB_KnowledgeIndexStats.mismatches);
+    if (Logging()) sb::Log(ANVIL_LOG_WARNING, "knowledge_index: country %d on %d: the loop site differs in %s", c.sIndex, c.today, what);
+    DisableLoop("the loop site differed from the game");
+}
+
+// Under check, at the head: what LoopElement would leave for `country`, without writing anything.
+void PredictLoop(Call& c, Work& w, unsigned char* country, bool pair) {
+    Call::LoopExpect& e = c.loop;
+    e = Call::LoopExpect{};
+    unsigned char* s = c.s;
+    const auto cTag = Load<std::uint64_t>(country, o.tag);
+    const int cIndex = ki::TagIndex(cTag);
+    auto* const friendBits = Load<std::uint32_t*>(s, o.friendBits);
+    if (cIndex < 0 || friendBits == nullptr) return;
+    e.word = friendBits + (static_cast<unsigned>(cIndex) >> 5);
+    e.before = *e.word;
+    e.bit = 1u << (static_cast<unsigned>(cIndex) & 31u);
+    // Only an element the site would run: a filtered C, or a pair with a trivial body and known bits.
+    if (!pair) {
+        e.active = true;
+        return;
+    }
+    if (!c.body || !c.bits || static_cast<std::size_t>(cIndex) >= c.countries || w.native.Get(cIndex) != 0) return;
+    unsigned char* row = Load<unsigned char*>(s, o.rows) + static_cast<std::size_t>(cIndex) * ki::kRowSize;
+    unsigned char* reverse = nullptr;
+    if (!BodyTrivial(c, row, country, cIndex, &reverse)) return;
+    unsigned char copy[ki::kRowSize];
+    std::memcpy(copy, row, ki::kRowSize);
+    ki::ApplyTrivialBody(copy);
+    const ki::WalkRegisters r = ki::Registers(w.bits.Get(cIndex));
+    const auto old = copy[o.rowBits];
+    e.opinion = ki::ClaimChanged(old, r);
+    if (e.opinion) {
+        const unsigned char* db = *g_opinionDb;
+        const int selfIndex = ki::TagIndex(Load<std::uint64_t>(row, o.rowSelf));
+        if (db == nullptr || selfIndex < 0 || selfIndex >= Load<std::int32_t>(db, o.countryCount)) return;
+        e.self = Load<unsigned char* const*>(db, o.opinionList)[selfIndex];
+        e.tag = Load<std::uint64_t>(row, o.rowOther);
+        e.colony = ki::ColonyArgument(r);
+    }
+    e.active = true;
+    e.row = true;
+    e.rowAt = row;
+    e.b1c = copy[0x1C];
+    e.b1d = copy[0x1D];
+    e.b45 = ki::WriteBits(old, r);
+}
+
+void OpinionDetour(void* country, std::uint64_t tag, unsigned char colony) {
+    Call* c = t_call;
+    if (c != nullptr && t_depth == 1 && c->check && c->loop.active) {
+        Call::LoopExpect& e = c->loop;
+        if (e.calls++ == 0) {
+            e.callSelf = country;
+            e.callTag = tag;
+            e.callColony = colony;
+        }
+    }
+    g_opinionHook.next_pointer()(country, tag, colony);
+}
+
 void AtLoopImpl(anvil::Cpu& cpu, Call* c) {
     Work& w = WorkOf();
     auto** it = reinterpret_cast<unsigned char**>(cpu.rsi);
@@ -880,11 +984,14 @@ void AtLoopImpl(anvil::Cpu& cpu, Call* c) {
     if (c->check) {
         // The game runs the element; its pair hook says whether it ran a body.
         if (c->expectC != nullptr && c->expectPair) FilterDifference(*c, false);
+        FinishLoopCheck(*c);
         unsigned char* country = *it;
         c->expectC = country;
         c->expectPair = !ki::LoopSkipsPair(Load<std::uint64_t>(c->s, o.tag), Load<std::uint64_t>(country, o.tag),
                                            *g_rebelIndex, *g_pirateIndex, *g_nativesIndex);
         InterlockedIncrement64(&g_loopChecks);
+        if (c->bits && g_bitsOff == 0 && !c->built && !BuildBits(*c)) c->bits = false;
+        PredictLoop(*c, w, country, c->expectPair);
         return;
     }
     if (!c->bits || !c->body || g_bitsOff != 0 || g_bodyOff != 0 || g_loopOff != 0) return;
@@ -894,7 +1001,11 @@ void AtLoopImpl(anvil::Cpu& cpu, Call* c) {
     }
     LONG64 pairs = 0, filtered = 0, opinions = 0;
     unsigned char** at = it;
-    while (at != end && LoopElement(*c, w, *at, pairs, filtered, opinions)) ++at;
+    try {
+        while (at != end && LoopElement(*c, w, *at, pairs, filtered, opinions)) ++at;
+    } catch (...) {
+        LeaveToGame(*c);  // `at` was not written; the game runs it and the rest
+    }
     InterlockedIncrement64(&g_loopRuns);
     if (pairs != 0) {
         InterlockedAdd64(&g_loopPairs, pairs);
@@ -1113,7 +1224,7 @@ void WriteFile() {
                "\tevaluations\tday_rebuilds\tsession_rebuilds\trefresh_ms\trefresh_game_ms\tbits_ms\tbuild_ms"
                "\towner_changes\tculture_changes\ttag_switches\tto_game_owners\tto_game_index0\tto_game_alloc"
                "\tsave_reads\tgame_setups\tlist_unconfirmed\tloop_runs\tloop_pairs\tloop_filtered\tloop_handed"
-               "\tloop_opinion_calls\tloop_checks\tdiff_filter\tloop_disabled\tto_game_lists\n"
+               "\tloop_opinion_calls\tloop_checks\tdiff_filter\tloop_disabled\tto_game_lists\tloop_compared\tdiff_loop\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << g_callsIndex << "\t" << g_callsBody
             << "\t" << s.skips << "\t" << g_nativeLoading << "\t" << g_nativeMutating << "\t" << g_nativeNested << "\t"
             << g_nativeGrant << "\t" << g_nativeMissing << "\t" << g_nativeIndex << "\t" << g_nativeOff << "\t" << g_pairs
@@ -1126,7 +1237,8 @@ void WriteFile() {
             << "\t" << g_cultureCalls << "\t" << g_tagCalls << "\t" << g_nativeOwners << "\t" << g_nativeZero << "\t"
             << g_nativeAlloc << "\t" << g_loadCalls << "\t" << g_initCalls << "\t" << g_listUnconfirmed << "\t" << g_loopRuns << "\t" << g_loopPairs << "\t" << g_loopFiltered << "\t"
             << g_loopHanded << "\t" << g_loopOpinion << "\t" << g_loopChecks << "\t" << g_diffFilter << "\t" << g_loopOff
-            << "\t" << g_nativeLists << "\n";
+            << "\t" << g_nativeLists << "\t" << g_loopCompared << "\t"
+            << g_diffLoop << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\knowledge_index.tsv", out.str());
     } catch (...) {
     }
@@ -1230,7 +1342,6 @@ bool InstallKnowledgeIndex(anvil::Host& host, Mode mode) {
     g_nativesIndex = host.data(sym::knowledge_natives_index);
     g_opinionDb = host.data(sym::knowledge_opinion_db);
     g_friend = host.function(sym::knowledge_friend);
-    g_opinion = host.function(sym::knowledge_opinion);
     g_pairsDone = reinterpret_cast<std::uintptr_t>(host.address(sym::knowledge_pairs_done));
     g_root = host.data(sym::game_root);
     g_countryDb = host.data(sym::knowledge_country_db);
@@ -1263,6 +1374,9 @@ bool InstallKnowledgeIndex(anvil::Host& host, Mode mode) {
     undo.add(g_walkSite);
     g_doneSite = host.mid_hook(sym::knowledge_pairs_done, &AtPairsDone);
     undo.add(g_doneSite);
+    host.hook(g_opinionHook, sym::knowledge_opinion, &OpinionDetour);
+    undo.add(g_opinionHook);
+    g_opinion = g_opinionHook.next_pointer();
     g_loopSite = host.mid_hook(sym::knowledge_loop, &AtLoop);
     undo.add(g_loopSite);
     host.hook(g_refreshHook, sym::knowledge_refresh, &RefreshDetour);

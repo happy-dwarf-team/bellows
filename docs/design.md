@@ -932,7 +932,10 @@ leaves at `0x9420B1` with `r12 = 0` (what `0x9420AE` does); the code from there 
 kept.
 
 **Checks.** `"verify"` lets the game run every element, walk and pair update of every refresh the module would
-answer. At each element it compares whether the game's head sends it to a pair update with the module's filter;
+answer. At each element it compares whether the game's head sends it to a pair update with the module's filter,
+and, for an element the loop hook would run, what the hook would leave against what the game left once it is done
+with the element: the row's `+0x1C`, `+0x1D` and `+0x45`, the call of `0x38B340` (seen through a hook on it) with
+its three arguments, and the word of `S + 0x1B50` changed in C's bit only;
 it compares the four bits with the module's after each walk; for a pair update it would skip, it compares the row
 and the reverse row with a copy on which it did the two writes, and every 8th time both countries whole.
 `"on"` does this for every 256th refresh; after a difference in the bits every walk is the game's, after one
