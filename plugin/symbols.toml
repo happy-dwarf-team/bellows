@@ -1508,7 +1508,7 @@ size = 368
 [symbol.free_city_test]
 memory = "code"
 signature = "bool (void* country)"
-note = "0x40A790: whether a country's government makes it a free city; reads its reforms, writes nothing (it creates the game's empty government once if a country has none)"
+note = "0x40A790: whether a country's government makes it a free city; reads its reforms; its only write is the game's empty government, which it creates once, the first time a country without a government is asked (the game's own items would do the same)"
 
 [symbol.free_city_test.build."eu4-1.37.5-steam-win64"]
 rva = 0x40A790

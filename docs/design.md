@@ -753,8 +753,9 @@ The whole list stays empty, without a loop, for a strategy whose country is a fr
 (`+0x1D48`…`+0x1D50`) is not empty and 0 for the strategy's tag: then every province that
 passes the tests above returns 0 at the free-city test. With that array empty or not 0 for
 the tag, a DLC test before it can give some provinces 200, and the module runs the loop.
-The two calls only read (the free-city test creates the game's empty government once for a
-country without one, as the game's own items would). It runs the game's item for the
+The militarist test only reads; the free-city test's only write is the game's empty government,
+which it creates once, for the first country without a government it is asked about, as the
+game's own items would. It runs the game's item for the
 provinces left, one of two ways:
 
 - **serial:** a loop on the calling thread, in index order, with a software prefetch of
