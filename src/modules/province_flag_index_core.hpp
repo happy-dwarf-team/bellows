@@ -126,6 +126,26 @@ public:
         ++drops_;
     }
 
+    // The list was refilled in place, or a save was loaded or left (any thread): the next Matching drops the layout.
+    // A refill may keep the list's address and count with other provinces at its positions, so the layout cannot
+    // tell it by comparing them.
+    void Invalidate() noexcept { invalidations_.fetch_add(1, std::memory_order_seq_cst); }
+
+    // The current layout when it still describes this list, else null (main thread): after an Invalidate the
+    // layout is dropped first, and a layout read from another list address, count or province array never matches.
+    Layout* Matching(const void* list, std::int32_t count, const void* provinces) noexcept {
+        const std::uint64_t invalidations = invalidations_.load(std::memory_order_seq_cst);
+        if (invalidations != invalidationsSeen_) {
+            invalidationsSeen_ = invalidations;
+            Drop();
+            return nullptr;
+        }
+        Layout* layout = Current();
+        if (layout == nullptr || layout->list != list || layout->count != count || layout->provinces != provinces)
+            return nullptr;
+        return layout;
+    }
+
     // The bitset of a flag, built when missing: published first, then filled from has(pos), so a writer that adds
     // the flag after the publication sets its bit and one before it is seen by the scan. Positions whose province
     // id is <= 0 are always set (the game's flag test answers through its error path there; the walk leaves them
@@ -169,6 +189,8 @@ public:
 
 private:
     std::atomic<Layout*> current_{nullptr};
+    std::atomic<std::uint64_t> invalidations_{0};
+    std::uint64_t invalidationsSeen_ = 0;  // main thread
     std::vector<std::unique_ptr<Layout>> retired_;  // every layout ever made; see Layout
 };
 

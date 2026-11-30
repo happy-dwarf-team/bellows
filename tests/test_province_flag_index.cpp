@@ -225,6 +225,54 @@ void TestIndex() {
     assert(dup->posOf[2] == 0 && dup->posOf[1] == 2);
 }
 
+// The game refills the province list in place (0x76E450 after map_random, 0x74E660 at setup): same buffer, same
+// count, other provinces at the positions. The address, count and province array still match, so only the
+// invalidation from the refill hooks makes the next walk rebuild the layout.
+void TestRefillInPlace() {
+    pfi::Index index;
+    std::vector<std::vector<std::int16_t>> flags(9);
+    flags[2] = {7};
+    flags[8] = {7};
+    int list[4] = {};  // stands in for the list's buffer: only its address is compared
+    int provinces = 0;
+    std::vector<std::int32_t> elems = {1, 2, 3, 4};  // the province id at each position of the buffer
+    auto layoutNow = [&]() {
+        if (pfi::Layout* l = index.Matching(list, 4, &provinces)) return l;
+        return index.Rebuild(list, 4, &provinces, elems, 8);
+    };
+    auto walk = [&](pfi::Layout& l) {  // the provinces an indexed walk tests, by id
+        pfi::Bits* bits = index.Ensure(l, 7, [&](std::size_t pos) {
+            const auto& f = flags[static_cast<std::size_t>(l.pidAt[pos])];
+            return std::find(f.begin(), f.end(), std::int16_t{7}) != f.end();
+        });
+        std::vector<std::int32_t> seen;
+        for (std::size_t pos = bits->Next(0); pos < l.pidAt.size(); pos = bits->Next(pos + 1)) seen.push_back(elems[pos]);
+        return seen;
+    };
+    pfi::Layout* first = layoutNow();
+    assert(walk(*first) == std::vector<std::int32_t>{2});
+    assert(index.Matching(list, 4, &provinces) == first);
+    // Refilled in place: province 8 (with the flag) now sits at position 1, province 2 at position 3.
+    elems = {5, 8, 6, 2};
+    // Without the invalidation the stale layout still matches and its bitset sends the walk to position 1 only.
+    assert(index.Matching(list, 4, &provinces) == first && walk(*first) == std::vector<std::int32_t>{8});
+    // With it, the next walk drops the layout and rebuilds it from the list as it is now.
+    index.Invalidate();
+    const std::uint64_t drops = index.drops_;
+    assert(index.Matching(list, 4, &provinces) == nullptr && index.drops_ == drops + 1 && index.Current() == nullptr);
+    pfi::Layout* second = layoutNow();
+    assert(second != first && second->pidAt == elems);
+    assert(walk(*second) == (std::vector<std::int32_t>{8, 2}));
+    assert(index.Matching(list, 4, &provinces) == second);  // one invalidation drops once
+    // An invalidation from a save loaded or left works the same; a changed count or address never matches.
+    index.Invalidate();
+    index.Invalidate();
+    assert(index.Matching(list, 4, &provinces) == nullptr);
+    pfi::Layout* third = layoutNow();
+    assert(index.Matching(list, 4, &provinces) == third && index.Matching(list, 3, &provinces) == nullptr &&
+           index.Matching(list + 1, 4, &provinces) == nullptr && index.Matching(list, 4, nullptr) == nullptr);
+}
+
 World RandomWorld(std::mt19937& rng) {
     auto pick = [&](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };
     const std::int16_t pool[] = {3, 7, 12, 0, 5, 9, 32767, 100, -2, -1};
@@ -410,6 +458,7 @@ void TestCorpus(const char* path) {
 int main() {
     TestBits();
     TestIndex();
+    TestRefillInPlace();
     TestMissedWriter();
     TestRandom();
     if (const char* corpus = std::getenv("SB_PROVINCE_WALK_CORPUS"); corpus != nullptr && *corpus != '\0') {

@@ -884,8 +884,12 @@ province (the template bytes, the scope, every child in order, the effects count
 order and the result are the game's; the skipped positions are those where the game's first child returns
 false and nothing else runs. Other walks (a dynamic flag name, another first child, another thread than the
 main one) go to the game's function. The layout of the list (its pointer, count and the province array, and the
-ids at each position) is rebuilt when one of them changes and dropped at every new session; old layouts and
-bitsets are kept until the plugin unloads, so a walk on another thread never reads freed memory.
+ids at each position) is rebuilt when one of them changes, and dropped at every new session and after each of
+the two functions that refill the list in place (`0x76E450`, called by the game state's clear, the random map and
+the `map_random` console command; `0x74E660`, at setup). Both set the count to 0 and append, keeping the buffer
+when it is big enough, so the pointer and count may come out the same with other provinces at the positions. A
+scan of every `disp32` store to `+0x1CD8` and `+0x1CE4` finds no other writer but the game state's destructor.
+Old layouts and bitsets are kept until the plugin unloads, so a walk on another thread never reads freed memory.
 
 `"verify"` visits every position as the game does and counts the provinces with the flag whose bit is clear,
 and the positions whose province id differs from the layout's; `"on"` does that for every 64th walk and gives

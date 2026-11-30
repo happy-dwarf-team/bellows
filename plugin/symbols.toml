@@ -1730,6 +1730,55 @@ rva = 0x7365C0
 sha256 = "15FE8882A3672497EFCDFA4074D6E9C06AC55A5DEC2920CBADE80065AF8C3E92"
 size = 2329
 
+# The two functions that refill the province list in place: each sets the count at + 0x1CE4 to 0 and appends to the
+# list object at + 0x1CD0, keeping its buffer when it is big enough, so the list's address and count may come out
+# the same with other provinces in it. After either, the module drops its layout. A scan of every disp32 store to
+# + 0x1CD8 / + 0x1CE4 finds no other writer but the game state's destructor.
+
+[symbol.province_list_rebuild]
+memory = "code"
+signature = "void (void* game_state)"
+values.list_count_offset = { at = 0x1D, size = 4, is = 0x1CE4 }
+values.list_object_offset = { at = 0x2C, size = 4, is = 0x1CD0 }
+note = "0x76E450: refills the province list (+0x1CD0, count +0x1CE4) from the province pointers at +0x1C90, keeping entries whose id is above 0 and whose template has bit 7 of +0x229; called by the game state's clear, by the random map's setup and by the map_random console command; the whole function"
+
+[symbol.province_list_rebuild.build."eu4-1.37.5-steam-win64"]
+rva = 0x76E450
+sha256 = "60A7BE9CA271CD872F98BF6F4386AACB846499E06608A4AF52D8E8FE9E1ED551"
+size = 198
+
+[symbol.province_list_rebuild.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x76D610
+sha256 = "C382A6CD9EDE1AB0BFE241BA1DB1DFED18115565FB0DE37D418EF2ABBACAD4A6"
+size = 198
+
+[symbol.province_list_rebuild.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x76D610
+sha256 = "C382A6CD9EDE1AB0BFE241BA1DB1DFED18115565FB0DE37D418EF2ABBACAD4A6"
+size = 198
+
+[symbol.province_list_assign]
+memory = "code"
+signature = "void (void* game_state, void* provinces, const void* a3, const void* a4)"
+values.list_count_offset = { at = 0x6E, size = 4, is = 0x1CE4 }
+values.list_object_offset = { at = 0x79, size = 4, is = 0x1CD0 }
+note = "0x74E660: assigns the game state's provinces from the map at setup and refills the province list (+0x1CD0, count +0x1CE4) with them; the whole function"
+
+[symbol.province_list_assign.build."eu4-1.37.5-steam-win64"]
+rva = 0x74E660
+sha256 = "D035BC2894F80BF67765E812D54268995299AA722AAA092F0EBE438104A7C743"
+size = 629
+
+[symbol.province_list_assign.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x74D820
+sha256 = "00F3086F6C486F3CD3E84389FF6EE72A82263FAC17E72834793F7B365A4E6FF8"
+size = 629
+
+[symbol.province_list_assign.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x74D820
+sha256 = "00F3086F6C486F3CD3E84389FF6EE72A82263FAC17E72834793F7B365A4E6FF8"
+size = 629
+
 [symbol.event_scope_construct]
 memory = "code"
 signature = "void* (void* scope, int32_t type, void* parent)"
