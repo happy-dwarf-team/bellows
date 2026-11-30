@@ -909,6 +909,13 @@ against the real callee on synthetic input: the truce update and the spy decay m
 lookup on synthetic maps with the game's bucket layout must give the marks' answers, and the expirations with
 "alive" = 0 must make no virtual call. Without the corpus (CI) that part is skipped.
 
+In the game (Steam 1.37.5, 30 November 2026): `"verify"` over 14 months each of Anbennar, Ante Bellum and the base
+game found 0 differences in 326 million checked left-out calls, 0 helper differences and no mark fallback. In an
+interleaved off/on series of 3 + 3 runs on Anbennar (one year at speed 5), the 1st of the month took a median of
+640 ms with the module and 663 ms without it (−3.5 %, every on run below every off run). Over the year days/s did
+not change measurably (6.753 against 6.744, within the runs' spread). Ante Bellum and the base game were not
+measured for speed.
+
 The trust update of a pair (`0x2F9C50`, called for every country of the container from the same monthly update)
 was read for a no-op exit too and has none cheaper than itself: every test it makes reads the trust of the row of
 this country in the other country's relations, a column walk through about 260 MB on Anbennar, which is where its
