@@ -890,7 +890,7 @@ In the verify run of the first version `0xD7CE90` was 203 million of the calls a
 depth > 0. A sampled profile of an off run (wall-time samples of the main thread, 85 on 2 January) put 49% of
 2 January in `0xD7CE90`, 32% in the allocator under it and 14% in `0x1FD1A0`. In one earlier batch the
 autosaves of 1.1.1361 of two off and two first-version runs were byte for byte the same apart from
-`campaign_id`, which the game draws anew in every session; in the batch of the table the runs part from about
+`campaign_id` and `campaign_length`, which differ between every two sessions (off against off as well); in the batch of the table the runs part from about
 1 December 1360 in every setting, off against off as well, so its saves show nothing either way. A series of
 this version (one hook) is pending.
 
