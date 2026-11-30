@@ -1544,87 +1544,564 @@ sha256 = "75F8ECA67D8E4890F6AD3982CF00D5DF29449EA7C13852321CB95F40DA116CF1"
 size = 58
 
 # --- relation_month (prototype, off by default) -------------------------------------------
-# Under the monthly country update 0x2F36C0: the loop over the country's 72-byte relation rows (truce update,
-# spy-network decay, timed opinions) and the loop over every country (expirations, casus belli expirations).
-# The module answers the calls that would write nothing; the whole loop body, the functions' tests it
-# repeats and their early returns are verified here.
+# The monthly country update 0x2F36C0: its loop over every country (expirations, casus belli expirations)
+# and its loop over the country's 72-byte relation rows (truce update, spy-network decay, timed opinions).
+# The module replaces the start of each loop with its own copy of it (src/modules/relation_month_core.hpp)
+# and resumes at the loop's end. Both loops, every helper the copy inlines, the first tests of every callee
+# it may leave out and the returns they reach are pinned here.
 
-[symbol.relation_row_call]
+[symbol.relation_loop1_block]
 memory = "code"
-values.timed_count_offset = { at = 0x50, size = 1, is = 0x14 }
-note = "0x2F36C0, the loop over the country's relation rows: row = 0xC9CC0(rows, i) (row = *rows + 72 i); if null, on to the next row; else 0xA675B0(row), 0xA67550(row), then the timed-opinion list 0xA70000(row) and, while its count (+0x14) is above 0, its expired entries removed; the loop's end. Redirected: the module's accessor answers null for a row on which none of the three does anything"
+note = "0x2F36C0, the start of the loop over every country: mov rcx,r13; call 0x1295C0 (rax = r13 + 0x1CE8, the country vector); mov rdi,rax; mov [rbp+0x50],rax. Replaced: the module runs its copy of the loop and resumes at relation_loop1_exit, or does these four instructions and resumes after them"
 
-[symbol.relation_row_call.build."eu4-1.37.5-steam-win64"]
-rva = 0x2F40E9
-sha256 = "097718218194BEF9565CAB5066BB92B9A36915E21CAB4C9035123A5CDD884616"
-size = 302
+[symbol.relation_loop1_block.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F3F20
+sha256 = "105CE41B6FDEE28F5ABDE9976C2793E31DE1066EFAF85E9ABA4DF173F39E3BF3"
+size = 15
 
-[symbol.relation_row_call.build."eu4-1.37.5.2-gog-win64"]
-rva = 0x2F4099
-sha256 = "13B79D02E0BAD4AC972EAFE8A33E49590D100011BA41143297CB29D9D03B30D7"
-size = 302
+[symbol.relation_loop1_block.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F3ED0
+sha256 = "4E14900104784ED4441211C3759072E32C5B2979BD880B4EE0F6264357847834"
+size = 15
 
-[symbol.relation_row_call.build."eu4-1.37.5.0-gog-win64"]
-rva = 0x2F4099
-sha256 = "13B79D02E0BAD4AC972EAFE8A33E49590D100011BA41143297CB29D9D03B30D7"
-size = 302
+[symbol.relation_loop1_block.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F3ED0
+sha256 = "4E14900104784ED4441211C3759072E32C5B2979BD880B4EE0F6264357847834"
+size = 15
 
-[symbol.relation_truce_call]
+[symbol.relation_loop1]
 memory = "code"
-note = "0x2F36C0: the call of 0xA675B0 (the truce update) for a row of the same loop"
+note = "the loop over every country, pinned whole: begin 0xC9720 and end 0xC3050 into [rbp+0x278], then per country 0xC9A20, 0x9A010, 0xCFFF0, 0x985B0, 0x985E0, the row 0xC9CC0(r12+0x1510, index), the discovery tests (+0x14B0 -> +0x959 bit 4, 0x985C0, 0x985D0, 0x985E0, 0xC62E0 on +0x5D8), then 0xA6BCF0(row) or 0xA6BEE0(row, alive) with alive from 0x9A160(+0x1330) and 0x985D0(+0x20), and 0xC9A30"
 
-[symbol.relation_truce_call.build."eu4-1.37.5-steam-win64"]
-rva = 0x2F4106
-sha256 = "9E8AE70E71AC1F249DAE29A0D5628B8C642BE9CC3A22310BF72A1DA48418D667"
-size = 5
+[symbol.relation_loop1.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F3F2F
+sha256 = "320CE3D40F1DAD3EF8BA9CC28C4360298E0D2A4AADAFC6381BAA74DD8BBC4B67"
+size = 374
 
-[symbol.relation_truce_call.build."eu4-1.37.5.2-gog-win64"]
-rva = 0x2F40B6
-sha256 = "04AA701499521D55E26B98401A7560FEB73D94F16F8E3257C2948472E17B2AAA"
-size = 5
+[symbol.relation_loop1.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F3EDF
+sha256 = "C086D403B4AF5FBADDDF61EE505225C42BFE0568290ECE560B000ED6DA9B2B82"
+size = 374
 
-[symbol.relation_truce_call.build."eu4-1.37.5.0-gog-win64"]
-rva = 0x2F40B6
-sha256 = "04AA701499521D55E26B98401A7560FEB73D94F16F8E3257C2948472E17B2AAA"
-size = 5
+[symbol.relation_loop1.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F3EDF
+sha256 = "C086D403B4AF5FBADDDF61EE505225C42BFE0568290ECE560B000ED6DA9B2B82"
+size = 374
 
-[symbol.relation_expire_call]
+[symbol.relation_loop1_exit]
 memory = "code"
-note = "0x2F36C0, the loop over every country: the call of 0xA6BEE0(row, alive) for a country that is not skipped as undiscovered; alive is 0 for a country without provinces"
+note = "the end of the loop over every country: xor r14d,r14d; lea rdi,[r12+0x14F8]; mov r13,[rbp-0x70]"
 
-[symbol.relation_expire_call.build."eu4-1.37.5-steam-win64"]
-rva = 0x2F408E
-sha256 = "BB79815C50B70D4E07D648AF8BD6E48F6AFD4B618CA0F06888F47E1F4F20407D"
-size = 5
+[symbol.relation_loop1_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F40A5
+sha256 = "6C2F31CBB6230A270F02E60433324428A8CCA7EF8BA20DED39507B7FFA1AA38E"
+size = 15
 
-[symbol.relation_expire_call.build."eu4-1.37.5.2-gog-win64"]
-rva = 0x2F403E
-sha256 = "32D12FB7A3EE0C8461D2195EB5AEFFA28E7EF79859C8A5DFF2E55E213DED3132"
-size = 5
+[symbol.relation_loop1_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F4055
+sha256 = "6C2F31CBB6230A270F02E60433324428A8CCA7EF8BA20DED39507B7FFA1AA38E"
+size = 15
 
-[symbol.relation_expire_call.build."eu4-1.37.5.0-gog-win64"]
-rva = 0x2F403E
-sha256 = "32D12FB7A3EE0C8461D2195EB5AEFFA28E7EF79859C8A5DFF2E55E213DED3132"
-size = 5
+[symbol.relation_loop1_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F4055
+sha256 = "6C2F31CBB6230A270F02E60433324428A8CCA7EF8BA20DED39507B7FFA1AA38E"
+size = 15
 
-[symbol.relation_cb_call]
+[symbol.relation_loop2_block]
 memory = "code"
-note = "0x2F36C0, the same loop: the call of 0xA6BCF0(row) for a country that has not discovered this one"
+note = "0x2F36C0, the start of the loop over the country's relation rows: mov esi,r14d; mov [rbp+0x278],r14d; lea rcx,[r12+0x1510]. Replaced: the module runs its copy of the loop and resumes at relation_loop2_exit (or relation_loop2_empty with no row), or does these three instructions and resumes after them"
 
-[symbol.relation_cb_call.build."eu4-1.37.5-steam-win64"]
-rva = 0x2F4051
-sha256 = "2B1130A804A6D8A58D97112ADA228700350DFD41AD69D142D20A1AD7875E050F"
+[symbol.relation_loop2_block.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F40B4
+sha256 = "45875E302728B14823925B03ABC3EC77E706784644916F7DE2330B7186485195"
+size = 18
+
+[symbol.relation_loop2_block.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F4064
+sha256 = "45875E302728B14823925B03ABC3EC77E706784644916F7DE2330B7186485195"
+size = 18
+
+[symbol.relation_loop2_block.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F4064
+sha256 = "45875E302728B14823925B03ABC3EC77E706784644916F7DE2330B7186485195"
+size = 18
+
+[symbol.relation_loop2]
+memory = "code"
+note = "the loop over the relation rows, pinned whole: the count 0x190C90; per row 0xC9CC0(rdi+0x18, i), if not null 0xA675B0(row), 0xA67550(row), the timed list 0xA70000(row) and, while its count read once is above 0, per entry 0x99DF0, 0x114AE0(entry+0x18, rbp+0x98), 0x94DFF0, 0xCFCD0(entry+0x20), 0x2C6A70 and the removal 0xA6FFE0(row, entry, -1); [rbp+0x278] = ++i while i < 0x190C90(r12+0x1510)"
+
+[symbol.relation_loop2.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F40C6
+sha256 = "DAE42805B15BF575C0A0F9939DC2737E65EA3488E10B419C4E5996366F538350"
+size = 337
+
+[symbol.relation_loop2.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F4076
+sha256 = "CBEC62ED8A5AB16B00FFB896C42406FE0F6CC8BF8E0E84ADF0E0626CF5796C3E"
+size = 337
+
+[symbol.relation_loop2.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F4076
+sha256 = "CBEC62ED8A5AB16B00FFB896C42406FE0F6CC8BF8E0E84ADF0E0626CF5796C3E"
+size = 337
+
+[symbol.relation_loop2_exit]
+memory = "code"
+note = "after the loop over the rows: lea r15,[r12+0x20]; mov r13,[rbp-0x70]"
+
+[symbol.relation_loop2_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F4217
+sha256 = "77C6A77583C359FDA4E58A9314C90743587C5FA301A14C14DA39B25A7E1684CA"
+size = 9
+
+[symbol.relation_loop2_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F41C7
+sha256 = "77C6A77583C359FDA4E58A9314C90743587C5FA301A14C14DA39B25A7E1684CA"
+size = 9
+
+[symbol.relation_loop2_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F41C7
+sha256 = "77C6A77583C359FDA4E58A9314C90743587C5FA301A14C14DA39B25A7E1684CA"
+size = 9
+
+[symbol.relation_loop2_empty]
+memory = "code"
+note = "where the game goes on with no rows (jle at 0x2F40CD): lea rdx,[r12+0xE68]"
+
+[symbol.relation_loop2_empty.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F4220
+sha256 = "306E352FD1AAE20ED967A00D5BCD966E512031C850DADD93E388B033F111746C"
+size = 8
+
+[symbol.relation_loop2_empty.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F41D0
+sha256 = "306E352FD1AAE20ED967A00D5BCD966E512031C850DADD93E388B033F111746C"
+size = 8
+
+[symbol.relation_loop2_empty.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F41D0
+sha256 = "306E352FD1AAE20ED967A00D5BCD966E512031C850DADD93E388B033F111746C"
+size = 8
+
+[symbol.relation_h_row]
+memory = "code"
+signature = "void* (const void* vec, uint64_t i)"
+note = "the row accessor: *vec + 72 i"
+
+[symbol.relation_h_row.build."eu4-1.37.5-steam-win64"]
+rva = 0xC9CC0
+sha256 = "467F82524A96D0E1614207C4D1919E3EB05D8B410BA880E1F2D99FC883FB80E5"
+size = 12
+
+[symbol.relation_h_row.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC9CF0
+sha256 = "467F82524A96D0E1614207C4D1919E3EB05D8B410BA880E1F2D99FC883FB80E5"
+size = 12
+
+[symbol.relation_h_row.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC9CF0
+sha256 = "467F82524A96D0E1614207C4D1919E3EB05D8B410BA880E1F2D99FC883FB80E5"
+size = 12
+
+[symbol.relation_h_at_end]
+memory = "code"
+signature = "uint8_t (const void* a, const void* b)"
+note = "iterator compare: *a == *b"
+
+[symbol.relation_h_at_end.build."eu4-1.37.5-steam-win64"]
+rva = 0xC9A20
+sha256 = "3C19D5DFA709F844C86E44CCA90756710FCC3B993722E5EAF5B85A2E7B5342A4"
+size = 10
+
+[symbol.relation_h_at_end.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC9A50
+sha256 = "3C19D5DFA709F844C86E44CCA90756710FCC3B993722E5EAF5B85A2E7B5342A4"
+size = 10
+
+[symbol.relation_h_at_end.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC9A50
+sha256 = "3C19D5DFA709F844C86E44CCA90756710FCC3B993722E5EAF5B85A2E7B5342A4"
+size = 10
+
+[symbol.relation_h_deref]
+memory = "code"
+note = "iterator dereference: *it"
+
+[symbol.relation_h_deref.build."eu4-1.37.5-steam-win64"]
+rva = 0x9A010
+sha256 = "92CA7142687BD5513BEA360E328CA1C00C3C3A9B71FFDDA7BFC2407DE7693978"
+size = 4
+
+[symbol.relation_h_deref.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9A040
+sha256 = "92CA7142687BD5513BEA360E328CA1C00C3C3A9B71FFDDA7BFC2407DE7693978"
+size = 4
+
+[symbol.relation_h_deref.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9A040
+sha256 = "92CA7142687BD5513BEA360E328CA1C00C3C3A9B71FFDDA7BFC2407DE7693978"
+size = 4
+
+[symbol.relation_h_exists]
+memory = "code"
+signature = "uint8_t (const void* tag)"
+values.relation_rebel_index = { at = 0x12, rip_relative = 0x16, type = "const int" }
+values.relation_pirate_index = { at = 0x1A, rip_relative = 0x1E, type = "const int" }
+values.relation_natives_index = { at = 0x22, rip_relative = 0x26, type = "const int" }
+note = "the tag names a real country: byte 7 set, byte 6 not 7, the index (int16 at +4) none of the rebel, pirate and natives indexes"
+
+[symbol.relation_h_exists.build."eu4-1.37.5-steam-win64"]
+rva = 0xCFFF0
+sha256 = "65BBFF68B3A23A7AC09915311A69174EBC12F577B263A53B71DC3D86C3EFE134"
+size = 43
+
+[symbol.relation_h_exists.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD0020
+sha256 = "E64339728FADA29ECE2BF487C6BE13B19224288E464209EB370462FB17256FFF"
+size = 43
+
+[symbol.relation_h_exists.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD0020
+sha256 = "E64339728FADA29ECE2BF487C6BE13B19224288E464209EB370462FB17256FFF"
+size = 43
+
+[symbol.relation_h_same]
+memory = "code"
+signature = "uint8_t (uint64_t a, uint64_t b)"
+note = "the same country index: the low 16 bits of the high halves"
+
+[symbol.relation_h_same.build."eu4-1.37.5-steam-win64"]
+rva = 0x985B0
+sha256 = "8C4A6834015024626BD5F9703067EA6A17E6A25B07BD825ED918953AE0B29D37"
+size = 15
+
+[symbol.relation_h_same.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x985E0
+sha256 = "8C4A6834015024626BD5F9703067EA6A17E6A25B07BD825ED918953AE0B29D37"
+size = 15
+
+[symbol.relation_h_same.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x985E0
+sha256 = "8C4A6834015024626BD5F9703067EA6A17E6A25B07BD825ED918953AE0B29D37"
+size = 15
+
+[symbol.relation_h_index]
+memory = "code"
+signature = "int32_t (const void* tag)"
+note = "a tag's index: the int16 at +4, sign-extended"
+
+[symbol.relation_h_index.build."eu4-1.37.5-steam-win64"]
+rva = 0x985E0
+sha256 = "B50D5359C9D0AD7A3301ABF5E0CA51ADFBA3E85A6171DDDAC22B027AE52CB4B4"
 size = 5
 
-[symbol.relation_cb_call.build."eu4-1.37.5.2-gog-win64"]
-rva = 0x2F4001
-sha256 = "089B8862CE2DA022BBD4C812DDB447DF3C6A25A29E4442B5E6E3991499C36167"
+[symbol.relation_h_index.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x98610
+sha256 = "B50D5359C9D0AD7A3301ABF5E0CA51ADFBA3E85A6171DDDAC22B027AE52CB4B4"
 size = 5
 
-[symbol.relation_cb_call.build."eu4-1.37.5.0-gog-win64"]
-rva = 0x2F4001
-sha256 = "089B8862CE2DA022BBD4C812DDB447DF3C6A25A29E4442B5E6E3991499C36167"
+[symbol.relation_h_index.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x98610
+sha256 = "B50D5359C9D0AD7A3301ABF5E0CA51ADFBA3E85A6171DDDAC22B027AE52CB4B4"
 size = 5
+
+[symbol.relation_h_byte7]
+memory = "code"
+signature = "uint8_t (const void* tag)"
+note = "a tag's byte 7"
+
+[symbol.relation_h_byte7.build."eu4-1.37.5-steam-win64"]
+rva = 0x985C0
+sha256 = "F538237E0D266EA26AE646B8CD134B5838DB449809CC6827B65C0FBEF535E592"
+size = 5
+
+[symbol.relation_h_byte7.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x985F0
+sha256 = "F538237E0D266EA26AE646B8CD134B5838DB449809CC6827B65C0FBEF535E592"
+size = 5
+
+[symbol.relation_h_byte7.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x985F0
+sha256 = "F538237E0D266EA26AE646B8CD134B5838DB449809CC6827B65C0FBEF535E592"
+size = 5
+
+[symbol.relation_h_is7]
+memory = "code"
+signature = "uint8_t (const void* tag)"
+note = "a tag's byte 6 is 7"
+
+[symbol.relation_h_is7.build."eu4-1.37.5-steam-win64"]
+rva = 0x985D0
+sha256 = "4932AB853F6119311EB7BE6724887A7BFD73C60D4F1DA9678452F63012278ED0"
+size = 8
+
+[symbol.relation_h_is7.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x98600
+sha256 = "4932AB853F6119311EB7BE6724887A7BFD73C60D4F1DA9678452F63012278ED0"
+size = 8
+
+[symbol.relation_h_is7.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x98600
+sha256 = "4932AB853F6119311EB7BE6724887A7BFD73C60D4F1DA9678452F63012278ED0"
+size = 8
+
+[symbol.relation_h_bit]
+memory = "code"
+signature = "uint8_t (const void* set, uint32_t i)"
+note = "bit i of a bit set (words at +8)"
+
+[symbol.relation_h_bit.build."eu4-1.37.5-steam-win64"]
+rva = 0xC62E0
+sha256 = "BCAE34909E9091B7BCEBD6B3F432F9CD452FDD56B4B411FEC0735A1B4C50AB6D"
+size = 25
+
+[symbol.relation_h_bit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC6310
+sha256 = "BCAE34909E9091B7BCEBD6B3F432F9CD452FDD56B4B411FEC0735A1B4C50AB6D"
+size = 25
+
+[symbol.relation_h_bit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC6310
+sha256 = "BCAE34909E9091B7BCEBD6B3F432F9CD452FDD56B4B411FEC0735A1B4C50AB6D"
+size = 25
+
+[symbol.relation_h_next]
+memory = "code"
+note = "iterator increment: += 8"
+
+[symbol.relation_h_next.build."eu4-1.37.5-steam-win64"]
+rva = 0xC9A30
+sha256 = "8D0516902B0336AC240EF27779C885BF116171E07A8DC9D6848E58ACBDB4EB57"
+size = 8
+
+[symbol.relation_h_next.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC9A60
+sha256 = "8D0516902B0336AC240EF27779C885BF116171E07A8DC9D6848E58ACBDB4EB57"
+size = 8
+
+[symbol.relation_h_next.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC9A60
+sha256 = "8D0516902B0336AC240EF27779C885BF116171E07A8DC9D6848E58ACBDB4EB57"
+size = 8
+
+[symbol.relation_h_no_provinces]
+memory = "code"
+signature = "uint8_t (const void* list)"
+note = "the count at +0x14 is 0"
+
+[symbol.relation_h_no_provinces.build."eu4-1.37.5-steam-win64"]
+rva = 0x9A160
+sha256 = "E79E0FBB9D256BEC5ED04CD0BDB6A79065838977ADEB822FE426820F0D6E3A12"
+size = 8
+
+[symbol.relation_h_no_provinces.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9A190
+sha256 = "E79E0FBB9D256BEC5ED04CD0BDB6A79065838977ADEB822FE426820F0D6E3A12"
+size = 8
+
+[symbol.relation_h_no_provinces.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9A190
+sha256 = "E79E0FBB9D256BEC5ED04CD0BDB6A79065838977ADEB822FE426820F0D6E3A12"
+size = 8
+
+[symbol.relation_h_countries]
+memory = "code"
+note = "the country vector: rcx + 0x1CE8"
+
+[symbol.relation_h_countries.build."eu4-1.37.5-steam-win64"]
+rva = 0x1295C0
+sha256 = "F0CF173FC16FA961940855A3E3A3B22BE6BF518B4F8B424F810E9312CA9466CB"
+size = 8
+
+[symbol.relation_h_countries.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1295F0
+sha256 = "F0CF173FC16FA961940855A3E3A3B22BE6BF518B4F8B424F810E9312CA9466CB"
+size = 8
+
+[symbol.relation_h_countries.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1295F0
+sha256 = "F0CF173FC16FA961940855A3E3A3B22BE6BF518B4F8B424F810E9312CA9466CB"
+size = 8
+
+[symbol.relation_h_begin]
+memory = "code"
+signature = "void* (const void* vec, void* out)"
+note = "a vector's begin into *out"
+
+[symbol.relation_h_begin.build."eu4-1.37.5-steam-win64"]
+rva = 0xC9720
+sha256 = "705C9E01B392374CD64927B9B31DA557C7E17D682E7DFB111BF0E1B3876FDEB2"
+size = 10
+
+[symbol.relation_h_begin.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC9750
+sha256 = "705C9E01B392374CD64927B9B31DA557C7E17D682E7DFB111BF0E1B3876FDEB2"
+size = 10
+
+[symbol.relation_h_begin.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC9750
+sha256 = "705C9E01B392374CD64927B9B31DA557C7E17D682E7DFB111BF0E1B3876FDEB2"
+size = 10
+
+[symbol.relation_h_end]
+memory = "code"
+signature = "void* (const void* vec, void* out)"
+note = "a vector's end into *out"
+
+[symbol.relation_h_end.build."eu4-1.37.5-steam-win64"]
+rva = 0xC3050
+sha256 = "4D9D197E65B3D721AC7B3E231AD2FF44E62A19FB62B5C8CC2A70C802366A9426"
+size = 11
+
+[symbol.relation_h_end.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC3080
+sha256 = "4D9D197E65B3D721AC7B3E231AD2FF44E62A19FB62B5C8CC2A70C802366A9426"
+size = 11
+
+[symbol.relation_h_end.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC3080
+sha256 = "4D9D197E65B3D721AC7B3E231AD2FF44E62A19FB62B5C8CC2A70C802366A9426"
+size = 11
+
+[symbol.relation_h_count]
+memory = "code"
+signature = "uint64_t (const void* vec)"
+note = "the element count of a vector of 72-byte rows"
+
+[symbol.relation_h_count.build."eu4-1.37.5-steam-win64"]
+rva = 0x190C90
+sha256 = "55F19E03BB862A87D2F62E20FDC298A8AFE74078B184B4462C0E5E7D10D8E167"
+size = 26
+
+[symbol.relation_h_count.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x190CC0
+sha256 = "55F19E03BB862A87D2F62E20FDC298A8AFE74078B184B4462C0E5E7D10D8E167"
+size = 26
+
+[symbol.relation_h_count.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x190CC0
+sha256 = "55F19E03BB862A87D2F62E20FDC298A8AFE74078B184B4462C0E5E7D10D8E167"
+size = 26
+
+[symbol.relation_h_entry_date]
+memory = "code"
+signature = "void* (void* entry)"
+note = "a timed opinion's date: entry + 0x18"
+
+[symbol.relation_h_entry_date.build."eu4-1.37.5-steam-win64"]
+rva = 0x99DF0
+sha256 = "813B00F48D4CF0D99DEA047AB4852415937C2C310855EC0EC2BDA6184B705BA3"
+size = 5
+
+[symbol.relation_h_entry_date.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x99E20
+sha256 = "813B00F48D4CF0D99DEA047AB4852415937C2C310855EC0EC2BDA6184B705BA3"
+size = 5
+
+[symbol.relation_h_entry_date.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x99E20
+sha256 = "813B00F48D4CF0D99DEA047AB4852415937C2C310855EC0EC2BDA6184B705BA3"
+size = 5
+
+[symbol.relation_h_before]
+memory = "code"
+signature = "uint8_t (const void* a, const void* b)"
+note = "date compare: *a < *b, signed"
+
+[symbol.relation_h_before.build."eu4-1.37.5-steam-win64"]
+rva = 0x114AE0
+sha256 = "52B2BC23C30F91D874D800CD1772A15FABD1106AC5369D07C386D4B16178DC50"
+size = 8
+
+[symbol.relation_h_before.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x114B10
+sha256 = "52B2BC23C30F91D874D800CD1772A15FABD1106AC5369D07C386D4B16178DC50"
+size = 8
+
+[symbol.relation_h_before.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x114B10
+sha256 = "52B2BC23C30F91D874D800CD1772A15FABD1106AC5369D07C386D4B16178DC50"
+size = 8
+
+[symbol.relation_h_byte26]
+memory = "code"
+signature = "uint8_t (const void* entry)"
+note = "a timed opinion's byte +0x26"
+
+[symbol.relation_h_byte26.build."eu4-1.37.5-steam-win64"]
+rva = 0x94DFF0
+sha256 = "4E1B8AD62630E45A2A32084A7B0FA6EBD80DB95F76ECD7A7F5487B4E087F83C8"
+size = 5
+
+[symbol.relation_h_byte26.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x94D220
+sha256 = "4E1B8AD62630E45A2A32084A7B0FA6EBD80DB95F76ECD7A7F5487B4E087F83C8"
+size = 5
+
+[symbol.relation_h_byte26.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x94D220
+sha256 = "4E1B8AD62630E45A2A32084A7B0FA6EBD80DB95F76ECD7A7F5487B4E087F83C8"
+size = 5
+
+[symbol.relation_h_per_mille]
+memory = "code"
+signature = "int32_t (const void* value)"
+note = "a fixed-point value's whole part: *v / 1000, truncated"
+
+[symbol.relation_h_per_mille.build."eu4-1.37.5-steam-win64"]
+rva = 0xCFCD0
+sha256 = "7834CED2631610FF2F359765F93DF93DBA1FC0CA73578A6F92A7BA7B230186FE"
+size = 18
+
+[symbol.relation_h_per_mille.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xCFD00
+sha256 = "7834CED2631610FF2F359765F93DF93DBA1FC0CA73578A6F92A7BA7B230186FE"
+size = 18
+
+[symbol.relation_h_per_mille.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xCFD00
+sha256 = "7834CED2631610FF2F359765F93DF93DBA1FC0CA73578A6F92A7BA7B230186FE"
+size = 18
+
+[symbol.relation_h_byte24]
+memory = "code"
+signature = "uint8_t (const void* entry)"
+note = "a timed opinion's byte +0x24"
+
+[symbol.relation_h_byte24.build."eu4-1.37.5-steam-win64"]
+rva = 0x2C6A70
+sha256 = "00ADD268430E2CCFD289C00B0E69C6AF5A29FA5DD7C8AF4ADA93D6B62EDEF6DA"
+size = 5
+
+[symbol.relation_h_byte24.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2C6A20
+sha256 = "00ADD268430E2CCFD289C00B0E69C6AF5A29FA5DD7C8AF4ADA93D6B62EDEF6DA"
+size = 5
+
+[symbol.relation_h_byte24.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2C6A20
+sha256 = "00ADD268430E2CCFD289C00B0E69C6AF5A29FA5DD7C8AF4ADA93D6B62EDEF6DA"
+size = 5
+
+[symbol.relation_timed_remove]
+memory = "code"
+signature = "void (void* row, void* entry, int32_t n)"
+note = "the removal of a timed opinion: 0x28C7A0(*row, row+0x10, entry, n), a tail jump"
+
+[symbol.relation_timed_remove.build."eu4-1.37.5-steam-win64"]
+rva = 0xA6FFE0
+sha256 = "9DA40A9F81F9F8A6F59A4DF27C62B05133CFF9456CAEBCBBFFDB57CE2261DCDA"
+size = 18
+
+[symbol.relation_timed_remove.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA6EF60
+sha256 = "187E2CD4742D2A7AA6254F86DD6AD62CE31E5EAE6D15D1AA4711F758EB73D5B2"
+size = 18
+
+[symbol.relation_timed_remove.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA6EF60
+sha256 = "187E2CD4742D2A7AA6254F86DD6AD62CE31E5EAE6D15D1AA4711F758EB73D5B2"
+size = 18
 
 [symbol.relation_truce]
 memory = "code"
@@ -1800,4 +2277,3 @@ size = 172
 rva = 0x28CA90
 sha256 = "D65CABE1204F4BA5FBE5D7B2871958FBBE25FBA8B7617752FFE3726DC6CD7749"
 size = 172
-
