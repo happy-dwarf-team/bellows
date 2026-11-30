@@ -725,6 +725,35 @@ AI) is not measured yet, so the module stays off until a SIMULATION series.
 `0xD45250` also gets 42–104 million calls per session from outside the search
 (`0xD4A9E0`, `0xD4B270`), which the module leaves alone.
 
+**Naval-base distance loop (prototype, draft).** `army_search_memo`'s switch also
+hooks a loop of `0x2E3E10`, the AI's rating of naval bases (caller `0xD1AA0`).
+For a candidate province P it walks the country's provinces Q and adds 100 when
+Q is P and otherwise `100 - d` when `d < 100`, where `d2 = 0x88A390(pixel P,
+pixel Q)` and `d = cvttss2si(float(sqrt(double(d2))) * 1000.0f + 0.5f) / 1000`.
+For a flat map (type byte `+0x31` = 0) `0x88A390` is `dy^2 + dx^2` of the int16
+differences of the two pixels (dword `+0x7C` of the province record, map
+`+0x6C0`, stride `0x230`), `dx` the short way round past half the width
+(`+0x28`). `naval_bases_core.hpp` writes the loop out with integers: the float
+steps give `d = isqrt(d2)` for `d2 < 10000` and are monotone, so the score is a
+table of 10,000 bytes below that and nothing above it. A mid hook at `0x2E4309`
+computes the loop and jumps past it, leaving r14, rdi, rsi, rbx, the three stack
+slots the loop writes and MXCSR's precision flag as the loop would (the other
+registers it changes are written again before they are read). It leaves the
+loop to the game for another map type, other constants in xmm6/xmm7/xmm8, an
+MXCSR other than round-to-nearest with every exception masked, an id whose
+int16 is negative, and a `d2` below 0 (int32 overflow). The lab checked the
+game's float tail for every `d2` below 2^20 and the whole loop on 30,000
+generated cases under its CPU emulator, 0 differences; `test_naval_bases` runs
+the tail natively and, with `BELLOWS_NAVAL_BASES_CORPUS`, the lab's cases. The
+loop's bytes and the flat path of `0x88A390` are pinned in all three builds.
+`"verify"` lets the game run every loop and compares r14 and the stack slots at
+its end (a second mid hook, `0x2E43DE`); `"on"` does that for every 1024th loop
+of a thread and goes back to the game's loop for good after a difference.
+`naval_bases.tsv` has the counters and, in `"verify"`, the time of the game's
+loops and of the integers. Lab samples: the loop is ~0.9% of the main thread in
+the base game (55 of 6,234), none on Anbennar. It shares the switch rather than
+adding a module because of Anvil's limit of 32 modules.
+
 **Travel-time estimate (prototype, draft).** `army_search_memo`'s switch also
 replaces `0x96C400`, the path search's estimate between two provinces (called by
 the search `0x96C520` for every node it opens, and by the AI's invasion-army

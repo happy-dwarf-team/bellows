@@ -100,6 +100,10 @@ cases, a grid of number shapes, random texts and the number tokens of saves.
 `SB_FIXED_READ_CORPUS` is a different file, a plain list of tokens, and
 prints how many of them the module answers and the time per token.
 
+`test_naval_bases` does the same with `BELLOWS_NAVAL_BASES_CORPUS`: the
+game's own results of the distance loop of `0x2E3E10` on generated province
+lists and pixels.
+
 `test_rough_travel` does the same with `BELLOWS_ROUGH_TRAVEL_CORPUS`: the
 game's own values of `0x96C400` on generated pixel pairs and map widths.
 

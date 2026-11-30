@@ -203,12 +203,19 @@ bool InstallArmySearchMemo(anvil::Host& host, Mode mode) {
     }
     Log(ANVIL_LOG_INFO, "army_search_memo: %s the army's zone-of-control flag once per AI army search",
         g_verifyOnly ? "verifying" : "computing");
+    // The naval-base distance loop (naval_bases.cpp) shares the switch and the check; the memo works without it.
+    try {
+        InstallNavalBases(host, mode);
+    } catch (...) {
+        Log(ANVIL_LOG_WARNING, "army_search_memo: the naval-base distance loop stays the game's (its hooks were refused)");
+    }
     return true;
 }
 
 void ReportArmySearchMemo() {
     // No benchmark counters: the report is at its limit of 128 fields; the mode is there, the counters in the log.
     LogStats("army_search_memo", EU4SB_ArmySearchMemoStats);
+    ReportNavalBases();
     ReportRoughTravel();
 }
 
