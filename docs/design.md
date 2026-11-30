@@ -845,6 +845,58 @@ one country with 5 set bits and a clear byte, cleared by the view: the reason th
 the game next. With that, a 1719 session with the view open on Poland for 61 days and on France for 60 more:
 12,194 scans, 11,353 skipped and checked, 0 set bits, 136 view updates, 11 bytes given back.
 
+### variable_index (simulation, prototype)
+
+A province (`+0x238` of its record) and a country (`+0x330`) keep their script variables in a 0x50-byte object
+with an `unordered_map` of name (an MSVC `std::string`) to a fixed-point `int32` (×1000) at `+0x10`: the map's
+list head at `+0x08`, its size at `+0x10`, its buckets at `+0x18`, its mask at `+0x30`; a node is next, prev, the
+key at `+0x10` and the value at `+0x30`. The game hashes a name with an inline FNV-1 loop (one multiply per
+byte, the byte sign-extended) and walks the bucket with `0x1FD1A0` (shared by many map types), which compares
+sizes and bytes. The functions over this map:
+
+- `0xD7C3B0` the value (0 when absent), `0xD7C330` presence, `0xD7C450` a store (insert when absent);
+- `0xD7CE90`, the read for a scope (behind `check_variable`, `is_variable_equal` and every `which = <variable>`
+  operand). At trigger depth 0 (a per-thread counter read through `0xDF320`) the owner is the province when the
+  scope has one (`+0x28` > 0), else the country of the scope's tag (`+0x44` when the byte `+0x4B` is set, else
+  `+0x2C`). It inlines the hash and the walk, and on every call builds the one-element owner list in a vector,
+  copies it into a second one and frees both: two allocations and two frees per read. At depth > 0 it also reads
+  a trigger's local variables;
+- `0x417110`, the map's clear, which frees every node; the object's destructor calls it first. There is no erase
+  and no copy of this map; an insert or rehash relinks the list without moving or freeing a node.
+
+So a node stays where it is until its map is cleared. The module keeps, per map, an open-addressed table of name
+id → node, and a name table (the name's bytes → a small id, with a front cache by the address of the game's
+string object that is always checked against the stored bytes). On a miss it runs the game's walk with the
+game's hash and remembers the node; a name the map lacks is never remembered, since an insert would make that
+stale. On the main thread it answers `0xD7C3B0`, `0xD7C330`, `0xD7C450` when the node exists (the store the game
+makes into `+0x30`; a new name goes to the game's function, so inserts, rehashes and the list order the save
+writes stay the game's) and `0xD7CE90` at depth 0 with the owner picked as above and no vectors. `0x417110`
+drops that map's table before the game frees the nodes; a clear on another thread of a map with nodes makes the
+main thread drop every table at its next lookup, and so does a load. Other threads and `0xD7CE90` at depth > 0
+run the game's functions. The values are only ever in the game's nodes, so every other reader (the save, the
+seven arithmetic effects, which find the node inline and then call `0xD7C450`) sees the game's state.
+
+`"verify"` runs the game's function for every call and compares the node (for `0xD7CE90` also the value) with
+the index's; the game's answer is returned. `"on"` compares every 1024th answer and, after a difference, leaves
+every call to the game. `variable_index.tsv` every 5 s; `variable_index_core.hpp` and its test hold what does
+not touch the game.
+
+Lab check (30.11.2026, Steam 1.37.5, MEIOU and Taxes, an observer session from 1.1.1360 to 3.1.1361 at speed 5,
+`-seed=12345` with a tie-break plugin so that runs repeat): the save has 12 million variables, 11.2 million of
+them in provinces (about 3,300 a province), with 8,207 names whose median length is 3 bytes.
+
+| Run | Answered or checked | Compared with the game | Differences | 2 Jan | 1 Feb | 2 Jan 1361 | Year |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `"verify"` (with a script profiler) | 342 M | 554 M | 0 | — | — | — | — |
+| off ×2 | — | — | — | 12.79 / 12.46 s | 4.76 / 4.60 s | 13.21 / 13.01 s | 102.3 / 90.7 s |
+| `"on"` ×2 | 344 M / 347 M | 0.54 M / 0.55 M | 0 | 10.74 / 10.80 s | 4.29 / 4.27 s | 11.45 / 11.49 s | 88.2 / 88.4 s |
+
+88% of the answers came from the index; `0xD7CE90` was 212 million of the calls, 6.6 million of them at depth
+> 0. The autosaves of 1.1.1361 of all four runs are byte for byte the same apart from `campaign_id`, which the
+game draws anew in every session. A sampled profile of an off run (wall-time samples of the main thread, 85 on
+2 January) put 49% of 2 January in `0xD7CE90`, 32% in the allocator under it and 14% in `0x1FD1A0`. Two runs a
+setting are not a series: the year's times have one slow off run, and more runs are pending.
+
 ### save_compress (saving)
 
 On by default since 0.18.0 (`save_compress_threads` stays off). With `compress_autosave = yes` (and for every other compressed
