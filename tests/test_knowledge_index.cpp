@@ -2,6 +2,7 @@
 // reverse neighbours and the culture groups.
 #include "../src/modules/knowledge_index_core.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -122,6 +123,54 @@ int main() {
     assert(words[0] == 1u && words[1] == 0xFFFFFFFDu && words[2] == 1u);
     ki::SetFriendBit(words, 0, false);
     assert(words[0] == 0u);
+
+    // A save loaded on the same date: the save read (0x74B8A0) and the setup (0x81AB20, whose 0x777B80 refreshes
+    // every country) each bump the session and mark the index, so the next refresh on the old date rebuilds it.
+    {
+        int provinceArray = 0, staticData = 0;
+        long session = 1;
+        bool dirty = false;
+        const ki::IndexKey built{session, 1000, 5000, &provinceArray, &staticData};
+        assert(ki::IndexFresh(built, built, dirty));
+        ++session, dirty = true;  // into the save read; refreshes inside it are the game's
+        ++session, dirty = true;  // out of it
+        ++session, dirty = true;  // into the setup
+        ++session, dirty = true;  // out of it
+        const ki::IndexKey sameDay{session, 1000, 5000, &provinceArray, &staticData};
+        assert(!ki::IndexFresh(built, sameDay, dirty));
+        assert(!ki::IndexFresh(built, sameDay, false));                   // the session alone is enough
+        assert(!ki::IndexFresh(built, ki::IndexKey{1, 1000, 5000, &provinceArray, &staticData}, true));  // the mark alone too
+        assert(!ki::IndexFresh(built, ki::IndexKey{1, 1001, 5000, &provinceArray, &staticData}, false));
+        assert(!ki::IndexFresh(built, ki::IndexKey{1, 1000, 5000, &staticData, &staticData}, false));
+    }
+
+    // S's lists against the provinces: an add_claim on a cored province (0xE74424 appends to S's list, 0xA069C0
+    // returns early) leaves an entry no province confirms, and a province can hold S's index the list lacks.
+    {
+        // Provinces 0..5; S = 5. Claims of S on 1 and 3 (3 twice in its own list), 4 holds only 7.
+        const std::vector<std::vector<int>> claims = {{}, {5}, {7}, {5, 5}, {7}, {}};
+        ki::Tally tally;
+        tally.Begin(8);
+        for (const auto& c : claims) tally.AddProvince(c.data(), c.data() + c.size());
+        assert(tally.Count(5) == 2 && tally.Count(7) == 2 && tally.Count(0) == 0 && tally.Count(8) == -1 && tally.Count(-1) == -1);
+        const auto run = [&](const std::vector<int>& list, std::vector<int>* marked, std::int64_t* unconfirmed) {
+            ki::Stamped<std::uint8_t> listed;
+            listed.Begin(claims.size());
+            *unconfirmed = 0;
+            return ki::MarkConfirmed(
+                [&](auto fn) { for (int id : list) fn(id); }, claims.size(), listed, 2,
+                [&](int id) { return std::find(claims[id].begin(), claims[id].end(), 5) != claims[id].end(); },
+                [&](int id) { marked->push_back(id); }, *unconfirmed);
+        };
+        std::vector<int> marked;
+        std::int64_t unconfirmed = 0;
+        // The phantom (0, and 4 which holds another index), a repeat and an id out of range: only 1 and 3 count.
+        assert(run({1, 0, 3, 3, 4, 9, -2}, &marked, &unconfirmed) == tally.Count(5));
+        assert((marked == std::vector<int>{1, 3}) && unconfirmed == 2);
+        // A list that misses province 3: the count falls short, so the walks are the game's.
+        marked.clear();
+        assert(run({1, 0}, &marked, &unconfirmed) != tally.Count(5) && (marked == std::vector<int>{1}) && unconfirmed == 1);
+    }
 
     // Stamped values: cleared by Begin, out of range is null.
     ki::Stamped<std::uint8_t> s;

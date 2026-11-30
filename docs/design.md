@@ -879,7 +879,8 @@ or `+0x4C0`, and of the functions that own them (29.11.2026):
 
 **The bits.** The module gives the core and claim bits from the owners of the provinces in S's two lists, each
 entry confirmed by the province itself as the walk reads it (S's 16-bit index among the cores `+0x490..+0x498`, or
-in the claim list `+0x4C0`); the culture bit from an index of the provinces by culture group; and the colony bit
+in the claim list `+0x4C0`), and the refresh is the game's when the confirmed provinces are fewer than the owned
+provinces that hold S's index, counted at each rebuild (a list that misses one); the culture bit from an index of the provinces by culture group; and the colony bit
 from the countries that own a neighbour of a province of S or of a living country whose overlord is S, evaluated
 with the game's own functions above. The index is rebuilt once a game day, after `0xA15C60`, `0xA00270` or
 `0x763B70` ran, after `0x74B8A0` and around `0x81AB20`, on a new session and when the province array moved;

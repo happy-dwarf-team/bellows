@@ -142,6 +142,53 @@ inline void SetFriendBit(std::uint32_t* words, int index, bool on) noexcept {
     w = on ? (w | bit) : (w & ~bit);
 }
 
+// What the index was built for. It serves a refresh only for the same key with nothing marked since: a save
+// read or the game data setup bumps the session and marks it, so a load on the same date rebuilds it.
+struct IndexKey {
+    long session = 0;
+    std::int32_t day = INT32_MIN;
+    std::size_t provinces = 0;
+    const void* base = nullptr;
+    const void* probe = nullptr;
+};
+inline bool IndexFresh(const IndexKey& built, const IndexKey& now, bool dirty) noexcept {
+    return !dirty && built.session == now.session && built.day == now.day && built.provinces == now.provinces &&
+           built.base == now.base && built.probe == now.probe;
+}
+
+// Per country index, the provinces that hold it (among their cores, or their claims), each province once.
+class Tally {
+public:
+    void Begin(std::size_t countries) { count_.assign(countries, 0); }
+    // One province's indexes, repeats allowed.
+    void AddProvince(const int* b, const int* e) {
+        for (const int* i = b; i != e; ++i) {
+            if (*i < 0 || static_cast<std::size_t>(*i) >= count_.size()) continue;
+            bool repeat = false;
+            for (const int* j = b; j != i && !repeat; ++j) repeat = *j == *i;
+            if (!repeat) ++count_[static_cast<std::size_t>(*i)];
+        }
+    }
+    // -1 for an index out of range.
+    std::int32_t Count(int index) const noexcept {
+        return index < 0 || static_cast<std::size_t>(index) >= count_.size() ? -1 : count_[static_cast<std::size_t>(index)];
+    }
+
+private:
+    std::vector<std::int32_t> count_;
+};
+
+template <typename T> class Stamped;
+
+// A country's list of provinces (each(fn) calls fn(id) for every entry): every distinct entry in range that the
+// province confirms (confirms(id)) goes to onConfirmed(id), the others are counted in `unconfirmed`. Returns the
+// confirmed count; when it equals the Tally's count the list holds every province that holds the index, so
+// the list neither adds a phantom nor misses one. `listed` is per province, begun by the caller; `mark` is
+// the list's own bit in it.
+template <class Each, class Confirms, class OnConfirmed>
+std::int32_t MarkConfirmed(Each each, std::size_t provinces, Stamped<std::uint8_t>& listed, std::uint8_t mark,
+                           Confirms confirms, OnConfirmed onConfirmed, std::int64_t& unconfirmed);
+
 // A value per index that reads as T{} unless set since the last Begin. One thread uses it.
 template <typename T> class Stamped {
 public:
@@ -178,6 +225,25 @@ private:
     std::uint32_t now_ = 0;
     std::size_t size_ = 0;
 };
+
+template <class Each, class Confirms, class OnConfirmed>
+std::int32_t MarkConfirmed(Each each, std::size_t provinces, Stamped<std::uint8_t>& listed, std::uint8_t mark,
+                           Confirms confirms, OnConfirmed onConfirmed, std::int64_t& unconfirmed) {
+    std::int32_t confirmed = 0;
+    each([&](int id) {
+        if (id < 0 || static_cast<std::size_t>(id) >= provinces) return;
+        std::uint8_t* l = listed.At(id);
+        if (l == nullptr || (*l & mark) != 0) return;  // a repeat in the list
+        *l = static_cast<std::uint8_t>(*l | mark);
+        if (!confirms(id)) {
+            ++unconfirmed;
+            return;
+        }
+        ++confirmed;
+        onConfirmed(id);
+    });
+    return confirmed;
+}
 
 // For each province, the provinces that list it among their neighbours (every link, whatever its type: a
 // superset of what 0xA1D330 accepts).

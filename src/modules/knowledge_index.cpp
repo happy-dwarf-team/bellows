@@ -16,7 +16,8 @@
 //   can hold a province the province itself does not confirm (the add_claim command appends before 0xA069C0,
 //   which returns early on a cored province, and the lists are saved apart from the provinces), so each entry
 //   is checked against the province's cores (+0x490..+0x498) or claims (+0x4C0) as the walk reads them; the
-//   owner of each confirmed province gets the bit.
+//   owner of each confirmed province gets the bit. Each index rebuild also counts, per country index, the owned
+//   provinces that hold it; a refresh whose lists confirm fewer is the game's (a list that misses one).
 // - culture group: the provinces of each culture group, rebuilt each day, after a culture change (0xA15C60,
 //   the only setter outside construction and the save reader), after an owner change, after a save is read
 //   (0x74B8A0) and around the game data setup (0x81AB20, which refreshes every country before the first
@@ -149,7 +150,7 @@ volatile LONG64 g_calls = 0, g_callsIndex = 0, g_callsBody = 0, g_checkedCalls =
 volatile LONG64 g_nativeLoading = 0, g_nativeMutating = 0, g_nativeNested = 0, g_nativeGrant = 0,
                 g_nativeMissing = 0, g_nativeIndex = 0, g_nativeOff = 0, g_nativeOwners = 0, g_nativeZero = 0,
                 g_nativeAlloc = 0;
-volatile LONG64 g_loadCalls = 0, g_initCalls = 0, g_listUnconfirmed = 0;
+volatile LONG64 g_loadCalls = 0, g_initCalls = 0, g_listUnconfirmed = 0, g_nativeLists = 0;
 volatile LONG64 g_loopRuns = 0, g_loopPairs = 0, g_loopFiltered = 0, g_loopHanded = 0, g_loopOpinion = 0,
                 g_loopChecks = 0, g_diffFilter = 0;
 volatile LONG64 g_pairs = 0, g_pairsNative = 0, g_diffCulture = 0, g_diffCore = 0, g_diffClaim = 0,
@@ -172,6 +173,8 @@ struct Index {
     bool reverseOk = false;
     bool groupsOk = false;
     bool ownersOk = false;  // every province owner is on the living-country list
+    bool talliesOk = false;
+    ki::Tally cores, claims;  // per country index, the provinces holding it
     ki::Groups groups;
     ki::Reverse reverse;
 };
@@ -215,6 +218,7 @@ struct Work {
     ki::Stamped<std::uint8_t> native;  // by country index: the walk is the game's
     ki::Stamped<std::uint8_t> top;     // by country index: 1 top overlord is S, 2 not
     ki::Stamped<std::uint8_t> seen;    // by province: a candidate already tried
+    ki::Stamped<std::uint8_t> listed;  // by province: an entry of S's core (1) or claim (2) list already seen
     unsigned char row[ki::kRowSize] = {};
     unsigned char reverse[ki::kRowSize] = {};
     std::vector<unsigned char> s, c;
@@ -270,6 +274,35 @@ void RebuildGroups(const unsigned char* root, std::size_t count) {
     x.groupsOk = true;
 }
 
+// The owned provinces that hold each country index among their cores (+0x490..+0x498) and claims (+0x4C0),
+// as the walk reads them: S's lists must hold all of them (an unowned province gives no country a bit).
+void RebuildTallies(const unsigned char* root, std::size_t count) {
+    Index& x = *g_index;
+    x.talliesOk = false;
+    const unsigned char* db = *g_countryDb;
+    const auto countries = static_cast<std::size_t>(std::max(0, Load<std::int32_t>(db, o.countryCount)));
+    x.cores.Begin(countries);
+    x.claims.Begin(countries);
+    std::vector<int> ids;
+    for (std::size_t i = 0; i < count; ++i) {
+        const unsigned char* p = Province(root, static_cast<int>(i));
+        if (OwnerOf(p) < 0) continue;
+        ids.clear();
+        const auto* b = Load<const std::uint64_t*>(p, o.coresBegin);
+        const auto* e = Load<const std::uint64_t*>(p, o.coresEnd);
+        for (const std::uint64_t* tag = b; b != nullptr && tag < e; ++tag) ids.push_back(ki::TagIndex(*tag));
+        x.cores.AddProvince(ids.data(), ids.data() + ids.size());
+        ids.clear();
+        int guard = 0;
+        for (const unsigned char* node = Load<const unsigned char*>(p, o.claims); node != nullptr && guard < (1 << 20);
+             node = Load<const unsigned char*>(node, o.listNext), ++guard) {
+            ids.push_back(ki::TagIndex(Load<std::uint64_t>(node, 0)));
+        }
+        x.claims.AddProvince(ids.data(), ids.data() + ids.size());
+    }
+    x.talliesOk = true;
+}
+
 // Whether every province's owner is on the living-country list, which BuildBits takes S's subjects from
 // (0xA1D330 reads a neighbour's owner's overlord whatever list it is on).
 void CheckOwners(const unsigned char* root, std::size_t count) {
@@ -321,8 +354,9 @@ bool EnsureIndex(const unsigned char* root) {
     const void* probe = count > 1 ? Load<const void*>(Province(root, 1), o.staticData) : nullptr;
     AcquireSRWLockShared(&g_lock);
     const Index& x = *g_index;
-    const bool fresh = x.session == session && x.day == today && g_cultureDirty == 0 && x.groupsOk &&
-                       x.reverseOk && x.provinces == count && x.base == base && x.probe == probe;
+    const ki::IndexKey built{x.session, x.day, x.provinces, x.base, x.probe};
+    const ki::IndexKey now{session, today, count, base, probe};
+    const bool fresh = ki::IndexFresh(built, now, g_cultureDirty != 0) && x.groupsOk && x.reverseOk && x.talliesOk;
     ReleaseSRWLockShared(&g_lock);
     if (fresh) return true;
     const sb::ScopedTicks t(&g_ticksBuild);
@@ -332,7 +366,7 @@ bool EnsureIndex(const unsigned char* root) {
     bool ok = count > 1 && map != nullptr && Load<const void*>(map, o.mapProvinces) == base;
     bool failed = false;
     if (!ok) {
-        w.groupsOk = w.reverseOk = w.ownersOk = false;
+        w.groupsOk = w.reverseOk = w.ownersOk = w.talliesOk = false;
     } else {
         try {
             if (w.session != session || w.provinces != count || w.base != base || w.probe != probe || !w.reverseOk) {
@@ -347,12 +381,13 @@ bool EnsureIndex(const unsigned char* root) {
             w.groupsOk = false;
             RebuildGroups(root, count);
             CheckOwners(root, count);
+            RebuildTallies(root, count);
             InterlockedIncrement64(&g_rebuildDays);
             w.session = session;
             w.day = today;
             w.provinces = count;
         } catch (...) {
-            w.groupsOk = w.reverseOk = w.ownersOk = false;
+            w.groupsOk = w.reverseOk = w.ownersOk = w.talliesOk = false;
             w.groups.Clear();
             InterlockedExchange(&g_cultureDirty, 1);
             ok = false;
@@ -392,23 +427,29 @@ bool ProvinceHasClaim(const unsigned char* p, int sIndex) noexcept {
     return false;
 }
 
-void MarkList(const unsigned char* root, const unsigned char* s, int sIndex, std::size_t listOffset,
-              std::uint8_t bit, std::size_t provinces, Work& w) {
+// S's core or claim list: the owner of each owned province that confirms the entry gets the bit. Returns the
+// confirmed provinces, each once.
+std::int32_t MarkList(const unsigned char* root, const unsigned char* s, int sIndex, std::size_t listOffset,
+                      std::uint8_t bit, std::size_t provinces, Work& w) {
     const bool core = bit == ki::kCoreBit;
-    int guard = 0;
-    for (const unsigned char* node = Load<const unsigned char*>(s, listOffset); node != nullptr && guard < (1 << 22);
-         node = Load<const unsigned char*>(node, o.listNext), ++guard) {
-        const int id = Load<std::int32_t>(node, 0);
-        if (id < 0 || static_cast<std::size_t>(id) >= provinces) continue;
-        const unsigned char* p = Province(root, id);
-        std::uint8_t* b = w.bits.At(OwnerOf(p));
-        if (b == nullptr || (*b & bit) != 0) continue;
-        if (core ? ProvinceHasCore(p, sIndex) : ProvinceHasClaim(p, sIndex)) {
-            *b |= bit;
-        } else {
-            InterlockedIncrement64(&g_listUnconfirmed);
+    std::int64_t unconfirmed = 0;
+    const auto each = [&](auto fn) {
+        int guard = 0;
+        for (const unsigned char* node = Load<const unsigned char*>(s, listOffset); node != nullptr && guard < (1 << 22);
+             node = Load<const unsigned char*>(node, o.listNext), ++guard) {
+            fn(Load<std::int32_t>(node, 0));
         }
-    }
+    };
+    const auto confirms = [&](int id) {
+        const unsigned char* p = Province(root, id);
+        return OwnerOf(p) >= 0 && (core ? ProvinceHasCore(p, sIndex) : ProvinceHasClaim(p, sIndex));
+    };
+    const auto mark = [&](int id) {
+        if (std::uint8_t* b = w.bits.At(OwnerOf(Province(root, id)))) *b |= bit;
+    };
+    const std::int32_t n = ki::MarkConfirmed(each, provinces, w.listed, core ? 1 : 2, confirms, mark, unconfirmed);
+    if (unconfirmed != 0) InterlockedAdd64(&g_listUnconfirmed, unconfirmed);
+    return n;
 }
 
 void AddOwned(const unsigned char* country, std::vector<int>& out) {
@@ -437,7 +478,7 @@ bool ColonyClaim(Call& c, Work& w, const unsigned char* province, unsigned char*
     return g_adjacent(const_cast<unsigned char*>(province), c.sTag);
 }
 
-void BuildBitsLocked(Call& c, Work& w, const Index& x, std::size_t provinces, std::size_t n);
+bool BuildBitsLocked(Call& c, Work& w, const Index& x, std::size_t provinces, std::size_t n);
 
 // The four bits toward every country, for the refresh `c`; false when they are the game's. May throw before
 // it takes the lock (the sites catch it).
@@ -461,25 +502,34 @@ bool BuildBits(Call& c) {
         ReleaseSRWLockShared(&g_lock);
         return false;
     }
+    bool covered = false;
     try {
-        BuildBitsLocked(c, w, x, provinces, n);
+        covered = BuildBitsLocked(c, w, x, provinces, n);
     } catch (...) {
         ReleaseSRWLockShared(&g_lock);
         InterlockedIncrement64(&g_nativeAlloc);
         return false;
     }
     ReleaseSRWLockShared(&g_lock);
+    if (!covered) {
+        InterlockedIncrement64(&g_nativeLists);
+        return false;
+    }
     c.built = true;
     return true;
 }
 
-// The bits under the index's shared lock; BuildBits catches what it throws.
-void BuildBitsLocked(Call& c, Work& w, const Index& x, std::size_t provinces, std::size_t n) {
+// The bits under the index's shared lock; BuildBits catches what it throws. False when S's lists miss a
+// province that holds S's core or claim (the walks are then the game's).
+bool BuildBitsLocked(Call& c, Work& w, const Index& x, std::size_t provinces, std::size_t n) {
     const unsigned char* root = c.root;
     const unsigned char* s = c.s;
     w.seen.Begin(provinces);
-    MarkList(root, s, c.sIndex, o.coreList, ki::kCoreBit, provinces, w);
-    MarkList(root, s, c.sIndex, o.claimList, ki::kClaimBit, provinces, w);
+    w.listed.Begin(provinces);
+    if (MarkList(root, s, c.sIndex, o.coreList, ki::kCoreBit, provinces, w) != x.cores.Count(c.sIndex) ||
+        MarkList(root, s, c.sIndex, o.claimList, ki::kClaimBit, provinces, w) != x.claims.Count(c.sIndex)) {
+        return false;
+    }
     const auto* culture = Load<const unsigned char*>(s, o.primaryCulture);
     if (const std::vector<int>* group = x.groups.Find(Load<const void*>(culture, o.cultureGroup))) {
         for (const int id : *group) {
@@ -531,6 +581,7 @@ void BuildBitsLocked(Call& c, Work& w, const Index& x, std::size_t provinces, st
             if (ColonyClaim(c, w, province, country, owner)) *bits |= ki::kColonyBit;
         });
     }
+    return true;
 }
 
 // --- the body test -----------------------------------------------------------------------------------------
@@ -1062,7 +1113,7 @@ void WriteFile() {
                "\tevaluations\tday_rebuilds\tsession_rebuilds\trefresh_ms\trefresh_game_ms\tbits_ms\tbuild_ms"
                "\towner_changes\tculture_changes\ttag_switches\tto_game_owners\tto_game_index0\tto_game_alloc"
                "\tsave_reads\tgame_setups\tlist_unconfirmed\tloop_runs\tloop_pairs\tloop_filtered\tloop_handed"
-               "\tloop_opinion_calls\tloop_checks\tdiff_filter\tloop_disabled\n"
+               "\tloop_opinion_calls\tloop_checks\tdiff_filter\tloop_disabled\tto_game_lists\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << g_callsIndex << "\t" << g_callsBody
             << "\t" << s.skips << "\t" << g_nativeLoading << "\t" << g_nativeMutating << "\t" << g_nativeNested << "\t"
             << g_nativeGrant << "\t" << g_nativeMissing << "\t" << g_nativeIndex << "\t" << g_nativeOff << "\t" << g_pairs
@@ -1075,7 +1126,7 @@ void WriteFile() {
             << "\t" << g_cultureCalls << "\t" << g_tagCalls << "\t" << g_nativeOwners << "\t" << g_nativeZero << "\t"
             << g_nativeAlloc << "\t" << g_loadCalls << "\t" << g_initCalls << "\t" << g_listUnconfirmed << "\t" << g_loopRuns << "\t" << g_loopPairs << "\t" << g_loopFiltered << "\t"
             << g_loopHanded << "\t" << g_loopOpinion << "\t" << g_loopChecks << "\t" << g_diffFilter << "\t" << g_loopOff
-            << "\n";
+            << "\t" << g_nativeLists << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\knowledge_index.tsv", out.str());
     } catch (...) {
     }
