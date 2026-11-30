@@ -9,8 +9,11 @@
 //
 // Per thread (a slot each; the thread that runs the daily tick is "main"), day kind (day_kind.hpp, written in
 // both conventions) and size class (log2 of the requested bytes): allocations, reallocations, frees, bytes.
-// Every 16th call on a thread is timed, so the files carry an estimate of the time spent in the heap.
-// Each cell is written only by its own thread, so the hot path takes no lock and no atomic operation.
+// Every 16th call on a thread is timed, so the files carry an estimate of the time spent in the heap. It is an
+// upper bound: the pair of QPC reads around a call costs tens of ns, about as much as a small block from the
+// low-fragmentation heap. Each of the first 63 threads has a slot of its own, written only by that thread, so
+// its hot path takes no lock and no atomic operation; slots are not given back when a thread exits, and the
+// threads after those share the last slot ("others") under an exclusive lock.
 //
 // The game is usually closed without a clean exit, so a background thread writes alloc_probe*.tsv every 5 s.
 #include "modules.hpp"

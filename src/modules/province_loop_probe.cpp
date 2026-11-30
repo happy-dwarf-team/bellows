@@ -5,14 +5,15 @@
 // every_owned_province 0x63C2B0 and the continent and province-group scopes 0x635040 / 0x632B60. Per call:
 //   - walked: the provinces the loop went through (every_province: all of them; any_province: up to the first
 //     true one; every_owned_province: the country's owned list; the two scopes: not counted);
-//   - candidates: those that reach the limit (every_province: template bit 3 of +0x228 set, from a cache built
-//     once per game day, as the templates do not change; any_province: also +0x229 bit 3 clear, counted at the
-//     site itself; every_owned_province: all walked);
+//   - candidates: those that reach the limit (every_province: template bit 3 of +0x228 set; any_province: also
+//     +0x229 bit 3 clear; both from prefix counts built once per province array, as the templates do not
+//     change; every_owned_province: all walked);
 //   - passes: those that passed the limit (mid hooks where the body starts; any_province: its result);
 //   - the limit's shape (province_loop_core.hpp): none, has_province_flag inside it, or as its first trigger;
 //   - inclusive time, and exclusive time without the nested loops.
-// The mid hooks of the passes and of any_province's candidates run inside the timed call, so the times include
-// them (one short callback per body run or any_province candidate).
+// The mid hooks run inside the timed call, so the times include them: one short callback per body run of the
+// two effects, and one per any_province call at its exit (where the slot it stopped at gives the walked count),
+// none per candidate. Anvil's mid hook saves the registers and calls the callback, some tens of ns each.
 //
 // Totals go per loop, limit shape and day class (day_kind.hpp, both conventions) to province_loop_probe.tsv; per
 // share of passing candidates to province_loop_ratio.tsv (calls that pass nothing are the ones an index would
@@ -54,7 +55,7 @@ anvil::HookOf<sym::continent_effect> g_continentHook;
 anvil::HookOf<sym::province_group_effect> g_groupHook;
 EffectFn g_every = nullptr, g_owned = nullptr, g_continent = nullptr, g_group = nullptr;
 TriggerFn g_any = nullptr;
-anvil::Change g_everyPass, g_anyCandidate, g_ownedList, g_ownedPass;
+anvil::Change g_everyPass, g_anyExit, g_ownedList, g_ownedPass;
 
 volatile LONG g_active = 0;
 const unsigned char* const* g_rootGlobal = nullptr;
@@ -239,8 +240,8 @@ int ShapeOf(Site* site, const void* object, std::size_t list_offset, std::size_t
 
 // The call in progress on this thread: what the mid hooks count, and the time of loops nested in it.
 struct Frame {
-    std::int64_t passes = 0, candidates = 0, owned = -1;
-    std::uintptr_t lastSlot = 0;
+    std::int64_t passes = 0, owned = -1;
+    std::uintptr_t lastSlot = 0;  // any_province: the slot at its exit
     LONG64 child = 0;
 };
 thread_local Frame t_frame;
@@ -298,10 +299,11 @@ std::uint8_t AnyDetour(void* trigger, void* scope) {
     Observe(kAny, trigger, g_children, g_childrenCount, [&] { answer = g_any(trigger, scope); return answer != 0; },
             [](const Frame& f, const Provinces& p, bool result) {
                 std::int64_t walked = p.count;
-                if (result && f.lastSlot != 0 && p.items != nullptr) {
-                    walked = static_cast<std::int64_t>((f.lastSlot - reinterpret_cast<std::uintptr_t>(p.items)) / 8) + 1;
+                const auto items = reinterpret_cast<std::uintptr_t>(p.items);
+                if (result && p.items != nullptr && f.lastSlot >= items) {
+                    walked = std::min<std::int64_t>(static_cast<std::int64_t>((f.lastSlot - items) / 8) + 1, p.count);
                 }
-                return Result{walked, f.candidates, result ? 1 : 0};
+                return Result{walked, Candidates(p, static_cast<int>(walked), true), result ? 1 : 0};
             });
     return answer;
 }
@@ -472,11 +474,8 @@ bool InstallProvinceLoopProbe(anvil::Host& host, Mode mode) {
     undo.add(g_groupHook);
     g_everyPass = host.mid_hook(sym::every_province_pass, [] { ++t_frame.passes; });
     undo.add(g_everyPass);
-    g_anyCandidate = host.mid_hook(sym::any_province_candidate, [](anvil::Cpu& cpu) {
-        ++t_frame.candidates;
-        t_frame.lastSlot = cpu.rsi;
-    });
-    undo.add(g_anyCandidate);
+    g_anyExit = host.mid_hook(sym::any_province_exit, [](anvil::Cpu& cpu) { t_frame.lastSlot = cpu.rsi; });
+    undo.add(g_anyExit);
     g_ownedList = host.mid_hook(sym::owned_province_list, [](anvil::Cpu& cpu) {
         t_frame.owned = sb::Read<std::int32_t>(reinterpret_cast<const void*>(cpu.rsp), g_ownedCount);
     });

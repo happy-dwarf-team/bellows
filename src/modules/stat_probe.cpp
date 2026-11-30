@@ -7,7 +7,10 @@
 // import link, which sits outside this one, so what this probe counts is what the game still pays.
 //
 // Each stat call is keyed by the three return addresses above it (the stat's caller, its caller, and the next),
-// read with a stack walk, so the probe itself costs about a microsecond per call. Per key and phase: calls,
+// read with a short stack walk (up to 10 frames) before the timed call, so its time does not include the walk.
+// An import call is keyed by its own return address when that is in eu4.exe (the game called it, PhysFS's stat
+// among them), and walks the stack only when a Bellows link passed it on, so the stat's time holds only a few
+// counter updates of the import link nested in it. Per key and phase: calls,
 // failures (rc 0) and time. Phases: "start" until the main menu is up, "menu_load" from then until the first
 // session starts (the "Continue" or a loaded save), "game" while a session runs, "reload" after a session ended
 // until the next one starts. The import calls are counted per phase and return address.
@@ -98,8 +101,8 @@ Cell* Find(Cell* cells, int size, const Key& key) noexcept {
 // skipped: this probe's own, and Bellows' links that pass a call on (attr_cache's import link outside this one,
 // the call-site redirects of verifypath_listing and listing_lookup), so the key names the game's callers.
 void ImageCallers(std::uint32_t* out, int want, void* fallback) noexcept {
-    void* frames[16] = {};
-    const USHORT n = RtlCaptureStackBackTrace(0, 16, frames, nullptr);
+    void* frames[10] = {};
+    const USHORT n = RtlCaptureStackBackTrace(0, 10, frames, nullptr);
     int k = 0;
     for (USHORT i = 0; i < n && k < want; ++i) {
         if (const std::uint32_t r = Rva(frames[i])) out[k++] = r;
@@ -134,8 +137,8 @@ int StatDetour(const char* path, void* stat, int follow) {
 void NoteImport(int which, void* ret, BOOL ok, LONG64 ticks) noexcept {
     const int phase = CurrentPhase();
     InterlockedIncrement64(&g_importTotal[phase][which]);
-    Key key{{0, static_cast<std::uint32_t>(which), 0}};
-    ImageCallers(key.r, 1, ret);
+    Key key{{Rva(ret), static_cast<std::uint32_t>(which), 0}};
+    if (key.r[0] == 0) ImageCallers(key.r, 1, ret);
     if (Cell* c = Find(g_importCells, kImportCells, key)) {
         InterlockedIncrement64(&c->calls[phase]);
         if (!ok) InterlockedIncrement64(&c->fails[phase]);

@@ -1024,14 +1024,14 @@ build."eu4-1.37.5-steam-win64" = { rva = 0xC1F8AF }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xC1E05F }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0xC1E05F }
 
-[symbol.any_province_candidate]
-sha256 = "642218BDDEFF1AE10331A639B997D3856EEBA1D51B2E4E022FBCCEA98B8AE4E5"
-size = 10  # the read of the province id and the first scope write; rsi = the province pointer's slot
+[symbol.any_province_exit]
+sha256 = "AAB9294F075DAA417AB2B0AB86A9D469958738544E6D3F59097E34C377C7D370"
+size = 5  # lea rcx, [rsp+0x20] before the scope's destructor; rsi = the true province's slot, or the end
 memory = "code"
-note = "any_province: a province passed both template tests, its children are evaluated next"
-build."eu4-1.37.5-steam-win64" = { rva = 0xC1F8C5 }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0xC1E075 }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0xC1E075 }
+note = "any_province: both exits meet here, bl = the result"
+build."eu4-1.37.5-steam-win64" = { rva = 0xC1F917 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xC1E0C7 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xC1E0C7 }
 
 [symbol.any_province_children]
 sha256 = "0BA5D2CD7B79BE2074B8CB6D022D7825CCD758297AB5A5ABEAD7F3C20579A75F"

@@ -85,14 +85,19 @@ std::int32_t GameDay() noexcept {
     return static_cast<std::int32_t>((static_cast<std::int64_t>(raw) - 43'800'000) / 24);
 }
 
+// The time without the probes' day-start callbacks (when a probe with one is on): they run at the start of the
+// day, inside the first segment, so every time stamp after them is moved back by what they took.
+volatile LONG64 g_probeBase = 0;
+
+LONG64 GameTicks() noexcept { return sb::Ticks() - (sb::DayClockCallbackTicks() - g_probeBase); }
+
 void DayDetour(void* state) {
+    g_probeBase = sb::DayClockCallbackTicks();
     AcquireSRWLockExclusive(&g_lock);
     g_profile->DayStart(GameDay(), sb::Ticks());
     ReleaseSRWLockExclusive(&g_lock);
-    const std::int64_t probes = sb::DayClockCallbackTicks();
     g_day(state);
-    // The probes' day-start callbacks (when a probe with one is on) are not the game's time.
-    const LONG64 left = sb::Ticks() - (sb::DayClockCallbackTicks() - probes);
+    const LONG64 left = GameTicks();
     const std::int32_t after = GameDay();
     AcquireSRWLockExclusive(&g_lock);
     try {
@@ -106,7 +111,7 @@ void DayDetour(void* state) {
 
 void CheckDetour(void* state, std::uint8_t force, void* a3, int line) {
     const auto site = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(_ReturnAddress()) - g_imageBase);
-    const LONG64 entered = sb::Ticks();
+    const LONG64 entered = GameTicks();
     AcquireSRWLockExclusive(&g_lock);
     try {
         g_profile->CheckpointEnter(site, entered);
@@ -114,7 +119,7 @@ void CheckDetour(void* state, std::uint8_t force, void* a3, int line) {
     }
     ReleaseSRWLockExclusive(&g_lock);
     g_check(state, force, a3, line);
-    const LONG64 left = sb::Ticks();
+    const LONG64 left = GameTicks();
     AcquireSRWLockExclusive(&g_lock);
     try {
         g_profile->CheckpointLeave(site, entered, left);

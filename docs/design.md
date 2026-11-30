@@ -1634,11 +1634,14 @@ any-province trigger `0xC1F860`, the every-owned-province effect `0x63C2B0` and
 the continent and province-group scopes `0x635040` and `0x632B60`. Per call it
 records the provinces walked (every province; up to the first true one; the
 owned list), the candidates that reach the limit (template flag `+0x228` bit 3
-set, from a per-day cache; for the trigger also `+0x229` bit 3 clear), those
-that pass it (mid hooks where the loop body starts), the limit's shape (no
-province flag test, one inside it, or one as its first trigger, through nested
-ANDs; `province_loop_core.hpp`, tested by `tests/test_province_loop.cpp`),
-inclusive time and time without nested loops. Totals per loop, shape and day
+set; for the trigger also `+0x229` bit 3 clear; both from prefix counts built
+once per province array), those that pass it (mid hooks where the loop body
+starts), the limit's shape (no province flag test, one inside it, or one as its
+first trigger, through nested ANDs; `province_loop_core.hpp`, tested by
+`tests/test_province_loop.cpp`), inclusive time and time without nested loops.
+The times include the probe's mid hooks (some tens of ns each): one per body
+run of the effects and one at the trigger's exit, where the slot it stopped at
+gives the walked count, none per candidate. Totals per loop, shape and day
 class go to `province_loop_probe.tsv`, per share of passing candidates to
 `province_loop_ratio.tsv`, the heaviest call sites to
 `province_loop_effects.tsv`; on days that start on a 1st a histogram of the
@@ -1652,7 +1655,9 @@ so this link is inside mimalloc's: while mimalloc serves the game it sees only
 what mimalloc passes on. Per thread (the daily tick's thread is `main`), day
 class and size class (log2 of the bytes) it counts allocations,
 reallocations, frees and bytes, and times every 16th call for an estimate of
-the time; `alloc_probe_threads.tsv` and `alloc_probe_sizes.tsv`.
+the time, an upper bound (the two QPC reads cost about as much as a small
+block); `alloc_probe_threads.tsv` and `alloc_probe_sizes.tsv`. Threads past the
+first 63 share one slot under a lock.
 
 ### stat_probe (diagnostic)
 
@@ -1663,7 +1668,9 @@ link is outside this one) it counts what still reaches the system: stat calls
 per key of three return addresses and phase (`start` to the main menu,
 `menu_load` to the first session, `game`, `reload`), with failures and time,
 in `stat_probe.tsv`, and the import calls per phase and return address in
-`stat_probe_imports.tsv`.
+`stat_probe_imports.tsv`. The stack walk for a stat's key runs before its
+timed call; an import call from the game itself is keyed by its return address
+without a walk.
 
 ### attr_cache
 

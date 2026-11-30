@@ -207,7 +207,7 @@ DayPart* ModSite(std::uint32_t rva, const char* file) noexcept {
 // calculation 0x327DC0 per call site and bool argument (true also adds to a value per call), and the estate
 // recalculation 0x720620 (it calls 0x327DC0 from 0x720641, then recomputes the estates and the owned provinces)
 // per call site. `repeats` counts the calls for a country that already had one in the same game day.
-int CountryIndex(const void* country) noexcept;
+int CountryIndex(const void* country) noexcept;  // -1 for a tag index outside the tables
 enum RecalcFn : int { kModifierCalc, kEstateRecalc };
 struct RecalcCell {
     volatile LONG64 key = 0;  // fn << 40 | arg << 32 | site RVA; 0 = free
@@ -251,7 +251,8 @@ void NoteRecalc(int fn, std::uint32_t site, int arg, const char* file, void* cou
     if (kind != sb::kOutside && country != nullptr) {
         const LONG64 stamp = sb::DaySerial() + 1;
         volatile LONG64* last = fn == kModifierCalc ? g_lastModDay : g_lastEstateDay;
-        repeat = InterlockedExchange64(&last[CountryIndex(country)], stamp) == stamp;
+        const int c = CountryIndex(country);
+        repeat = c >= 0 && InterlockedExchange64(&last[c], stamp) == stamp;
     }
     g_recalcTotal[fn].Add(kind, ticks, repeat);
     if (RecalcCell* cell = RecalcSite(fn, site, arg, file)) {
@@ -328,7 +329,7 @@ sb::MonthRow g_row;
 int CountryIndex(const void* country) noexcept {
     const auto raw = sb::Read<std::uint64_t>(country, kCountryId);
     const auto index = static_cast<std::int16_t>(raw >> 32);
-    return index >= 0 && index < kCountries ? index : 0;
+    return index >= 0 && index < kCountries ? index : -1;
 }
 
 void Mark() noexcept { InterlockedExchange(&g_dirty, 1); }
@@ -378,8 +379,10 @@ void CountryDetour(void* country, std::uint8_t a2, std::uint8_t a3) {
         g_row.topCountryTicks = ticks;
         g_row.topCountry = c;
     }
-    InterlockedIncrement64(&g_cCalls[c]);
-    InterlockedExchangeAdd64(&g_cTicks[c], ticks);
+    if (c >= 0) {
+        InterlockedIncrement64(&g_cCalls[c]);
+        InterlockedExchangeAdd64(&g_cTicks[c], ticks);
+    }
     InterlockedExchangeAdd64(&g_cDraws[c], draws);
     if (draws != 0) InterlockedIncrement64(&g_countriesWithDraws);
 }
@@ -409,6 +412,7 @@ void PortDetour(void* country) {
     g_portSpan.Add(ticks);
     if (t_context != kElsewhere) g_row.port += ticks;
     const int c = CountryIndex(country);
+    if (c < 0) return;
     InterlockedExchangeAdd64(&g_cPortTicks[c], ticks);
     InterlockedExchange64(&g_cProvinces[c], sb::Read<std::int32_t>(country, kCountryProvinces));
 }
