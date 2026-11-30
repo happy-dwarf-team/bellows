@@ -100,6 +100,9 @@ cases, a grid of number shapes, random texts and the number tokens of saves.
 `SB_FIXED_READ_CORPUS` is a different file, a plain list of tokens, and
 prints how many of them the module answers and the time per token.
 
+`test_rough_travel` does the same with `BELLOWS_ROUGH_TRAVEL_CORPUS`: the
+game's own values of `0x96C400` on generated pixel pairs and map widths.
+
 ## Game addresses
 
 Every address, expected code, pointer target and export the modules use is
