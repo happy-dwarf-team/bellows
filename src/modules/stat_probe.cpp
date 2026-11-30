@@ -8,6 +8,7 @@
 //
 // Each stat call is keyed by the three return addresses above it (the stat's caller, its caller, and the next),
 // read with a short stack walk (up to 10 frames) before the timed call, so its time does not include the walk.
+// When the frames run out or the walk stops (a frame without unwind data), the key is shorter ("-" for the rest).
 // An import call is keyed by its own return address when that is in eu4.exe (the game called it, PhysFS's stat
 // among them), and walks the stack only when a Bellows link passed it on, so the stat's time holds only a few
 // counter updates of the import link nested in it. Per key and phase: calls,

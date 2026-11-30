@@ -382,8 +382,8 @@ void CountryDetour(void* country, std::uint8_t a2, std::uint8_t a3) {
     if (c >= 0) {
         InterlockedIncrement64(&g_cCalls[c]);
         InterlockedExchangeAdd64(&g_cTicks[c], ticks);
+        InterlockedExchangeAdd64(&g_cDraws[c], draws);
     }
-    InterlockedExchangeAdd64(&g_cDraws[c], draws);
     if (draws != 0) InterlockedIncrement64(&g_countriesWithDraws);
 }
 
