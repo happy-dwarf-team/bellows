@@ -1251,6 +1251,19 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x7E7D0E }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x7E707E }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x7E707E }
 
+# --- fixed_read --------------------------------------------------------------------
+
+[symbol.fixed_read]
+sha256 = "B909872A8639EB9E18773E866495DF489DB2E0DA1AF21592E815CF07D179E601"
+size = 248
+any = [32, 33, 34, 35, 41, 42, 43, 44, 60, 61, 62, 63, 68, 69, 70, 71, 187, 188, 189, 190, 197, 198, 199, 200]
+memory = "code"
+signature = "bool (const void* token, int32_t* out)"
+note = "0x170F620 (reads a token's text at +4 as a fixed-point number, value x 1000; false when the text has no number): the whole function, as fixed_read_core.hpp reads it; the wildcards are its three CRT calls and the addresses of their string arguments"
+build."eu4-1.37.5-steam-win64" = { rva = 0x170F620 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x16F9240 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x16F9240 }
+
 # --- loc_index ---------------------------------------------------------------------
 
 [symbol.loc_index_walk]
