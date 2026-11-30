@@ -37,6 +37,7 @@ bool InstallModifierMerge(anvil::Host& host, Mode mode);
 bool InstallPortTable(anvil::Host& host, Mode mode);
 bool InstallProvinceModifierView(anvil::Host& host, Mode mode);
 bool InstallArmySearchMemo(anvil::Host& host, Mode mode);
+bool InstallNavalBases(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
 bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
@@ -98,6 +99,7 @@ void ReportModifierMerge();
 void ReportPortTable();
 void ReportProvinceModifierView();
 void ReportArmySearchMemo();
+void ReportNavalBases();  // from ReportArmySearchMemo
 void ReportPopsPacing();
 void ReportNeverThrottle();
 void ReportSaveCompress();
