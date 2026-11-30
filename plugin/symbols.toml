@@ -1425,6 +1425,29 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x195750 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x195780 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x195780 }
 
+# army_search_memo's rough_travel.cpp: the path search's travel-time estimate (rough_travel_core.hpp).
+
+[symbol.rough_travel]
+memory = "code"
+signature = "int32_t* (int32_t* out, void* from, void* to)"
+values.rough_travel_map = { at = 8, rip_relative = 12, type = "const unsigned char* const" }
+note = "0x96C400 (the path search's estimate between two provinces): pixel distance, Newton's integer sqrt, r * 1000 / 3; the whole function, which the hook replaces; its load of the map global is fixed per build (the value reads it)"
+
+[symbol.rough_travel.build."eu4-1.37.5-steam-win64"]
+rva = 0x96C400
+sha256 = "BD83FDB25C34E1453284BA9B2C84659A2FFFD35894D084A83070A4D6CBE1B9FB"
+size = 275
+
+[symbol.rough_travel.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x96B630
+sha256 = "2CAF7302E28835A10D711BDC0CDAF79DEE81FA1F784D0EFBD099ACE5A4926A6A"
+size = 275
+
+[symbol.rough_travel.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x96B630
+sha256 = "2CAF7302E28835A10D711BDC0CDAF79DEE81FA1F784D0EFBD099ACE5A4926A6A"
+size = 275
+
 [symbol.army_speed_modifier_call]
 memory = "code"
 note = "0x1A6800 (an army's speed through a province): 0xD40790(army, &out, 0xFB, 0, 0), the speed modifier of the army"
@@ -1452,6 +1475,54 @@ note = "0xD45250 (is a move blocked by a fort's zone of control): 0xD40AE0(army,
 build."eu4-1.37.5-steam-win64" = { rva = 0xD45291 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xD43A41 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0xD43A41 }
+
+# army_search_memo's naval_bases.cpp: the distance loop of 0x2E3E10 (naval_bases_core.hpp).
+
+[symbol.naval_bases_loop]
+sha256 = "C9CD0738A25DBEF81CE007E19D58FDF0EDFD90D0EF903CFD4378CF9AA9EEC9F1"
+size = 213  # the whole loop, as naval_bases_core.hpp writes it out; the mid hook takes its first 7 bytes
+any = [94, 95, 96, 97, 137, 138, 139, 140, 160, 161, 162, 163]
+memory = "code"
+note = "0x2E3E10 (the AI's rating of naval bases): the loop that sums each province's closeness to the candidate; the wildcards are its calls of 0x88A390, the CRT sqrt and floorf"
+build."eu4-1.37.5-steam-win64" = { rva = 0x2E4309 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x2E42B9 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x2E42B9 }
+
+[symbol.naval_bases_loop_end]
+sha256 = "4BFC0CC42CBADDA8FD77D7CD7ADC98DA350E5E1BA5FDB841A2349407301DD1C1"
+size = 8
+memory = "code"
+note = "0x2E3E10: mov rsi, [rsp+0xF0] after the loop, reached only by leaving it; the check of the integers"
+build."eu4-1.37.5-steam-win64" = { rva = 0x2E43DE }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x2E438E }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x2E438E }
+
+[symbol.naval_bases_after_loop]
+sha256 = "D7D4E79EAC02C73C45D0794B0749B7B9470723854CE59C976AD635D60D00E964"
+size = 7
+memory = "code"
+note = "0x2E3E10: the instruction after the loop's mov rsi, also the target of the jump that skips an empty list"
+build."eu4-1.37.5-steam-win64" = { rva = 0x2E43E6 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x2E4396 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x2E4396 }
+
+[symbol.quick_distance_entry]
+sha256 = "774B07C6D58B94A84FC93FBC98B10F6296E2DEF4C6475445BD838AB7B3A76D0E"
+size = 43
+memory = "code"
+note = "0x88A390 (distance between two pixels by map type): its entry and the choice of the type; pinned, not hooked"
+build."eu4-1.37.5-steam-win64" = { rva = 0x88A390 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x8895C0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x8895C0 }
+
+[symbol.quick_distance_flat]
+sha256 = "18B9141339FD21BEDFBE5685CBDDD0CED25B22615C28DEE6BE93E66972D51F13"
+size = 102
+memory = "code"
+note = "0x88A390: the other types' end and type 0, dy^2 + dx^2 with dx the short way round, as QuickDistanceFlat writes it; pinned, not hooked"
+build."eu4-1.37.5-steam-win64" = { rva = 0x88A514 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x889744 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x889744 }
 
 # --- conquer_scan (prototype, off by default) --------------------------------------------
 # The parallel loop of the AI's conquest list (0x191F30) runs as a loop on the calling thread. The game's

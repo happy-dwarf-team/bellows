@@ -108,6 +108,8 @@ set(SB_SOURCES
     src/modules/port_table.cpp
     src/modules/province_modifier_view.cpp
     src/modules/army_search_memo.cpp
+    src/modules/naval_bases.cpp
+    src/modules/rough_travel.cpp
     src/modules/serial_loop.cpp
     src/modules/conquer_scan.cpp
     src/modules/diplo_scan.cpp
@@ -169,7 +171,7 @@ if(SB_BUILD_TESTS)
         # /UNDEBUG: the tests use assert(), which Release would compile out.
         target_compile_options(sb_test_support PUBLIC /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
-    foreach(test file_write module_switch trigger_intern token_dict_cache metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile army_search score_probe monthly_probe modifier_merge port_table province_modifier_view army_search_memo serial_loop diplo_scan relation_month never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read)
+    foreach(test file_write module_switch trigger_intern token_dict_cache metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile army_search score_probe monthly_probe modifier_merge port_table province_modifier_view army_search_memo naval_bases serial_loop diplo_scan relation_month never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read rough_travel)
         add_executable(test_${test} tests/test_${test}.cpp)
         target_link_libraries(test_${test} PRIVATE sb_test_support)
         add_test(NAME ${test} COMMAND test_${test})

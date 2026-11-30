@@ -37,6 +37,8 @@ bool InstallModifierMerge(anvil::Host& host, Mode mode);
 bool InstallPortTable(anvil::Host& host, Mode mode);
 bool InstallProvinceModifierView(anvil::Host& host, Mode mode);
 bool InstallArmySearchMemo(anvil::Host& host, Mode mode);
+bool InstallNavalBases(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
+bool InstallRoughTravel(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
 bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -103,6 +105,8 @@ void ReportModifierMerge();
 void ReportPortTable();
 void ReportProvinceModifierView();
 void ReportArmySearchMemo();
+void ReportNavalBases();  // from ReportArmySearchMemo
+void ReportRoughTravel();  // from ReportArmySearchMemo
 void ReportPopsPacing();
 void ReportNeverThrottle();
 void ReportSaveCompress();
