@@ -1004,7 +1004,10 @@ void AtLoopImpl(anvil::Cpu& cpu, Call* c) {
     try {
         while (at != end && LoopElement(*c, w, *at, pairs, filtered, opinions)) ++at;
     } catch (...) {
-        LeaveToGame(*c);  // `at` was not written; the game runs it and the rest
+        // The game runs `at` and the rest. A throw before the row write leaves `at` unwritten; one from the
+        // game's calls after it leaves a trivial row the game's own run of `at` writes again to the same bytes
+        // (and the claim bit no longer changes, so 0x38B340 is not called twice).
+        LeaveToGame(*c);
     }
     InterlockedIncrement64(&g_loopRuns);
     if (pairs != 0) {
