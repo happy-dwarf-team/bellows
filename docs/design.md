@@ -43,7 +43,7 @@ code only.
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
-| `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences; Anbennar 521 → 256 µs a list (serial), base game 712 → 593 µs and 716 → 740 µs (pool), module clocks |
+| `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
@@ -738,7 +738,25 @@ adds the entries in that order. The lab's samples of a year at speed 5 put up to
 4.5 s a game year on Anbennar into this loop. For a province whose template is not land
 (`+0x28`, then `+0x228` bit 3) the value function returns 0 before it reads anything that
 changes during a game, so the module builds the list of land provinces once per province
-array and runs the game's item only for those, one of two ways:
+array. The value function's next tests also return 0 before it writes anything, and the
+module makes them itself for each call, on the calling thread, before it hands out any
+item (the conquer_value note in `plugin/symbols.toml` covers the 368 bytes they are in):
+
+- a province without a controller area (`+0x338` null);
+- a province of the strategy's own country (the tag index of the owner, `+0x468` bits
+  32–47, is the strategy's, `+0x1C` bits 32–47);
+- a province hidden from the strategy (bit 4 of `+0x959`), for a valid tag of a type other
+  than 7, whose discovery bitset (32-bit words at `[+0x5E0]`) lacks the tag index.
+
+The whole list stays empty, without a loop, for a strategy whose country is a free city
+(`0x40A790`) and that is not militarist (`0x99E40`), when the game state's per-tag array
+(`+0x1D48`…`+0x1D50`) is not empty and 0 for the strategy's tag: then every province that
+passes the tests above returns 0 at the free-city test. With that array empty or not 0 for
+the tag, a DLC test before it can give some provinces 200, and the module runs the loop.
+The militarist test only reads; the free-city test's only write is the game's empty government,
+which it creates once, for the first country without a government it is asked about, as the
+game's own items would. It runs the game's item for the
+provinces left, one of two ways:
 
 - **serial:** a loop on the calling thread, in index order, with a software prefetch of
   the next provinces' first checks (the controller area `+0x338`, the owner `+0x468`, the
@@ -749,7 +767,7 @@ array and runs the game's item only for those, one of two ways:
   items (`serial_loop.cpp`): it sets the global "in a parallel loop" byte and, when the
   thread's random log is on, its collecting bit, and collects the log afterwards as the
   game does.
-- **pool:** the game's own parallel loop on an array of the land provinces. The
+- **pool:** the game's own parallel loop on an array of the provinces left. The
   function reads only the array's begin and end, and the item writes the position in the
   array it was given, which the module maps back to the province index afterwards; the
   mapping keeps the order, so the game's sort gives the same list.
@@ -761,10 +779,15 @@ each way's time per call, takes the cheaper and tries the other every 16th call
 (`WayChooser`). It redirects the conquest list's call of the parallel loop
 (`0x187B84`). Its check runs the game's loop into the game's buffer and both ways into
 scratch buffers, in turn which runs first, compares the sorted lists, checks that every
-left-out province is still not land, and keeps each loop's time by whether it ran first
+province left out of the land list is still not land (the per-call tests and the empty
+list are checked by the comparison itself: a province they left out with a value above 0
+would be in the game's list only), and keeps each loop's time by whether it ran first
 (a later loop finds the memory in the cache). In `"on"` it does that for every 256th
 call and goes back to the game's loop for good after a mismatch. `conquer_scan.tsv`
-every 5 s. `serial_loop_core.hpp` holds what does not touch the game; its test is
+every 5 s; its `prefiltered` column counts the land provinces the per-call tests left out
+of the unchecked calls, and `empty_lists` the unchecked calls answered without a loop;
+`checked_prefiltered` and `checked_empty_lists` count the same in the checked calls.
+`serial_loop_core.hpp` holds what does not touch the game; its test is
 `tests/test_serial_loop.cpp`.
 
 Lab, game sessions with the check on (22.11.2026, one marked run each, normal Process Lasso rule, observe mode:
@@ -792,6 +815,28 @@ A longer `"on"` session on Anbennar (the same build and save, 11.11.1444 to 2.3.
 1,192 on the pool (494 µs), 297 µs a call in all, and 48 checked calls with 0 differences, whose game loop took
 493 µs when it ran first or later. By these clocks the module saves about 1 s a game year over that span, and
 2.6 s a year's rate only in the first months.
+
+Lab, the per-call tests and the empty list (29.11.2026, Steam 1.37.5, normal Process Lasso rule, not SIMULATION
+conditions; the lab's native drive at speed 5, no input in the measured span). With every call checked: 0
+differences in 6,086 lists on Anbennar (11.11.1444 to 11.1.1446), 2,086 on Ante Bellum (11.11.1444 to 11.11.1445)
+and 135 on the base game (17.3.1719 to 17.3.1720); again on 30.11 with the tests counted in the checked calls
+(they left out 81–93% of the land candidates on the mod sets and 25% on the base game): 0 differences in 1,843
+lists on M&T (1.1.1360 to 1.1.1361), 6,067 on Anbennar, 2,055 on Ante Bellum and 130 on the base game. Interleaved against the module without them (before, after,
+after, before, before, after; one game year each, 3 runs an arm, 2 for the base game's "after"), medians:
+
+| | Loop a list, before → after | Loop a game year | Land candidates left out | Empty lists a year | Days/s before (range) | Days/s after (range) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Anbennar | 291 → 181 µs | 1.51 → 0.96 s | 92% | 67–76 | 6.52 (5.62–7.39) | 7.02 (6.97–7.54) |
+| Ante Bellum | 281 → 222 µs | 0.58 → 0.46 s | 84% | 28–37 | 12.67 (11.88–13.49) | 11.42 (10.15–13.25) |
+| Base game | 724 → 736 µs | 0.10 → 0.09 s | 25% | 4 | 3.88 (3.48–4.47) | 3.98 (3.95–4.01) |
+| M&T (30.11) | 409 → 266 µs | 0.63 → 0.27 s | 80% | 33–44 | 5.25 (5.22–5.54) | 5.48 (5.43–5.67) |
+
+By the module's clocks the tests save about 0.55 s a game year on Anbennar, 0.37 s on M&T and 0.13 s on Ante Bellum; the base
+game's few lists go deep and keep their time. The days/s ranges overlap or touch on every set: the game reseeds its AI at
+load, so runs of one arm play different years (their list counts differ by up to 15%), and the spread between them
+is ten or more times the saving. With most candidates left out, the chooser moved from the serial loop (before:
+4,870 of Anbennar's 5,175 lists) to the pool on the short array (after: 5,493 of 5,836). Not measured: SIMULATION
+conditions.
 
 The same one-thread loop for the opinion row of the country's opinion cache update (`0x38B1F0`, item `0x432E70`) was
 tried in the same sessions and dropped: the same values (9,771 rows, 0 differences), faster on the base game

@@ -74,6 +74,36 @@ int main() {
     t.Add(2, true, 6);
     assert(t.ticks[0][0] == 10 && t.calls[0][0] == 1 && t.ticks[1][1] == 4 && t.ticks[2][0] == 6 && t.calls[0][1] == 0);
 
+    // The strategy's tag: index in bits 32-47, type in 48-55, valid in 56-63; the discovery test needs a valid tag
+    // of a type other than the unscoped one (7).
+    const auto tag = sl::DecodeTag(0x0102'0123'0000'0000ull, 7);
+    assert(tag.index == 0x123 && tag.discoveryApplies);
+    assert(!sl::DecodeTag(0x0107'0123'0000'0000ull, 7).discoveryApplies);  // unscoped type
+    assert(!sl::DecodeTag(0x0002'0123'0000'0000ull, 7).discoveryApplies);  // not valid
+    assert(sl::DecodeTag(0x0102'FFFF'0000'0000ull, 7).index == -1);
+    assert(sl::TagIndex(0xABCD'0123'4142'4344ull) == 0x123 && sl::TagIndex(0x0000'8000'0000'0000ull) == -32768);
+
+    // The discovery bitset in 32-bit words.
+    const std::uint32_t words[2] = {0x0000'0001u, 0x8000'0004u};
+    assert(sl::BitSet(words, 0) && !sl::BitSet(words, 1) && sl::BitSet(words, 34) && sl::BitSet(words, 63));
+    assert(!sl::BitSet(words, 32));
+
+    // The pool's way runs on the positions the first tests keep, in order.
+    std::vector<std::int32_t> kept = {99};
+    sl::FilterList(list, [](std::int32_t i) { return i % 2 == 0; }, kept);
+    assert((kept == std::vector<std::int32_t>{2, 4, 6, 8, 10}));
+
+    // The free-city case: only with a non-empty per-tag array that is 0 for the tag; the game's tests in order.
+    int calls = 0;
+    const auto yes = [&] { ++calls; return true; };
+    const auto no = [&] { ++calls; return false; };
+    assert(sl::AllZero(5, 0, yes, no) && calls == 2);
+    calls = 0;
+    assert(!sl::AllZero(0, 0, yes, no) && !sl::AllZero(5, 1, yes, no) && calls == 0);  // the DLC path may give 200
+    assert(!sl::AllZero(5, 0, no, no) && calls == 1);                                  // not a free city
+    calls = 0;
+    assert(!sl::AllZero(5, 0, yes, yes) && calls == 2);  // militarist
+
     std::puts("serial_loop: ok");
     return 0;
 }
