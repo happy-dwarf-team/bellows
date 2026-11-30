@@ -429,6 +429,65 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x3526B0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x352580 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x352580 }
 
+# port_table's port_distance.cpp: the nearest-port loop of 0x2D2520 (port_distance_core.hpp).
+
+[symbol.port_distance_loop]
+any = [31, 32, 33, 34, 38, 39, 40, 41]
+memory = "code"
+values.port_map_root = { at = 3, rip_relative = 7, type = "const unsigned char* const" }
+note = "0x2D2520 (province distance): the loop over the country's ports that keeps the one whose sea zone is nearest to the target's; the first load of the map global is fixed per build (the value reads it), the wildcards are the second load and the call of 0x9AA80"
+
+[symbol.port_distance_loop.build."eu4-1.37.5-steam-win64"]
+rva = 0x2D29A8
+sha256 = "AC6CF522A480E9C0FC8880F498B9D7133FA08D57436E2C4645B7EEDCEF412FD4"
+size = 172  # the whole loop, as port_distance_core.hpp writes it out; the mid hook takes its first 7 bytes
+
+[symbol.port_distance_loop.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2D2958
+sha256 = "227F98055BC3FE4A24A14C07B57204B0154137D88624B6B97515094F9309ABA0"
+size = 172
+
+[symbol.port_distance_loop.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2D2958
+sha256 = "227F98055BC3FE4A24A14C07B57204B0154137D88624B6B97515094F9309ABA0"
+size = 172
+
+[symbol.port_distance_loop_end]
+sha256 = "223FC66150F62400FE682087254C9F78BB8CAD2CEA1A7E02153CFB33E2A8A9BF"
+size = 8
+memory = "code"
+note = "0x2D2520: the loads of rsi and r15 after the loop, reached only by leaving it; the check of the model"
+build."eu4-1.37.5-steam-win64" = { rva = 0x2D2A54 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x2D2A04 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x2D2A04 }
+
+[symbol.port_distance_after_loop]
+sha256 = "67CC18179E20BC20875E5AA6A32F5CFFF2AED47BDBB4E15646841E461BE533D1"
+size = 2
+memory = "code"
+note = "0x2D2520: the jump after those loads, where the hook resumes"
+build."eu4-1.37.5-steam-win64" = { rva = 0x2D2A5C }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x2D2A0C }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x2D2A0C }
+
+[symbol.get_province_entry]
+sha256 = "1E76CA2C5C75A9B4DB53D4264DCB2A1D60E8B4C0BCC5D69E015B56B9BED76AEF"
+size = 94
+memory = "code"
+note = "0x9AA80 (province by id): the bounds test against the province array and the address of a valid id; pinned, not hooked"
+build."eu4-1.37.5-steam-win64" = { rva = 0x9AA80 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x9AAB0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x9AAB0 }
+
+[symbol.get_province_exit]
+sha256 = "F0E968F4BB5798F6B93D171C76767F8AECCC39FF266D0158AFEFF5B62EADCF69"
+size = 24
+memory = "code"
+note = "0x9AA80: the epilogue the valid path jumps to; pinned, not hooked"
+build."eu4-1.37.5-steam-win64" = { rva = 0x9AC72 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x9ACA2 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x9ACA2 }
+
 [symbol.province_distance]
 sha256 = "C102B82176167A6754B8E69EDA73A5BCE373F11337A44D35621D885CA4920C7E"
 size = 20

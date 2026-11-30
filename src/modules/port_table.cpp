@@ -181,11 +181,18 @@ bool InstallPortTable(anvil::Host& host, Mode mode) {
     }
     Log(ANVIL_LOG_INFO, "port_table: %s the nearest-port table from one list of ports",
         g_verifyOnly ? "verifying" : "rebuilding");
+    // The nearest-port loop of 0x2D2520 (port_distance.cpp) shares the switch and the check; the table works without it.
+    try {
+        InstallPortDistance(host, mode);
+    } catch (...) {
+        Log(ANVIL_LOG_WARNING, "port_table: the nearest-port loop stays the game's (its hooks were refused)");
+    }
     return true;
 }
 
 void ReportPortTable() {
     LogStats("port_table", EU4SB_PortTableStats);  // no Benchmark counters: Anvil takes 128 fields, and they are full
+    ReportPortDistance();
 }
 
 }  // namespace sb

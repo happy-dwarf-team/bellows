@@ -100,6 +100,9 @@ cases, a grid of number shapes, random texts and the number tokens of saves.
 `SB_FIXED_READ_CORPUS` is a different file, a plain list of tokens, and
 prints how many of them the module answers and the time per token.
 
+`test_port_distance` does the same with `BELLOWS_PORT_DISTANCE_CORPUS`: the
+game's own results of the nearest-port loop of `0x2D2520` on generated maps.
+
 ## Game addresses
 
 Every address, expected code, pointer target and export the modules use is

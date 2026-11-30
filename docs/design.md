@@ -571,6 +571,31 @@ table and a country that has nothing to fill in go to the game's function.
 compares every cell; `"on"` does that for every 32nd rebuild and goes back to
 the game's function for good after a mismatch. `port_table.tsv` has the counters.
 
+**Nearest-port loop of the province distance (prototype, draft).** `port_table`'s
+switch also hooks a loop of `0x2D2520`, the province distance that the trading
+range (`0x3526B0`), the supply-range cache (`0x350B80`) and this module's table
+call. The loop walks the country's ports and keeps the one whose sea zone is
+nearest to the target's by the map's zone matrix (`+0x17C8`, `+0x17C0` zones
+per row; zone index `+0x1B0` of the province record at `+0x6C0`, stride
+`0x230`), calling `0x9AA80` for every port to turn the id of its sea province
+(port `+0x28` -> `+0x1A0`) into the province (array `+0x6F0..+0x6F8`, stride
+`0x2E10`). `port_distance_core.hpp` does the same reads without the call. A mid
+hook at `0x2D29A8` runs it and jumps past the loop and its next two loads,
+leaving r13, r14, rsi, r15 and the answer's slot `[rbp+0x7F]` as the game
+would; the running minimum in ebx is not read after the loop (a liveness check
+over the function in the lab). An id outside the province array, for which
+`0x9AA80` logs an error, leaves the loop to the game. The lab ran the game's
+loop against the model on 20,000 generated cases under its CPU emulator, 0
+differences; `test_port_distance` runs the same cases with
+`BELLOWS_PORT_DISTANCE_CORPUS`. `"verify"` lets the game run every loop and
+compares at its end (a second mid hook, `0x2D2A54`); `"on"` does that for every
+1024th loop of a thread and goes back to the game's loop for good after a
+difference. `port_distance.tsv` has the counters and, in `"verify"`, the time
+of both. Lab samples of the base game: 66 of 6,234 main-thread samples in this
+loop and 21 more in `0x9AA80` called from it, about 1.4%; 2 of 1,173 on
+Anbennar for the whole function. The loop's time is dependent loads per port,
+which the hook keeps, so the gain is the calls' share, not the 1.4%.
+
 ### modifier_merge (simulation)
 
 On by default. `0x8EA420` adds the (id, value) entries of one modifier list
