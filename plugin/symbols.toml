@@ -780,6 +780,16 @@ build."eu4-1.37.5.2-gog-win64" = { rva = 0x350A50 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x350A50 }
 
 
+[symbol.trade_downstream]
+sha256 = "195FE1FA7E87299162DFF4874387305C24C60A10705F501B9E8A80AF83EE2950"
+size = 224
+memory = "code"
+signature = "bool (const void* unused, const void* from, const void* to, const void* manager)"
+note = "whether trade node `to` is `from` or lies downstream of it: a depth-first walk of the outgoing links"
+build."eu4-1.37.5-steam-win64" = { rva = 0xB5BD90 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xB5A570 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xB5A570 }
+
 [symbol.port_range]
 memory = "code"
 signature = "int* (void* country, int* out)"

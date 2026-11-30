@@ -571,6 +571,28 @@ table and a country that has nothing to fill in go to the game's function.
 compares every cell; `"on"` does that for every 32nd rebuild and goes back to
 the game's function for good after a mismatch. `port_table.tsv` has the counters.
 
+**Trade-node downstream test (prototype, draft).** `port_table`'s switch also
+hooks `0xB5BD90`, which answers whether trade node B is node A or lies
+downstream of it (callers: the AI's merchant placement and the best trade
+capital). The game walks A's outgoing links depth first with no visited set,
+so a node reachable along several paths is walked once per path: under the
+lab's CPU emulator one call on the base game's graph (80 nodes, 159 links)
+takes ~130,000 instructions on average over all ordered pairs and up to
+~4.4 million. `trade_downstream_core.hpp` reads the same links once per node
+array (manager `+0x18`, count `+0x24`, node stride `0x138`, definition
+`+0xA8`, outgoing records `+0x98..+0xA0` of `0x78` bytes, target index at
+`+0x30 -> +0xD8`) into one bit row per node, and answers with a bit test. The
+table is built again when the manager, the array or its count changes. It
+refuses a graph with a cycle (the game's walk would not end) and leaves to the
+game's function a node outside the array, a node whose definition pointer
+changed since the build and a node that can reach an index outside
+`1..count-1` (the null node, whose links the table does not read). The
+function's bytes are the same in all three builds. `"verify"` runs the game's
+function on every call the table answers and compares; `"on"` compares every
+1024th such call of a thread and goes back to the game's function for good
+after a difference. `trade_downstream.tsv` has the counters. It shares the
+switch rather than adding a module because of Anvil's limit of 32 modules.
+
 ### modifier_merge (simulation)
 
 On by default. `0x8EA420` adds the (id, value) entries of one modifier list

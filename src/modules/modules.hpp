@@ -35,6 +35,7 @@ void NoteArmySearchProfileSession() noexcept;  // the same; forgets the per-army
 bool InstallFramePacing(anvil::Host& host, Mode mode);
 bool InstallModifierMerge(anvil::Host& host, Mode mode);
 bool InstallPortTable(anvil::Host& host, Mode mode);
+bool InstallTradeDownstream(anvil::Host& host, Mode mode);  // by InstallPortTable
 bool InstallProvinceModifierView(anvil::Host& host, Mode mode);
 bool InstallArmySearchMemo(anvil::Host& host, Mode mode);
 bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -96,6 +97,7 @@ void ReportRangeProfile();
 void ReportRangeWitness();
 void ReportModifierMerge();
 void ReportPortTable();
+void ReportTradeDownstream();  // by ReportPortTable
 void ReportProvinceModifierView();
 void ReportArmySearchMemo();
 void ReportPopsPacing();
