@@ -7,6 +7,8 @@
 // 0x769EA0 itself (the frames it draws) is counted per checkpoint and left out of the segments.
 // Plain data, no Windows calls: the module feeds it ticks and RVAs, a test feeds it numbers.
 
+#include "day_kind.hpp"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -35,6 +37,7 @@ struct TickDay {
     std::int64_t total = 0;        // ticks from entering to leaving 0x758430
     std::int64_t frames = 0;       // ticks inside 0x769EA0 during the day
     std::int32_t checkpoints = 0;  // calls of 0x769EA0 during the day
+    std::int32_t after = 0;        // the date on leaving 0x758430 (day + 1 when the call ran one day)
 };
 
 // One call of the AI pool job 0x77D8A0 (parallel_for over the per-country AI updates 0xB0FA0).
@@ -57,7 +60,7 @@ public:
     void DayStart(std::int32_t day, std::int64_t now) {
         in_day_ = true;
         first_of_month_ = DayOfMonth(day) == 1;
-        current_ = TickDay{day, 0, 0, 0};
+        current_ = TickDay{day, 0, 0, 0, day};
         day_start_ = now;
         last_site_ = kDayStart;
         last_time_ = now;
@@ -79,8 +82,10 @@ public:
         last_time_ = now;
     }
 
-    void DayEnd(std::int64_t now) {
+    // `after`: the date on leaving the call (the "after" convention of day_kind.hpp).
+    void DayEnd(std::int64_t now, std::int32_t after) {
         if (!in_day_) return;
+        current_.after = after;
         AddSegment({last_site_, kDayEnd}, now - last_time_);
         current_.total = now - day_start_;
         days_.push_back(current_);
@@ -134,6 +139,37 @@ public:
             out << Date(d.day) << "\t" << d.total * ms_per_tick << "\t" << d.frames * ms_per_tick << "\t"
                 << d.checkpoints << "\n";
         }
+    }
+
+    // Per day class, in both conventions (day_kind.hpp): the entry date's class and the after date's. tick_ms is
+    // total - frames, the time of the day's own work. Days whose call did not move the date by exactly one day
+    // are counted in `odd_days` and still classed by their dates.
+    void WriteClasses(std::ostream& out, double ms_per_tick) const {
+        out << "convention\tclass\tdays\ttotal_ms\tframes_ms\ttick_ms\tmean_tick_ms\tmedian_tick_ms\tmax_tick_ms\n";
+        int odd = 0;
+        for (const auto& d : days_) odd += d.after != d.day + 1;
+        for (int convention = 0; convention < 2; ++convention) {
+            for (int c = 0; c < kDayClasses; ++c) {
+                std::vector<std::int64_t> ticks;
+                std::int64_t total = 0, frames = 0;
+                for (const auto& d : days_) {
+                    if (ClassOfDay(convention == 0 ? d.day : d.after) != c) continue;
+                    ticks.push_back(d.total - d.frames);
+                    total += d.total;
+                    frames += d.frames;
+                }
+                if (ticks.empty()) continue;
+                std::sort(ticks.begin(), ticks.end());
+                const std::size_t n = ticks.size();
+                const double median = n % 2 ? static_cast<double>(ticks[n / 2])
+                                            : (static_cast<double>(ticks[n / 2 - 1]) + static_cast<double>(ticks[n / 2])) / 2;
+                out << (convention == 0 ? "entry" : "after") << "\t" << DayClassName(c) << "\t" << n << "\t"
+                    << total * ms_per_tick << "\t" << frames * ms_per_tick << "\t" << (total - frames) * ms_per_tick
+                    << "\t" << static_cast<double>(total - frames) / static_cast<double>(n) * ms_per_tick << "\t"
+                    << median * ms_per_tick << "\t" << ticks.back() * ms_per_tick << "\n";
+            }
+        }
+        out << "odd_days\t\t" << odd << "\t\t\t\t\t\t\n";
     }
 
     // 1..31 for a day index (EU4's calendar: 365-day years, no leap days).

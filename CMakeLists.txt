@@ -68,8 +68,8 @@ sb_add_zlib(sb_zlib ${zlib_SOURCE_DIR})
 #     release changes both, on purpose, in its own pull request.
 #   - An unpacked SDK archive, or an SDK installed from a local Anvil checkout
 #     (`cmake --install <anvil build> --component sdk`): -DAnvilPlugin_DIR=<sdk>/cmake.
-set(SB_ANVIL_VERSION 1.23.0)
-set(SB_ANVIL_SDK_SHA256 f9a05d918037a2c8ada1c30d04e516f5cae7713732ba1568e5f8a0eb56d88ddd)
+set(SB_ANVIL_VERSION 1.28.0)
+set(SB_ANVIL_SDK_SHA256 5993e5b2f532808d6fa1cc520cf10bcfd8474395e77652a948027b065f11763a)
 if(AnvilPlugin_DIR)
     find_package(AnvilPlugin REQUIRED)
 else()
@@ -106,22 +106,33 @@ set(SB_SOURCES
     src/modules/never_throttle.cpp
     src/modules/modifier_merge.cpp
     src/modules/port_table.cpp
+    src/modules/trade_downstream.cpp
     src/modules/province_modifier_view.cpp
     src/modules/army_search_memo.cpp
+    src/modules/naval_bases.cpp
+    src/modules/rough_travel.cpp
     src/modules/serial_loop.cpp
     src/modules/conquer_scan.cpp
     src/modules/diplo_scan.cpp
+    src/modules/relation_month.cpp
+    src/modules/province_flag_index.cpp
+    src/modules/variable_read.cpp
     src/modules/knowledge_index.cpp
     src/modules/save_compress.cpp
     src/modules/save_compress_parallel.cpp
     src/modules/transfer_skip.cpp
     src/modules/history_add.cpp
     src/modules/fixed_read.cpp
+    src/modules/modifier_lookup.cpp
     src/modules/checksum_defer.cpp
     src/modules/tick_profile.cpp
     src/modules/army_search_profile.cpp
     src/modules/score_probe.cpp
     src/modules/monthly_probe.cpp
+    src/modules/day_clock.cpp
+    src/modules/province_loop_probe.cpp
+    src/modules/alloc_probe.cpp
+    src/modules/stat_probe.cpp
     src/modules/trigger_intern.cpp
     src/modules/verifypath_listing.cpp)
 # File version shown in the DLL's Properties, from the same version.txt.
@@ -167,7 +178,7 @@ if(SB_BUILD_TESTS)
         # /UNDEBUG: the tests use assert(), which Release would compile out.
         target_compile_options(sb_test_support PUBLIC /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
-    foreach(test file_write module_switch trigger_intern token_dict_cache metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile army_search score_probe monthly_probe modifier_merge port_table province_modifier_view army_search_memo serial_loop diplo_scan knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch)
+    foreach(test file_write module_switch trigger_intern token_dict_cache metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile day_kind province_loop army_search score_probe monthly_probe modifier_merge modifier_lookup port_table trade_downstream province_modifier_view army_search_memo naval_bases serial_loop diplo_scan relation_month knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read rough_travel)
         add_executable(test_${test} tests/test_${test}.cpp)
         target_link_libraries(test_${test} PRIVATE sb_test_support)
         add_test(NAME ${test} COMMAND test_${test})

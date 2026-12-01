@@ -4,7 +4,7 @@ version = "2.2.0"
 authors = ["Happy Dwarf Team"]
 description = "Faster Europa Universalis IV start-up, simulation and saves, with no change to game files or rules."
 api = 2
-anvil = ">=1.23.0"   # module groups, settings of modules, [retired.*] (ADR 0013): an older Anvil refuses them
+anvil = ">=1.28.0"   # more than 32 modules (1.28); module groups, settings of modules, [retired.*] (ADR 0013)
 entry = "bellows.dll"
 # Early: mimalloc must replace the heap imports before the game's C runtime
 # allocates, and the warm-up threads must run ahead of the game.
@@ -213,6 +213,30 @@ default = false
 id = "diplo_scan"
 name = "Diplomacy change scan"
 description = "Prototype: skips a country's daily diplomacy change check when nothing in it changed. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "relation_month"
+name = "Monthly relation updates"
+description = "Prototype: skips the monthly relation updates that would change nothing. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "province_flag_index"
+name = "Province flag index"
+description = "Prototype: province walks led by a flag test visit only the provinces that may hold it. Same results."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "variable_read"
+name = "Script variable read"
+description = "Prototype: reads a script variable for a scope without the game's two heap allocations per read. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false

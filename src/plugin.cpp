@@ -106,7 +106,7 @@ Module Profile(const char* name, bool (*install)(anvil::Host&, sb::Mode), const 
     return {name, install, &setting, true};
 }
 
-// The handle of a module of [[modules]], or none when the core keeps it off. anvil = ">=1.23.0" means
+// The handle of a module of [[modules]], or none when the core keeps it off. anvil = ">=1.28.0" means
 // the host always has modules; an error (a plugin.toml out of step with plugin.cpp, which
 // tests/test_module_switch.cpp checks) keeps the module off.
 std::optional<anvil::Host> ModuleHandle(anvil::Host& host, const char* name) {
@@ -163,6 +163,13 @@ struct Bellows : anvil::Plugin {
             Feature("conquer_scan", sb::InstallConquerScan, &cfg::conquer_scan_check),
             // prototype, off by default: hooks the entries of 0x2EE070 and 0xF01DC0.
             Feature("diplo_scan", sb::InstallDiploScan, &cfg::diplo_scan_check),
+            // prototype, off by default: runs both relation loops of 0x2F36C0 in its own copies
+            // (block replacements at 0x2F3F20 and 0x2F40B4).
+            Feature("relation_month", sb::InstallRelationMonth, &cfg::relation_month_check),
+            // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x7371F0 and 0x737390.
+            Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
+            // prototype, off by default: hooks the entry of 0xD7CE90.
+            Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
@@ -177,6 +184,10 @@ struct Bellows : anvil::Plugin {
             Profile("army_search_profile", sb::InstallArmySearchProfile, cfg::army_search_profile),
             Profile("score_probe", sb::InstallScoreProbe, cfg::score_probe),
             Profile("monthly_probe", sb::InstallMonthlyProbe, cfg::monthly_probe),
+            Profile("province_loop_probe", sb::InstallProvinceLoopProbe, cfg::province_loop_probe),
+            // its heap import links sit inside mimalloc's (Diagnostics comes after mimalloc in plugin.toml).
+            Profile("alloc_probe", sb::InstallAllocProbe, cfg::alloc_probe),
+            Profile("stat_probe", sb::InstallStatProbe, cfg::stat_probe),
         };
         std::vector<const char*> names;
         for (const auto& m : modules) names.push_back(m.name);
@@ -229,6 +240,7 @@ struct Bellows : anvil::Plugin {
             verifyPathSession = false;
         }
         sb::SetVerifyPathSession(verifyPathSession);
+        sb::SetModifierLookup(cfg::modifier_value_scan.get());
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
                                     : diagnostics && cfg::save_compress_check.get() ? 2
@@ -269,6 +281,8 @@ struct Bellows : anvil::Plugin {
             sb::NoteRangeWitnessSession();
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
+            sb::NoteProvinceFlagIndexSession();
+            sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
         });
         // A frame also collects once enough was freed (a counter read otherwise), for a load without a session

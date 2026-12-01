@@ -18,8 +18,9 @@ Players can also subscribe on the
 [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3823747170).
 The team's other tools for EU4 are on [happydwarf.dev](https://happydwarf.dev/).
 
-Bellows needs **Anvil 1.23 or newer** (each feature is an Anvil module with its own switch, see
-[Settings](#settings); Bellows 1.8 runs on Anvil 1.7 to 1.22) and EU4 1.37.5 (Steam, Windows
+Bellows needs **Anvil 1.28 or newer** (each feature is an Anvil module with its own switch, see
+[Settings](#settings), and Bellows has more than the 32 modules older Anvil allows; Bellows 2.x runs on Anvil
+1.23 or newer, Bellows 1.8 on Anvil 1.7 to 1.22) and EU4 1.37.5 (Steam, Windows
 64-bit), 1.37.5.2 or 1.37.5.0 (GOG, Windows 64-bit). Anvil checks every game address against `eu4.exe`
 before it loads Bellows ([`plugin/symbols.toml`](plugin/symbols.toml),
 [design §6d](docs/design.md#6d-the-gog-build-13752-d)). On another build, or on
@@ -365,8 +366,11 @@ says in the Manager is one sentence; the details are here.
 | **Port table** (`port_table`) | **On by default since 1.4.** Rebuilds a country's table of the nearest port from one list of its ports instead of walking its provinces and relations again for every province of the map; the table and the distances stay the game's. Its check runs the game's function and compares every cell; without it the module does that for every 32nd rebuild (3 and 5 times in the lab's years of 1720 and 1821, which had 118 and 187 rebuilds) and goes back to the game's function after a mismatch. Lab: 1,961 rebuilds compared on saves of 1720 and 1821, two Anbennar saves and the GOG build, 0 differences; by the module's clocks a year of 1821 spends 2.0 s in the table instead of 3.1 s. See [A year at speed 5](#a-year-at-speed-5) |
 | **Province modifier view** (`province_modifier_view`) | **On by default since 1.4.** Reads one value from a province's modifiers in place instead of copying the whole list first (the daily knowledge refresh of every country does this for each province it owns): the same value as the game's code. Its check runs the game's copy and compares. See [A year at speed 5](#a-year-at-speed-5) |
 | **AI army search memo** (`army_search_memo`) | **On by default since 1.4.** In the AI's daily search for each army, in a path search and when a unit's moves from a province are listed, works out once whether modifier `0xE0` lets the army ignore forts' zones of control and what its speed modifier is, instead of for every move (each of these builds a modifier list from the army's regiments): the same answers. Its check runs the game's check for every move and compares. Lab: 183 million answers compared with the game's on the 1719 save and an 1821 save, 0 differences; 99.6–99.8% of the checks answered from the memo. See [A year at speed 5](#a-year-at-speed-5) |
-| **AI conquest list scan** (`conquer_scan`) | **Since 2.2. Prototype, off by default; no SIMULATION series yet.** Turn it on under Bellows on the **Plugins** page of Anvil Manager, or with `enabled_modules = ["bellows.conquer_scan"]` in `anvil.toml`. Builds the AI's daily list of provinces worth conquering from the land provinces only (the game's answer for the others is always 0), either on one thread or on the game's worker pool, whichever has been cheaper lately: the same list. Its check runs the game's loop and both ways, compares the lists and times all three. Lab, by the module's clocks: on Anbennar about 1 s less a game year from 11.11.1444 to 1.3.1447 (the list took about 300 µs instead of about 490 µs, 5,300 times a year), more in the first months, which rebuild it more often (2.6 s a year's rate from 11.11.1444 to 1.3.1445); on the base game, which rebuilds it rarely, the pool way takes about the game's time |
+| **AI conquest list scan** (`conquer_scan`) | **Since 2.2. Prototype, off by default; no SIMULATION series yet.** Turn it on under Bellows on the **Plugins** page of Anvil Manager, or with `enabled_modules = ["bellows.conquer_scan"]` in `anvil.toml`. Builds the AI's daily list of provinces worth conquering without the provinces the game's first tests answer with 0 (sea, no controller area, the country's own, undiscovered), and skips the list of a free city that is not militarist, which is always empty; the rest runs either on one thread or on the game's worker pool, whichever has been cheaper lately: the same list. Its check runs the game's loop and both ways, compares the lists and times all three. Lab, by the module's clocks: on Anbennar about 1 s less a game year from 11.11.1444 to 1.3.1447 (the list took about 300 µs instead of about 490 µs, 5,300 times a year); leaving out those provinces and lists took it to about 180 µs (about 0.55 s less a year, 0 differences when every list was checked); on the base game, which rebuilds it rarely, the pool way takes about the game's time. Days/s stayed within the runs' spread |
 | **Diplomacy change scan** (`diplo_scan`) | **Since 2.2. Prototype, off by default; no SIMULATION series yet.** Turn it on under Bellows on the **Plugins** page of Anvil Manager, or with `enabled_modules = ["bellows.diplo_scan"]` in `anvil.toml`. Every day the game reads the "changed" mark of each of a country's diplomatic relations, one per tag (about 1,900 on Anbennar), to clear the few that are set. Every change of a relation also marks its country, so the module skips the countries that are not marked; it keeps the marks the diplomacy view reads and gives each back when the view asks. Its check counts the set marks of every skipped country and times the game's scan of it |
+| **Monthly relation updates** (`relation_month`) | **Since 2.3. Prototype, off by default: on Anbennar the 1st of each month is about 3 % faster, too little to show in days per second.** Turn it on under Bellows on the **Plugins** page of Anvil Manager, or with `enabled_modules = ["bellows.relation_month"]` in `anvil.toml`. Every month each country walks its relations, one per tag, and for each calls the truce update, the spy network decay and the expiry of timed opinions; a living country also checks, for every other country, the end of war reparations and of casus belli. For most pairs none of these calls changes anything. The module runs both walks itself, in the game's order and with every call that can change something, and leaves out a call only when the game's own tests on the same fields would return without a write. Its check makes every call as well and counts the calls that wrote anything |
+| **Province flag index** (`province_flag_index`) | **Prototype, off by default; no SIMULATION series yet.** Turn it on under Bellows on the **Plugins** page of Anvil Manager, or with `enabled_modules = ["bellows.province_flag_index"]` in `anvil.toml`. An `every_province` or `any_province` whose limit starts with `has_province_flag = <name>` makes the game test every province of the map (4,000 and more in big mods) for the flag. The module keeps, per flag, the set of provinces that may hold it and visits only those, in the game's order; each visited province still runs the game's limit and body, so the effects, their order and the result are the game's. Mods that recalculate a value over the map with such walks every month spend most of that month in them. Its check visits every province as the game does and counts the ones the index would have skipped |
+| **Script variable read** (`variable_read`) | **Prototype, off by default.** Turn it on under Bellows on the **Plugins** page of Anvil Manager, or with `enabled_modules = ["bellows.variable_read"]` in `anvil.toml`. Reads a province's or country's script variable for a scope (`check_variable`, `is_variable_equal`, `which = <variable>`) without the two small heap lists the game builds for every read; the lookup itself stays the game's. Its check runs the game's read every time and compares. Matters for mods that script with variables at scale (MEIOU and Taxes: thousands per province); the base game barely uses them. Lab, MEIOU and Taxes 1.1.1360 for a game year, three runs a setting: the 2 January pulse 12.7 → 8.3 s, 1 February 4.6 → 4.2 s |
 | **Knowledge refresh index** (`knowledge_index`) | **Prototype, off by default; no SIMULATION series yet.** Turn it on under Bellows on the **Plugins** page of Anvil Manager, or with `enabled_modules = ["bellows.knowledge_index"]` in `anvil.toml`. A country's refresh of what it knows of each other country walks every province of that country to find a shared culture group, a core, a claim and a colonial claim. The module answers these four from the country's own lists of cores and claims (each entry confirmed by the province), a culture-group index rebuilt every day, after a culture or owner change, a tag switch and a save load, and the neighbours of its own and its subjects' provinces; it also skips the rest of a pair's update when every branch of it would do nothing, and runs such pairs in a row in one place instead of stopping at each. Countries with a papal colonial grant, a nested refresh and a refresh during a province change, a save load or the game's setup go to the game. Its check runs the game's walk and pair update as well and compares the four bits, the relation rows and, every 8th time, both countries whole; in `on` every 256th refresh is checked, and a difference leaves every walk or pair update to the game |
 
 ### Saving
@@ -380,20 +384,23 @@ says in the Manager is one sentence; the details are here.
 
 | Module | What it does |
 | --- | --- |
-| **Diagnostics** (`diagnostics`) | Off by default. The lab's tools, as settings of this module: seven timing profiles and a "Check: ..." for each feature that has one (see [Diagnostics](#diagnostics)). With it off, none of their code runs |
+| **Diagnostics** (`diagnostics`) | Off by default. The lab's tools, as settings of this module: ten profiles and probes and a "Check: ..." for each feature that has one (see [Diagnostics](#diagnostics)). With it off, none of their code runs |
 
 ### Diagnostics
 
 The Diagnostics module (off by default) holds the lab's tools. Its settings, each off until you
 choose it:
 
-- seven profiles: `zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile` (time of
+- ten profiles and probes: `zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile` (time of
   each stage of the daily, monthly and yearly tick per game day), `army_search_profile` (calls,
   time and repeated answers of the AI army search), `score_probe` (how often the inputs of the AI
   search's scoring functions repeat within a game day), `monthly_probe` (time of the monthly tick's
-  loops, modifier merges and random draws per context);
+  loops, modifier merges and random draws per context, and the modifier and estate recalculations per
+  call site and day class), `province_loop_probe` (provinces walked and passed by the script loops over
+  provinces, and the provinces' flag counts), `alloc_probe` (heap calls per day class, thread and size),
+  `stat_probe` (file attribute queries that still reach the system, by caller);
 - under Advanced, a check for each feature that had a `verify` mode in 1.x and for
-  `conquer_scan` and `diplo_scan` (new in 2.2) and `knowledge_index`, `<module>_check`
+  `conquer_scan` and `diplo_scan` (new in 2.2), `relation_month` (new in 2.3), `province_flag_index`, `variable_read` and `knowledge_index`, `<module>_check`
   ("Check: <name>"): the module runs the game's own code as well and counts differences.
   `mimalloc`, `open_warmup`, `verifypath_session`, `frame_pacing` and `never_throttle` have none. A check runs
   while Diagnostics and its module are on. It makes the module slower.
@@ -527,12 +534,12 @@ From 2.0 on, every 2.x release keeps these as they are, so a
 - the id of every module (`bellows.<module>` in `anvil.toml`);
 - `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_interval_ms`,
   `frame_pacing_input` and `save_compress_threads`, with their ranges and values;
-- the oldest Anvil Bellows needs (Anvil 1.23).
+- the oldest Anvil Bellows needs (Anvil 1.28).
 
 A release that renames or removes one of these, gives a value another
 meaning or needs a newer Anvil is a new major version. 2.0 made each module's switch the only
-one, retired the module settings of 1.x (Anvil carries their `off` over once) and needs
-Anvil 1.23. A module's default may still change in
+one, retired the module settings of 1.x (Anvil carries their `off` over once) and needed
+Anvil 1.23; 3.0 needs Anvil 1.28, the first that loads more than 32 modules. A module's default may still change in
 a minor release, after the checks in [docs/release-gate.md](docs/release-gate.md);
 the changelog says so. Not covered: the Diagnostics module's settings (the profiles and the
 checks), which are lab tools, and the wording of the
@@ -598,7 +605,7 @@ release.
 
 ## Install / uninstall
 
-[Install Anvil](https://anvil.happydwarf.dev/docs/install/) 1.23 or newer first. It
+[Install Anvil](https://anvil.happydwarf.dev/docs/install/) 1.28 or newer first. It
 includes the `anvil-game` plugin Bellows needs. Then
 [install the plugin](https://anvil.happydwarf.dev/docs/install-plugins/) one of
 these ways:
@@ -638,7 +645,7 @@ cmake --install build --config Release --component plugin --prefix dist
 
 The plugin folder as Anvil loads it is `build/plugin/bellows/`. The Anvil SDK
 (the `AnvilPlugin` CMake package, its headers and `anvil.exe`) is the SDK
-archive of the Anvil release `SB_ANVIL_VERSION` in `CMakeLists.txt` (1.23.0),
+archive of the Anvil release `SB_ANVIL_VERSION` in `CMakeLists.txt` (1.28.0),
 downloaded by the first configure and checked against its SHA-256. Use an
 unpacked SDK archive, or one installed from a local Anvil checkout, with
 `-DAnvilPlugin_DIR=<sdk>/cmake`. After changing

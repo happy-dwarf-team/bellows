@@ -6,7 +6,7 @@ Bellows makes EU4 reach the main menu much sooner and lets the years pass more t
 
 ![](https://anvil.happydwarf.dev/workshop/bellows-steps.png)
 
-Get Anvil Manager from [anvil.happydwarf.dev](https://anvil.happydwarf.dev/). Bellows needs Anvil 1.23 or newer (take the latest) and EU4 1.37.5 (Steam; GOG's 1.37.5.2 and 1.37.5.0 too, see the FAQ). If Windows warns about Anvil Manager, choose **More info**, then **Run anyway**. On any other version Bellows politely stays out of the way.
+Get Anvil Manager from [anvil.happydwarf.dev](https://anvil.happydwarf.dev/). Bellows needs Anvil 1.28 or newer (take the latest) and EU4 1.37.5 (Steam; GOG's 1.37.5.2 and 1.37.5.0 too, see the FAQ). If Windows warns about Anvil Manager, choose **More info**, then **Run anyway**. On any other version Bellows politely stays out of the way.
 
 ![](https://anvil.happydwarf.dev/workshop/bellows-tiles-title.png)
 
