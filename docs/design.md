@@ -668,6 +668,28 @@ absent id in a list of 256 entries took 125 ns in the game's code and 39 ns with
 cache), lists up to 4 entries the same. What the game's lists hold, and so the gain in a year, is what the
 in-game `"verify"` run measures.
 
+**Dense into dense (prototype, draft).** A country's full modifier calculation (`0x327DC0`, through its pass
+`0x93D130` and the contributor at `0x932EA0`) adds every owned province's whole modifier list to the
+country's at `0x932F35`: both lists are dense, so each call walks the source's 0x286 static slots (each
+holding its own id or the placeholder `0x286`) with a compare and a branch per slot, plus any dynamic ids
+after them. In the lab's sampled profiles of the base game this call site was about 40% of the time in
+`0x327DC0`, and the module's own scan-work count added another pass over the source to each of these
+calls. With `modifier_merge_dense` on, the hook sends every call with a dense source of at least 0x286
+entries, no negative id and a dense destination whose buffer holds the static slots to
+`MergeDense` (`modifier_merge_core.hpp`): eight source entries per SSE2 step when each of their ids is its
+own slot or the placeholder (in-place adds and id writes, as the game does them), and the game's loop body,
+in order, for any other entry. A scan for a dynamic id is the game's first-match scan, eight entries per
+step, and starts at slot 0x286 once the destination has at least 0x286 entries and no dynamic id in a
+static slot (from then on in-place writes store static ids and appends land past 0x286). Same entries,
+order, values, count, capacity and growth sequence; the test compares it with `MergeReference` on 6,000
+random dense merges (placeholders, stray ids in static slots, dynamic tails, short destinations, full
+buffers, wrapping values). It shares the module's switch, check and counters (`dense*` columns of
+`modifier_merge.tsv`).
+
+Lab, offline: 400 province-like sources into one country-like list, warm cache, `MergeReference` against
+`MergeDense`: 2.0–2.7x faster when 95% of the slots are placeholders and 0–4 ids are dynamic, 4.9–6.4x with
+30–70% of the slots set or 20 dynamic ids. It is off by default until an in-game `"verify"` run and a timing series.
+
 ### army_search_memo (simulation)
 
 `0xD45250` asks `0xD40AE0(army, 0xE0, 0)` for every move it checks, and `0x1A6800` asks `0xD40790(army, 0xFB)` for every

@@ -153,3 +153,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "Automatic picks the profile for the enabled mods; changing any option switches to Custom." = "Automatique choisit le profil selon les mods activés ; modifier une option passe à Personnalisé."
 "Default" = "Par défaut"
 "M&T 3.0" = "M&T 3.0"
+"Prototype: dense modifier merge" = "Prototype : fusion dense des modificateurs"
+"Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values." = "Prototype : additionne des listes entières de modificateurs huit entrées à la fois (provinces vers leur pays). Mêmes valeurs."

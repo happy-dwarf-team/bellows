@@ -153,3 +153,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "Automatic picks the profile for the enabled mods; changing any option switches to Custom." = "自動は有効な MOD に合うプロファイルを選びます。設定を変更するとカスタムになります。"
 "Default" = "既定"
 "M&T 3.0" = "M&T 3.0"
+"Prototype: dense modifier merge" = "試作: 密な修正値リストの統合"
+"Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values." = "試作: 修正値リスト全体を8項目ずつ加算します(州から所属国へ)。値は同じです。"

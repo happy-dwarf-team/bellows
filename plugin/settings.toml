@@ -57,6 +57,14 @@ description = "Prototype: reads one value of a modifier list eight entries at a 
 module = "modifier_merge"
 restart = true
 
+[setting.modifier_merge_dense]
+type = "bool"
+default = false
+label = "Prototype: dense modifier merge"
+description = "Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values."
+module = "modifier_merge"
+restart = true
+
 [setting.save_compress_threads]
 type = "bool"
 default = false
