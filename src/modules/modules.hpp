@@ -27,6 +27,8 @@ void SetRamPrefetchBudget(std::uint64_t megabytes);  // before InstallRamPrefetc
 bool InstallZipProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallTokenDictProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallTokenDictCache(anvil::Host& host, Mode mode);
+bool TextLexerAvailable(anvil::Host& host);  // Anvil 1.28.0 or newer: innermost hooks
+bool InstallTextLexer(anvil::Host& host, Mode mode);
 bool InstallLocIndex(anvil::Host& host, Mode mode);
 bool InstallRangeProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallRangeWitness(anvil::Host& host, Mode mode);
@@ -49,6 +51,8 @@ void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
+bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
+void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: the indexes are rebuilt
 bool InstallPopsPacing(anvil::Host& host, Mode mode);
 void NotePopsSession(bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallNeverThrottle(anvil::Host& host, Mode mode);
@@ -117,6 +121,7 @@ void ReportRamPrefetch();
 void ReportZipProfile();
 void ReportTokenDictProfile();
 void ReportTokenDictCache();
+void ReportTextLexer();  // at ready and after each save read (the module stays on)
 void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();

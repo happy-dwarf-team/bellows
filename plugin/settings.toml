@@ -241,6 +241,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.text_lexer_check]
+type = "bool"
+default = false
+label = "Check: Script reader"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.loc_index_check]
 type = "bool"
 default = false
@@ -371,6 +380,15 @@ restart = true
 type = "bool"
 default = false
 label = "Check: Script variable read"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.knowledge_index_check]
+type = "bool"
+default = false
+label = "Check: Knowledge refresh index"
 description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true
