@@ -37,6 +37,7 @@ bool InstallModifierMerge(anvil::Host& host, Mode mode);
 void SetModifierLookup(bool on);  // modifier_value_scan: whether InstallModifierMerge also installs the value lookup
 bool InstallModifierLookup(anvil::Host& host, Mode mode);  // by InstallModifierMerge
 bool InstallPortTable(anvil::Host& host, Mode mode);
+bool InstallTradeDownstream(anvil::Host& host, Mode mode);  // by InstallPortTable
 bool InstallProvinceModifierView(anvil::Host& host, Mode mode);
 bool InstallArmySearchMemo(anvil::Host& host, Mode mode);
 bool InstallNavalBases(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
@@ -122,6 +123,7 @@ void ReportRangeWitness();
 void ReportModifierMerge();
 void ReportModifierLookup();
 void ReportPortTable();
+void ReportTradeDownstream();  // by ReportPortTable
 void ReportProvinceModifierView();
 void ReportArmySearchMemo();
 void ReportNavalBases();  // from ReportArmySearchMemo

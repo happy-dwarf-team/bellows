@@ -100,6 +100,10 @@ cases, a grid of number shapes, random texts and the number tokens of saves.
 `SB_FIXED_READ_CORPUS` is a different file, a plain list of tokens, and
 prints how many of them the module answers and the time per token.
 
+`test_trade_downstream` does the same with `BELLOWS_TRADE_DOWNSTREAM_CORPUS`:
+the game's own answers of `0xB5BD90` on the base game's trade graph and on
+generated acyclic graphs.
+
 `test_modifier_lookup` does the same with `BELLOWS_MODIFIER_VALUE_CORPUS`:
 the game's own answers of `0x8E6BD0` on generated modifier lists.
 
