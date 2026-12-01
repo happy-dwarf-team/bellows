@@ -40,7 +40,9 @@
 // in an arena whose space after it was reserved but not committed, so the
 // same read faulted (the lab reproduced both). Large blocks are few, and
 // mimalloc's gain is in the many small ones, so they keep the layout the game
-// has without Bellows.
+// has without Bellows. The limit is 64 KiB: with blocks from there to 1 MiB
+// in mimalloc, the lab measured 80-160 MB more process commit at a loaded
+// save (by mod set) than with them in the Windows heap.
 #include "modules.hpp"
 
 #include <mimalloc.h>
@@ -54,7 +56,7 @@ constexpr std::size_t kMinRequest = 16;
 // The flag of a slack of 128 bytes or more, stored as 8 bytes: it sets the last byte's top bit.
 constexpr std::uint64_t kLongSlack = std::uint64_t{1} << 63;
 // Blocks of this size and more stay in the Windows heap (see the top of the file).
-constexpr std::size_t kLargeBlock = std::size_t{1} << 20;
+constexpr std::size_t kLargeBlock = std::size_t{64} << 10;
 
 using HeapAllocFn = LPVOID(WINAPI*)(HANDLE, DWORD, SIZE_T);
 using HeapFreeFn = BOOL(WINAPI*)(HANDLE, DWORD, LPVOID);

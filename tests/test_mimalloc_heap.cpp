@@ -175,10 +175,10 @@ void WholeSessionMode() {
     assert(EU4SB_MimallocStats.misses == misses + 1);
 }
 
-// Blocks of 1 MiB and more stay in the Windows heap in both modes (anvil#426: the game reads past
+// Blocks of 64 KiB and more stay in the Windows heap in both modes (anvil#426: the game reads past
 // the end of its province array, which must not end where mimalloc's committed memory ends).
 void LargeBlocks() {
-    constexpr std::size_t kLarge = std::size_t{1} << 20;
+    constexpr std::size_t kLarge = std::size_t{64} << 10;
     sb::g_gameReady = 0;
     sb::InitMimallocForTest(sb::Mode::Startup);
     const LONG64 large = EU4SB_MimallocStats.duplicateKeys;
@@ -251,23 +251,22 @@ void SlackSizes() {
     const LONG64 mismatches = EU4SB_MimallocStats.mismatches;
     std::vector<std::size_t> sizes;
     for (std::size_t s = 0; s <= 4096; ++s) sizes.push_back(s);
-    for (std::size_t s = 4096; s < (std::size_t{1} << 20); s = s * 9 / 8 + 7) {
+    for (std::size_t s = 4096; s < (std::size_t{64} << 10); s = s * 9 / 8 + 7) {
         sizes.push_back(s - 1);
         sizes.push_back(s);
         sizes.push_back(mi_good_size(s));      // fills its bin
         sizes.push_back(mi_good_size(s) - 1);  // one byte of slack
     }
     for (const std::size_t size : sizes) {
-        if (size >= (std::size_t{1} << 20)) continue;
+        if (size >= (std::size_t{64} << 10)) continue;  // the Windows heap's (LargeBlocks)
         auto* p = static_cast<unsigned char*>(SB_HeapAlloc(kHeap, size % 3 ? 0 : HEAP_ZERO_MEMORY, size));
         assert(p != nullptr && Owned(p));
         if (size % 3 == 0) assert(All(p, 0, size, 0));
         for (std::size_t i = 0; i < size; ++i) p[i] = 0xFF;  // the game's bytes never hold the slack
         assert(SB_HeapSize(kHeap, 0, p) == size);
-        // Binned sizes take their bin; mimalloc rounds its huge blocks (512 KiB and more) to 64 KiB instead.
+        // Each size takes its bin, or the next one for a size that fills its bin.
         const std::size_t bin = mi_good_size(size < 16 ? 16 : size);
-        assert(mi_usable_size(p) > size);
-        if (size < (std::size_t{1} << 19)) assert(mi_usable_size(p) == (bin > size ? bin : mi_good_size(size + 1)));
+        assert(mi_usable_size(p) == (bin > size ? bin : mi_good_size(size + 1)));
         assert(SB_HeapFree(kHeap, 0, p));
     }
     // The header this replaces put a 24-byte request in the 48-byte bin; now it takes 32 bytes.
@@ -276,17 +275,17 @@ void SlackSizes() {
     assert(SB_HeapFree(kHeap, 0, small));
 
     // Reallocs: shrink in place (long slack), grow in place, grow and move, with and without zeroing.
-    auto* p = static_cast<unsigned char*>(SB_HeapAlloc(kHeap, 0, 300000));
-    for (std::size_t i = 0; i < 300000; ++i) p[i] = static_cast<unsigned char>(i);
-    p = static_cast<unsigned char*>(SB_HeapReAlloc(kHeap, 0, p, 200000));
-    assert(p != nullptr && SB_HeapSize(kHeap, 0, p) == 200000);
-    for (std::size_t i = 0; i < 200000; ++i) assert(p[i] == static_cast<unsigned char>(i));
+    auto* p = static_cast<unsigned char*>(SB_HeapAlloc(kHeap, 0, 60000));
+    for (std::size_t i = 0; i < 60000; ++i) p[i] = static_cast<unsigned char>(i);
+    p = static_cast<unsigned char*>(SB_HeapReAlloc(kHeap, 0, p, 20000));
+    assert(p != nullptr && Owned(p) && SB_HeapSize(kHeap, 0, p) == 20000);
+    for (std::size_t i = 0; i < 20000; ++i) assert(p[i] == static_cast<unsigned char>(i));
     const std::size_t usable = mi_usable_size(p);
     p = static_cast<unsigned char*>(SB_HeapReAlloc(kHeap, HEAP_ZERO_MEMORY, p, usable - 1));
-    assert(p != nullptr && SB_HeapSize(kHeap, 0, p) == usable - 1 && All(p, 200000, usable - 1, 0));
+    assert(p != nullptr && SB_HeapSize(kHeap, 0, p) == usable - 1 && All(p, 20000, usable - 1, 0));
     p = static_cast<unsigned char*>(SB_HeapReAlloc(kHeap, HEAP_ZERO_MEMORY, p, usable));
-    assert(p != nullptr && SB_HeapSize(kHeap, 0, p) == usable && All(p, 200000, usable, 0));
-    for (std::size_t i = 0; i < 200000; ++i) assert(p[i] == static_cast<unsigned char>(i));
+    assert(p != nullptr && SB_HeapSize(kHeap, 0, p) == usable && All(p, 20000, usable, 0));
+    for (std::size_t i = 0; i < 20000; ++i) assert(p[i] == static_cast<unsigned char>(i));
     assert(SB_HeapFree(kHeap, 0, p));
     assert(EU4SB_MimallocStats.mismatches == mismatches);
 }

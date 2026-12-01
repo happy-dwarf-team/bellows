@@ -2178,4 +2178,6 @@ was not found. The question and the series:
   committed block and the event passed. Since then a block of 1 MiB or more,
   or a realloc to that size, goes to the Windows heap, so such tables keep the
   layout they have without Bellows. A read past a table can still fault there,
-  as it can without Bellows.
+  as it can without Bellows. The limit is now 64 KiB: with blocks from 64 KiB
+  to 1 MiB in mimalloc, the lab measured 80-160 MB more process commit at a
+  loaded save (by mod set) than with them in the Windows heap.
