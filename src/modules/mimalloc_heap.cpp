@@ -75,8 +75,9 @@ inline bool Switched() noexcept { return g_startupOnly && sb::ReadyReached(); }
 constexpr LONG64 kCollectAfterBytes = 64ll << 20;
 volatile LONG64 g_freedSinceCollect = 0;
 
-inline void CountFreed(std::size_t bytes) noexcept {
-    if (Switched()) InterlockedExchangeAdd64(&g_freedSinceCollect, static_cast<LONG64>(bytes));
+// Counts an owned block about to be freed (its usable size, read only after the switch).
+inline void CountFreed(const void* block) noexcept {
+    if (Switched()) InterlockedExchangeAdd64(&g_freedSinceCollect, static_cast<LONG64>(mi_usable_size(block)));
 }
 
 inline bool Owned(const void* pointer) noexcept { return pointer != nullptr && mi_is_in_heap_region(pointer); }
@@ -154,7 +155,7 @@ extern "C" LPVOID WINAPI SB_HeapAlloc(HANDLE heap, DWORD flags, SIZE_T size) {
 
 extern "C" BOOL WINAPI SB_HeapFree(HANDLE heap, DWORD flags, LPVOID pointer) {
     if (pointer != nullptr && heap == g_processHeap && Owned(pointer)) {
-        CountFreed(mi_usable_size(pointer));
+        CountFreed(pointer);
         mi_free(pointer);
         return TRUE;
     }
@@ -178,7 +179,7 @@ extern "C" LPVOID WINAPI SB_HeapReAlloc(HANDLE heap, DWORD flags, LPVOID pointer
                 return nullptr;  // like HeapReAlloc: the old block stays valid
             }
             std::memcpy(moved, pointer, old < size ? old : size);
-            CountFreed(usable);
+            CountFreed(pointer);
             mi_free(pointer);
             return moved;
         }
