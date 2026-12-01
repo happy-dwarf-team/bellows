@@ -54,6 +54,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"zip_profile report", sb::ReportZipProfile},
         {"token_dict_profile report", sb::ReportTokenDictProfile},
         {"token_dict_cache report", sb::ReportTokenDictCache},
+        {"text_lexer report", sb::ReportTextLexer},
         {"loc_index report", sb::ReportLocIndex},
         {"range_profile report", sb::ReportRangeProfile},
         {"range_witness report", sb::ReportRangeWitness},
@@ -146,6 +147,9 @@ struct Bellows : anvil::Plugin {
             // only the cache's misses.
             Feature("token_dict_cache", sb::InstallTokenDictCache, &cfg::token_dict_cache_check),
             Profile("token_dict_profile", sb::InstallTokenDictProfile, cfg::token_dict_profile),
+            // the innermost hook of 0x170E700: other plugins' hooks there stay outside it; its keyword lookup goes
+            // through the call site that token_dict_cache redirects.
+            Feature("text_lexer", sb::InstallTextLexer, &cfg::text_lexer_check),
             Feature("loc_index", sb::InstallLocIndex, &cfg::loc_index_check),
             Profile("range_profile", sb::InstallRangeProfile, cfg::range_profile),
             // range_witness answers before 0x3526B0 runs: range_profile then sees only the walks it still makes.
@@ -218,6 +222,12 @@ struct Bellows : anvil::Plugin {
             sb::Log(ANVIL_LOG_INFO, "listing_lookup: needs verifypath_listing, which is off; module off");
             lookup.mode = sb::Mode::Off;
         }
+        // text_lexer's hook must sit inside other plugins' hooks of the tokenizer: without Anvil's innermost
+        // hooks (1.28.0) the module is off, not failed.
+        if (Module& lexer = named("text_lexer"); lexer.mode != sb::Mode::Off && !sb::TextLexerAvailable(host)) {
+            sb::Log(ANVIL_LOG_INFO, "text_lexer: needs Anvil 1.28.0 or newer (innermost hooks); module off");
+            lexer.mode = sb::Mode::Off;
+        }
         // The modules the core keeps off show as "=off" in the "modules:" line below.
         if (diagnostics) sb::Log(ANVIL_LOG_INFO, "diagnostics on: the checks and profiles chosen in its settings run");
         sb::SetRamPrefetchBudget(static_cast<std::uint64_t>(cfg::ram_prefetch_budget_mb.get()));
@@ -284,6 +294,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteProvinceFlagIndexSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
+            if (!ended) sb::ReportTextLexer();  // its counters so far, a save read
         });
         // A frame also collects once enough was freed (a counter read otherwise), for a load without a session
         // event: anvil-game published none for a save loaded from the in-game menu before Anvil 1.5.2.

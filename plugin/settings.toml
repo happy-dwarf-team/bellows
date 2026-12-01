@@ -241,6 +241,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.text_lexer_check]
+type = "bool"
+default = false
+label = "Check: Script reader"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.loc_index_check]
 type = "bool"
 default = false
