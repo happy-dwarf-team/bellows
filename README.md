@@ -18,8 +18,8 @@ Players can also subscribe on the
 [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3823747170).
 The team's other tools for EU4 are on [happydwarf.dev](https://happydwarf.dev/).
 
-Bellows needs **Anvil 1.23 or newer** (each feature is an Anvil module with its own switch, see
-[Settings](#settings); Bellows 1.8 runs on Anvil 1.7 to 1.22) and EU4 1.37.5 (Steam, Windows
+Bellows needs **Anvil 1.28 or newer** (each feature is an Anvil module with its own switch, see
+[Settings](#settings); Bellows 2.x runs on Anvil 1.23 or newer, Bellows 1.8 on Anvil 1.7 to 1.22) and EU4 1.37.5 (Steam, Windows
 64-bit), 1.37.5.2 or 1.37.5.0 (GOG, Windows 64-bit). Anvil checks every game address against `eu4.exe`
 before it loads Bellows ([`plugin/symbols.toml`](plugin/symbols.toml),
 [design §6d](docs/design.md#6d-the-gog-build-13752-d)). On another build, or on
@@ -382,18 +382,21 @@ says in the Manager is one sentence; the details are here.
 
 | Module | What it does |
 | --- | --- |
-| **Diagnostics** (`diagnostics`) | Off by default. The lab's tools, as settings of this module: seven timing profiles and a "Check: ..." for each feature that has one (see [Diagnostics](#diagnostics)). With it off, none of their code runs |
+| **Diagnostics** (`diagnostics`) | Off by default. The lab's tools, as settings of this module: ten profiles and probes and a "Check: ..." for each feature that has one (see [Diagnostics](#diagnostics)). With it off, none of their code runs |
 
 ### Diagnostics
 
 The Diagnostics module (off by default) holds the lab's tools. Its settings, each off until you
 choose it:
 
-- seven profiles: `zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile` (time of
+- ten profiles and probes: `zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile` (time of
   each stage of the daily, monthly and yearly tick per game day), `army_search_profile` (calls,
   time and repeated answers of the AI army search), `score_probe` (how often the inputs of the AI
   search's scoring functions repeat within a game day), `monthly_probe` (time of the monthly tick's
-  loops, modifier merges and random draws per context);
+  loops, modifier merges and random draws per context, and the modifier and estate recalculations per
+  call site and day class), `province_loop_probe` (provinces walked and passed by the script loops over
+  provinces, and the provinces' flag counts), `alloc_probe` (heap calls per day class, thread and size),
+  `stat_probe` (file attribute queries that still reach the system, by caller);
 - under Advanced, a check for each feature that had a `verify` mode in 1.x and for
   `conquer_scan` and `diplo_scan` (new in 2.2), `relation_month` (new in 2.3), `province_flag_index` and `variable_read`, `<module>_check`
   ("Check: <name>"): the module runs the game's own code as well and counts differences.
@@ -529,12 +532,13 @@ From 2.0 on, every 2.x release keeps these as they are, so a
 - the id of every module (`bellows.<module>` in `anvil.toml`);
 - `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_interval_ms`,
   `frame_pacing_input` and `save_compress_threads`, with their ranges and values;
-- the oldest Anvil Bellows needs (Anvil 1.23).
+- the oldest Anvil Bellows needs (Anvil 1.28).
 
 A release that renames or removes one of these, gives a value another
 meaning or needs a newer Anvil is a new major version. 2.0 made each module's switch the only
 one, retired the module settings of 1.x (Anvil carries their `off` over once) and needs
-Anvil 1.23. A module's default may still change in
+Anvil 1.23. 3.0 needs Anvil 1.28, which takes more than 32 modules and innermost function
+hooks; its modules, settings and values are those of 2.x. A module's default may still change in
 a minor release, after the checks in [docs/release-gate.md](docs/release-gate.md);
 the changelog says so. Not covered: the Diagnostics module's settings (the profiles and the
 checks), which are lab tools, and the wording of the
@@ -600,7 +604,7 @@ release.
 
 ## Install / uninstall
 
-[Install Anvil](https://anvil.happydwarf.dev/docs/install/) 1.23 or newer first. It
+[Install Anvil](https://anvil.happydwarf.dev/docs/install/) 1.28 or newer first. It
 includes the `anvil-game` plugin Bellows needs. Then
 [install the plugin](https://anvil.happydwarf.dev/docs/install-plugins/) one of
 these ways:
@@ -640,7 +644,7 @@ cmake --install build --config Release --component plugin --prefix dist
 
 The plugin folder as Anvil loads it is `build/plugin/bellows/`. The Anvil SDK
 (the `AnvilPlugin` CMake package, its headers and `anvil.exe`) is the SDK
-archive of the Anvil release `SB_ANVIL_VERSION` in `CMakeLists.txt` (1.23.0),
+archive of the Anvil release `SB_ANVIL_VERSION` in `CMakeLists.txt` (1.28.0),
 downloaded by the first configure and checked against its SHA-256. Use an
 unpacked SDK archive, or one installed from a local Anvil checkout, with
 `-DAnvilPlugin_DIR=<sdk>/cmake`. After changing

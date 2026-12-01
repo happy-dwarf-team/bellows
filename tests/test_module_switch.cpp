@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the README's order
-    assert(declared.size() == 33 && declared.size() <= 64);  // Anvil's limit: 64 modules (32 up to 1.27)
+    assert(declared.size() == 33 && declared.size() <= 128);  // Anvil's limit: 128 modules since 1.28.0 (32 before)
     assert(declared.at("diagnostics") == false);
 
     // Every setting belongs to a declared module and repeats no switch (ADR 0013, point 5).

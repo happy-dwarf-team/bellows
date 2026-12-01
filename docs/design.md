@@ -54,7 +54,7 @@ results per module and release.
 
 Diagnostics, off by default and meant for the lab (`zip_profile`,
 `token_dict_profile`, `range_profile`, `tick_profile`, `army_search_profile`,
-`score_probe`, `monthly_probe`), are shipped as settings; their output files
+`score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`), are shipped as settings; their output files
 and counters may change in any release. The lab's deeper tools (`file_trace`,
 deep API counters, heap sampling) are not shipped.
 
@@ -573,6 +573,34 @@ table and a country that has nothing to fill in go to the game's function.
 compares every cell; `"on"` does that for every 32nd rebuild and goes back to
 the game's function for good after a mismatch. `port_table.tsv` has the counters.
 
+**Trade-node downstream test (prototype, draft).** `port_table`'s switch also
+hooks `0xB5BD90`, which answers whether trade node B is node A or lies
+downstream of it (callers: the AI's merchant placement and the best trade
+capital). The game walks A's outgoing links depth first with no visited set,
+so a node reachable along several paths is walked once per path: under the
+lab's CPU emulator one call on the base game's graph (80 nodes, 159 links)
+takes ~130,000 instructions on average over all ordered pairs and up to
+~4.4 million. `trade_downstream_core.hpp` walks the same links of the live
+graph in the same order (manager `+0x18`, count `+0x24`, node stride `0x138`,
+definition `+0xA8`, outgoing records `+0x98..+0xA0` of `0x78` bytes, target
+index at `+0x30 -> +0xD8`) but enters each node once, with per-thread stamps:
+a node it finished holds neither B nor a way out of the walk, so walking it
+again, as the game does, returns false as well. Nothing is kept between calls,
+so no change of the graph can leave it stale; a random New World, for one,
+rewrites the links of the base game's definitions in place (`0x8BD6D0`). It
+leaves to the game's function a link back to a node on the walk's path (a
+cycle: the game's walk would not end), a link to an index outside
+`1..count-1` met before B (the null node, whose links it does not read), a
+node without a definition or with a broken record vector, and A outside the
+array. On the base game's graph it takes ~230 ns a call against ~4.7 µs for
+the game's walk written out in C++ (`test_trade_downstream` with the corpus).
+The function's bytes are the same in all three builds. `"verify"` runs the
+game's function on every call the walk answers and compares; `"on"` compares
+every 1024th such call of a thread and goes back to the game's function for
+good after a difference. `trade_downstream.tsv` has the counters. It shares
+the switch rather than adding a module because of Anvil's limit of 32
+modules.
+
 ### modifier_merge (simulation)
 
 On by default. `0x8EA420` adds the (id, value) entries of one modifier list
@@ -613,6 +641,31 @@ from 1 March 1821 took 26.25 s instead of 30.17 s (6 and 6, -13%, p = 0.40, the
 late-game years vary by ±3 s between runs, so not conclusive). The module gives
 the game's own lists and checks itself against the game's merge in the running
 game, so it is on by default.
+
+**Value lookup (prototype, draft).** The same switch and check also cover `0x8E6BD0`, which reads one value
+from a list: a dense list answers an id up to `0x286` by index; every other list (and a dense one for a
+higher id) is scanned in order for the first entry with the id, 0 when none has it, one compare and branch
+per entry; the value then goes through the id's value object in the definitions table, when there is one,
+or is written out. It has some 460 direct callers. `modifier_lookup_core.hpp` scans eight entries per step
+with SSE2 and walks a step with a hit in order, so the first entry still wins, and reads exactly the
+`count` entries; the value object is called as the game calls it. It shares the module's switch rather
+than taking one of Anvil's 32 module slots. `"verify"` runs the game's function on every call without a
+value object and compares; `"on"` does that for every 1,024th such call of a thread and goes back to the
+game's function for good after a difference. Per-call counters are per thread (the function runs millions
+of times a day on every simulation thread); `modifier_lookup.tsv` has them, with the scanned lengths in
+`"verify"`.
+
+It is off by default (`modifier_value_scan`, under the modifier merge module) until an in-game `"verify"`
+run has shown it gives the game's values.
+
+Lab, offline: the game's function under a CPU emulator on 6,054 generated lists (edge cases, random
+lists of 0 to 700 entries, fuzz with duplicate ids, negative counts and any dense byte), 0 differences;
+`test_modifier_lookup` runs that corpus (`BELLOWS_MODIFIER_VALUE_CORPUS`) and, in CI, 300,000 random lists
+against the game's loop written out. A lab-only harness (not in this repository) ran the game's own bytes
+natively on 200,000 random lists, 0 differences: the game spends 6 instructions per scanned entry, an
+absent id in a list of 256 entries took 125 ns in the game's code and 39 ns with the scan (an E-core, warm
+cache), lists up to 4 entries the same. What the game's lists hold, and so the gain in a year, is what the
+in-game `"verify"` run measures.
 
 ### army_search_memo (simulation)
 
@@ -724,6 +777,35 @@ roughly 6–7% of the AI's work; the year itself (bounded by the slowest country
 AI) is not measured yet, so the module stays off until a SIMULATION series.
 `0xD45250` also gets 42–104 million calls per session from outside the search
 (`0xD4A9E0`, `0xD4B270`), which the module leaves alone.
+
+**Naval-base distance loop (prototype, draft).** `army_search_memo`'s switch also
+hooks a loop of `0x2E3E10`, the AI's rating of naval bases (caller `0xD1AA0`).
+For a candidate province P it walks the country's provinces Q and adds 100 when
+Q is P and otherwise `100 - d` when `d < 100`, where `d2 = 0x88A390(pixel P,
+pixel Q)` and `d = cvttss2si(float(sqrt(double(d2))) * 1000.0f + 0.5f) / 1000`.
+For a flat map (type byte `+0x31` = 0) `0x88A390` is `dy^2 + dx^2` of the int16
+differences of the two pixels (dword `+0x7C` of the province record, map
+`+0x6C0`, stride `0x230`), `dx` the short way round past half the width
+(`+0x28`). `naval_bases_core.hpp` writes the loop out with integers: the float
+steps give `d = isqrt(d2)` for `d2 < 10000` and are monotone, so the score is a
+table of 10,000 bytes below that and nothing above it. A mid hook at `0x2E4309`
+computes the loop and jumps past it, leaving r14, rdi, rsi, rbx, the three stack
+slots the loop writes and MXCSR's precision flag as the loop would (the other
+registers it changes are written again before they are read). It leaves the
+loop to the game for another map type, other constants in xmm6/xmm7/xmm8, an
+MXCSR other than round-to-nearest with every exception masked, an id whose
+int16 is negative, and a `d2` below 0 (int32 overflow). The lab checked the
+game's float tail for every `d2` below 2^20 and the whole loop on 30,000
+generated cases under its CPU emulator, 0 differences; `test_naval_bases` runs
+the tail natively and, with `BELLOWS_NAVAL_BASES_CORPUS`, the lab's cases. The
+loop's bytes and the flat path of `0x88A390` are pinned in all three builds.
+`"verify"` lets the game run every loop and compares r14 and the stack slots at
+its end (a second mid hook, `0x2E43DE`); `"on"` does that for every 1024th loop
+of a thread and goes back to the game's loop for good after a difference.
+`naval_bases.tsv` has the counters and, in `"verify"`, the time of the game's
+loops and of the integers. Lab samples: the loop is ~0.9% of the main thread in
+the base game (55 of 6,234), none on Anbennar. It shares the switch rather than
+adding a module because of Anvil's limit of 32 modules.
 
 **Travel-time estimate (prototype, draft).** `army_search_memo`'s switch also
 replaces `0x96C400`, the path search's estimate between two provinces (called by
@@ -1477,6 +1559,16 @@ month only (a day row carries the date before it moves on, so the monthly tick
 is in a month's last row and the 1st is the day after it). The
 logic is in `tick_profile_core.hpp`, tested by `tests/test_tick_profile.cpp`.
 
+`tick_profile_classes.tsv` sums the days by class (1 January, 2 January,
+1 February, another 1st, another 2nd, any other day) in two conventions:
+`entry` classes a call by the date on entering `0x758430`, `after` by the date
+after it, so the call that runs the monthly tick is a month's last day in
+`entry` and a 1st in `after`. Each row has the days, total, frame and tick ms
+and the mean, median and maximum tick ms; `odd_days` counts calls whose date
+did not move by exactly one day (a load). The classes are in
+`src/modules/day_kind.hpp`, shared by the probes below and tested by
+`tests/test_day_kind.cpp`.
+
 Lab (Russia 1719 save driven to 1770 at speed 5 with the defaults plus this
 module, normal CPU affinity; lab `docs/simulation-profile.md`, "Etapy dziennego
 ticku"): the year's tick time does not grow with the campaign up to 1770
@@ -1565,6 +1657,16 @@ monthly tick recalculated the modifiers of all 1,378 countries.
 `monthly_probe.tsv`, `monthly_probe_countries.tsv`, `monthly_probe_merges.tsv`
 and `monthly_probe_days.tsv` every 5 s.
 
+The per-country monthly update is split by whether the country owns a
+province (`+0x1344` above 0) when its update starts: rows
+`country_month_alive` and `country_month_dead`, and `dead_ms` and
+`dead_countries` per tick in `monthly_probe_ticks.tsv`. The modifier
+calculation `0x327DC0` and the estate recalculation `0x720620` are counted per
+call site, bool argument (`0x327DC0`'s third) and day class in both
+conventions of `tick_profile_classes.tsv`, with the calls that repeat a
+recalculation of the same country within one game day, in
+`monthly_probe_recalc.tsv`.
+
 Lab (Russia 1719 to 1730 and the 1821 autosave in observe mode; lab
 `docs/simulation-profile.md`, "Tick miesięczny"): the monthly tick is about
 19% of the tick (270 ms a month). 99% of the country updates draw from the
@@ -1575,6 +1677,56 @@ one merge site (each country's dense list of about 700 modifiers added to
 every unit's list with a linear scan per entry, 44,000 compared entries a
 call), which `modifier_merge` targets. The port table was put at 0.5% of the run
 from averages; month by month it is far more on the 1821 save (see `port_table`).
+
+### province_loop_probe (diagnostic, simulation)
+
+Off by default. How much of a day the script loops over provinces spend on
+provinces their limit rejects, and whether an index of province flags could
+skip them. It hooks, only to observe, the every-province effect `0x6367A0`, the
+any-province trigger `0xC1F860`, the every-owned-province effect `0x63C2B0` and
+the continent and province-group scopes `0x635040` and `0x632B60`. Per call it
+records the provinces walked (every province; up to the first true one; the
+owned list), the candidates that reach the limit (template flag `+0x228` bit 3
+set; for the trigger also `+0x229` bit 3 clear; both from prefix counts built
+once per province array), those that pass it (mid hooks where the loop body
+starts), the limit's shape (no province flag test, one inside it, or one as its
+first trigger, through nested ANDs; `province_loop_core.hpp`, tested by
+`tests/test_province_loop.cpp`), inclusive time and time without nested loops.
+The times include the probe's mid hooks (some tens of ns each): one per body
+run of the effects and one at the trigger's exit, where the slot it stopped at
+gives the walked count, none per candidate. Totals per loop, shape and day
+class go to `province_loop_probe.tsv`, per share of passing candidates to
+`province_loop_ratio.tsv`, the heaviest call sites to
+`province_loop_effects.tsv`; on days that start on a 1st a histogram of the
+provinces' two flag-vector lengths goes to `province_flags.tsv`.
+`province_flag_index` hooks the same two walks and serves the flag-first ones
+without the game's walk, so the probe's walked, candidate and pass counts
+describe the game's own walks only with that module off.
+
+### alloc_probe (diagnostic)
+
+Off by default. Replaces the imports `HeapAlloc`, `HeapReAlloc` and `HeapFree`
+with counting links that call on. Diagnostics comes after the mimalloc module,
+so this link is inside mimalloc's: while mimalloc serves the game it sees only
+what mimalloc passes on. Per thread (the daily tick's thread is `main`), day
+class and size class (log2 of the bytes) it counts allocations,
+reallocations, frees and bytes, and times every 16th call for an estimate of
+the time, an upper bound (the two QPC reads cost about as much as a small
+block); `alloc_probe_threads.tsv` and `alloc_probe_sizes.tsv`. Threads past the
+first 63 share one slot under a lock.
+
+### stat_probe (diagnostic)
+
+Off by default. Hooks PhysFS's platform stat `0x1A061D0` at its entry and
+replaces the imports `GetFileAttributesExW` and `GetFileAttributesA`, only to
+count and call on. With the other modules' answers in place (`attr_cache`'s
+link is outside this one) it counts what still reaches the system: stat calls
+per key of three return addresses and phase (`start` to the main menu,
+`menu_load` to the first session, `game`, `reload`), with failures and time,
+in `stat_probe.tsv`, and the import calls per phase and return address in
+`stat_probe_imports.tsv`. The stack walk for a stat's key runs before its
+timed call; an import call from the game itself is keyed by its return address
+without a walk.
 
 ### attr_cache
 

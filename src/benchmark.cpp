@@ -49,7 +49,8 @@ constexpr Counter kCounters[] = {
 // province_flag_index,
 // variable_read, text_lexer).
 constexpr const char* kDiagnostics[] = {"zip_profile",  "token_dict_profile", "range_profile", "tick_profile",
-                                        "army_search_profile", "score_probe", "monthly_probe", "conquer_scan",
+                                        "army_search_profile", "score_probe", "monthly_probe",
+                                        "province_loop_probe", "alloc_probe", "stat_probe", "conquer_scan",
                                         "diplo_scan", "relation_month", "fixed_read", "province_flag_index", "variable_read",
                                         "text_lexer"};
 

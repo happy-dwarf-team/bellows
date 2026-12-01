@@ -4,7 +4,7 @@ version = "2.2.0"
 authors = ["Happy Dwarf Team"]
 description = "Faster Europa Universalis IV start-up, simulation and saves, with no change to game files or rules."
 api = 2
-anvil = ">=1.23.0"   # module groups, settings of modules, [retired.*] (ADR 0013): an older Anvil refuses them
+anvil = ">=1.28.0"   # more than 32 modules (Anvil ADR 0011 amendment), innermost function hooks; module groups, settings of modules, [retired.*] (ADR 0013): an older Anvil refuses them
 entry = "bellows.dll"
 # Early: mimalloc must replace the heap imports before the game's C runtime
 # allocates, and the warm-up threads must run ahead of the game.
