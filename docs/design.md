@@ -47,6 +47,7 @@ code only.
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
+| `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
 
@@ -1377,6 +1378,32 @@ and the reverse row with a copy on which it did the two writes, and every 8th ti
 `"on"` does this for every 256th refresh; after a difference in the bits every walk is the game's, after one
 in a pair update every pair update, and after one in the filter the loop. `knowledge_index.tsv` every 5 s; `knowledge_index_core.hpp` and its test hold
 what does not touch the game.
+
+### province_view_leak (interface)
+
+The province view's modifier list `0x13483B0` (view, modifiers, statics, triggered, with_box) fills three lists and,
+with `with_box`, the view's `modifiers` box (`vtable[0xE8]("modifiers")` of the view's window) with one item per
+modifier, each owning a window. The view's update `0x13468D0` calls it with `with_box = false` on every update, only to
+compare the lists with the shown ones. Every item is built only when the box exists, except two: the items of the
+constructor `0x1342950` called at `0x1348FB4` (core cost) and `0x13493B6` (hostile attrition) are built either way
+(`operator new(0xC0)`) and handed only to the box's append (box vtable `0x1DA4910`, slot 0x260 = `0x163D9E0`) when the
+box is not null. Without a box the pointer stays in a register until the next item overwrites it: nobody holds the
+item, nobody deletes it, and its window stays in the interface manager's registry and under the root render node,
+which the renderer walks every frame.
+
+The module redirects the two constructor calls (`call rel32`) to note each item built inside `0x13483B0` on the calling
+thread, hooks the append `0x163D9E0` to see which of them a box took, and, when `0x13483B0` returns, deletes each one no
+box took through its deleting destructor (vtable `0x1D795C8`, slot 0 = `0x1342BE0` with flags 1): the item's strings,
+then the list item base `0x152E030`, which destroys the window through its slot 0x130. That is the path the box's
+clear-and-delete (slot 0x278 = `0x163D790`) takes for the items it holds. When the function has returned, no register
+or variable of the game holds the item, and no list does (no box took it), so nothing can reach it after the delete.
+An item whose vtable is not the class's, or a ninth item in one call, is left alone and counted (`skips`).
+
+The check (`province_view_leak_check`) deletes nothing: it keeps up to 256 dropped items with a copy of their 0xC0 bytes
+and every 64 calls compares each with its copy under an exception guard; a difference (the game changed or freed an
+item nobody should hold) is a mismatch. `province_view_leak.tsv` every 5 s: calls, items deleted (or kept), items a box
+took, items left, checks and mismatches. The module changes no game state the simulation reads: the items belong to
+the interface, and the repeatability pair with the view open for 60 days compares days, random draws and commands.
 
 ### save_compress (saving)
 

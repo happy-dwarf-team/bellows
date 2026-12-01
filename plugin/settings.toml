@@ -293,6 +293,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.province_view_leak_check]
+type = "bool"
+default = false
+label = "Check: Province view icon leak"
+description = "Deletes nothing: keeps the dropped icons and counts any the game touches again. Leaks as without Bellows."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.checksum_defer_check]
 type = "bool"
 default = false
@@ -572,7 +581,7 @@ off = ["off"]
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default plus the
@@ -581,6 +590,6 @@ values = { border_distance_pairs = true, modifier_merge_dense = true }
 label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, loc_index = true, variable_write = true, ets_lookup = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 

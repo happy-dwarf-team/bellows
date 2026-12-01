@@ -61,6 +61,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"frame_pacing report", sb::ReportFramePacing},
         {"pops_pacing report", sb::ReportPopsPacing},
         {"never_throttle report", sb::ReportNeverThrottle},
+        {"province_view_leak report", sb::ReportProvinceViewLeak},
         {"modifier_merge report", sb::ReportModifierMerge},
         {"port_table report", sb::ReportPortTable},
         {"province_modifier_view report", sb::ReportProvinceModifierView},
@@ -158,6 +159,8 @@ struct Bellows : anvil::Plugin {
             Feature("frame_pacing", sb::InstallFramePacing),
             Feature("pops_pacing", sb::InstallPopsPacing, &cfg::pops_pacing_check),
             Feature("never_throttle", sb::InstallNeverThrottle),
+            // hooks the entries of 0x13483B0 and 0x163D9E0 and redirects two calls in 0x13483B0.
+            Feature("province_view_leak", sb::InstallProvinceViewLeak, &cfg::province_view_leak_check),
             Feature("modifier_merge", sb::InstallModifierMerge, &cfg::modifier_merge_check),
             // hooks the entry of 0x350B80; monthly_probe's hook on it chains.
             Feature("port_table", sb::InstallPortTable, &cfg::port_table_check),

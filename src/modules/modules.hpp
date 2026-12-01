@@ -63,6 +63,7 @@ void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: 
 bool InstallPopsPacing(anvil::Host& host, Mode mode);
 void NotePopsSession(bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallNeverThrottle(anvil::Host& host, Mode mode);
+bool InstallProvinceViewLeak(anvil::Host& host, Mode mode);
 void NoteNeverThrottleSession(bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallSaveCompress(anvil::Host& host, Mode mode);
 bool InstallTransferSkip(anvil::Host& host, Mode mode);
@@ -142,6 +143,7 @@ void ReportNavalBases();  // from ReportArmySearchMemo
 void ReportRoughTravel();  // from ReportArmySearchMemo
 void ReportPopsPacing();
 void ReportNeverThrottle();
+void ReportProvinceViewLeak();
 void ReportSaveCompress();
 void ReportTransferSkip();
 void ReportHistoryAdd();

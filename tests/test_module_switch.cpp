@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the README's order
-    assert(declared.size() == 36 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 37 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -119,7 +119,7 @@ int main() {
         assert(!gotOn.contains("diagnostics"));
     };
     const std::set<std::string> base = {"text_lexer", "fixed_read", "conquer_scan", "diplo_scan", "relation_month",
-                                        "knowledge_index", "loc_index", "variable_write"};
+                                        "knowledge_index", "loc_index", "variable_write", "province_view_leak"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
         extra.insert(base.begin(), base.end());
@@ -171,7 +171,7 @@ int main() {
     const std::set<std::string> since2 = {"conquer_scan",   "diplo_scan",          "loc_index",
                                           "fixed_read",     "relation_month",      "province_flag_index",
                                           "variable_read",  "knowledge_index", "text_lexer",
-                                          "variable_write", "ets_lookup"};
+                                          "variable_write", "ets_lookup", "province_view_leak"};
     assert(checks.size() == 19 + since2.size());
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 

@@ -3953,3 +3953,76 @@ size = 69
 rva = 0x93C980
 sha256 = "4855285EADB7FAC2EF52C4164E67AFAD651BCFF40BE0CE8CF2E99C7E90FAA0D0"
 size = 69
+
+
+# --- province_view_leak (off by default) ------------------------------------------------------------
+# The province view's modifier list 0x13483B0 (view, modifiers, statics, triggered, with_box) fills three lists
+# and, with with_box, the view's "modifiers" box with one item (a list item that owns a window) per modifier.
+# The province view's update 0x13468D0 calls it every update with with_box = false, only to compare the lists.
+# Every item but two is built only when the box exists; the two below (core cost, hostile attrition) are built
+# and constructed with their window either way and handed only to the box's append (slot 0x260), so without a box nothing ever
+# deletes them or their window. The module deletes those items after 0x13483B0 returns, through the item's own
+# deleting destructor (vtable slot 0), as the box's clear-and-delete 0x163D790 does for the items it holds.
+
+[symbol.province_view_modifiers]
+sha256 = "C9C94EB8601386E0B08F86DA8AE6E2081869682994A0EBA47E81735D245F3C80"
+size = 36
+memory = "code"
+signature = "void (void* view, void* modifiers, void* statics, void* triggered, bool with_box)"
+note = "0x13483B0: the province view's modifier lists and, with with_box, its modifiers box; the view's update 0x13468D0 calls it with with_box = false"
+build."eu4-1.37.5-steam-win64" = { rva = 0x13483B0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1342510 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1342510 }
+
+[symbol.province_view_item_call_a]
+sha256 = "EA66419EA3E41584C8A0771AD8113A3956810C11B9207D7CB07C4629561A3ED6"
+size = 8
+memory = "code"
+note = "in 0x13483B0, the core cost item: the constructor call 0x1342950 (item, idler, text, tooltip, sprite) and the store of the item in rbx"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1348FB4 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1343114 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1343114 }
+
+[symbol.province_view_item_add_a]
+sha256 = "38322DA23191A6C93009CEF9128D70635290756A3EDE9A5D04AA87144C96ACB3"
+size = 23
+memory = "code"
+note = "in 0x13483B0, after province_view_item_call_a: if the box (r15) exists, the box's append(item = rbx, true) through its slot 0x260; rbx is not read again"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1348FF8 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1343158 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1343158 }
+
+[symbol.province_view_item_call_b]
+sha256 = "5458AF0372750A9077428824B08C7B14B0C286B34018C90C20633377E9D61272"
+size = 8
+memory = "code"
+note = "in 0x13483B0, the hostile attrition item: the constructor call 0x1342950 and the store of the item in rbx"
+build."eu4-1.37.5-steam-win64" = { rva = 0x13493B6 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1343516 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1343516 }
+
+[symbol.province_view_item_add_b]
+sha256 = "38322DA23191A6C93009CEF9128D70635290756A3EDE9A5D04AA87144C96ACB3"
+size = 23
+memory = "code"
+note = "in 0x13483B0, after province_view_item_call_b: the same append of rbx when the box exists"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1349488 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x13435E8 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x13435E8 }
+
+[symbol.province_view_item_vtable]
+memory = "read"
+note = "the vtable 0x1342950 stores in its items; slot 0 is their deleting destructor 0x1342BE0 (strings, the list item base, which destroys the window through its slot 0x130, then frees the 0xC0 bytes when flags & 1)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1D795C8, points_to = 0x1342BE0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1D61DB0, points_to = 0x133CD40 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1D61DB0, points_to = 0x133CD40 }
+
+[symbol.list_box_add]
+sha256 = "8E10D93CF160AE242A9C8E2DB64C794458E992120C29A4AD72BFF40F4E260476"
+size = 33
+memory = "code"
+signature = "void (void* box, void* item, bool update)"
+note = "0x163D9E0, slot 0x260 of the overlapping elements box: appends one item to its list (+0xF0, slot 0x20) and, with update, lays the box out again"
+build."eu4-1.37.5-steam-win64" = { rva = 0x163D9E0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1634490 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1634490 }
