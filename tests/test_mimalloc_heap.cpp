@@ -214,8 +214,8 @@ void LargeBlocks() {
 
 // HeapAlloc returns MEMORY_ALLOCATION_ALIGNMENT (16 bytes on x64) for every size, and the game's CRT
 // passes that on to malloc and operator new. mimalloc keeps it only because MI_MAX_ALIGN_SIZE (16)
-// rounds its small bins to two words (MI_ALIGN2W in page-queue.c); bins of 24, 40 or 56 bytes would
-// return 8-byte aligned blocks for requests of 1-8, 17-24 and 33-40 bytes with the 16-byte header.
+// rounds its small bins to two words (MI_ALIGN2W in page-queue.c) and the module never asks for less
+// than 16 bytes (mimalloc's 8-byte bin); bins of 24, 40 or 56 bytes would return 8-byte aligned blocks.
 // This pins it across mimalloc updates, for allocations and reallocs.
 void Alignment() {
     sb::g_gameReady = 0;
@@ -240,9 +240,61 @@ void Alignment() {
     assert(EU4SB_MimallocStats.mismatches == 0);
 }
 
+// The requested size lives in the block's slack (mimalloc's usable size minus the request), not in a
+// header: every size up to the large-block limit reads back exactly, also when the game filled all of
+// its bytes, through both the one-byte and the eight-byte form, in-place and moving reallocs, and
+// HEAP_ZERO_MEMORY growth; and a block takes no more than mimalloc's bin for the size (plus one byte
+// for a size that fills its bin).
+void SlackSizes() {
+    sb::g_gameReady = 0;
+    sb::InitMimallocForTest(sb::Mode::On);
+    const LONG64 mismatches = EU4SB_MimallocStats.mismatches;
+    std::vector<std::size_t> sizes;
+    for (std::size_t s = 0; s <= 4096; ++s) sizes.push_back(s);
+    for (std::size_t s = 4096; s < (std::size_t{1} << 20); s = s * 9 / 8 + 7) {
+        sizes.push_back(s - 1);
+        sizes.push_back(s);
+        sizes.push_back(mi_good_size(s));      // fills its bin
+        sizes.push_back(mi_good_size(s) - 1);  // one byte of slack
+    }
+    for (const std::size_t size : sizes) {
+        if (size >= (std::size_t{1} << 20)) continue;
+        auto* p = static_cast<unsigned char*>(SB_HeapAlloc(kHeap, size % 3 ? 0 : HEAP_ZERO_MEMORY, size));
+        assert(p != nullptr && Owned(p));
+        if (size % 3 == 0) assert(All(p, 0, size, 0));
+        for (std::size_t i = 0; i < size; ++i) p[i] = 0xFF;  // the game's bytes never hold the slack
+        assert(SB_HeapSize(kHeap, 0, p) == size);
+        // Binned sizes take their bin; mimalloc rounds its huge blocks (512 KiB and more) to 64 KiB instead.
+        const std::size_t bin = mi_good_size(size < 16 ? 16 : size);
+        assert(mi_usable_size(p) > size);
+        if (size < (std::size_t{1} << 19)) assert(mi_usable_size(p) == (bin > size ? bin : mi_good_size(size + 1)));
+        assert(SB_HeapFree(kHeap, 0, p));
+    }
+    // The header this replaces put a 24-byte request in the 48-byte bin; now it takes 32 bytes.
+    void* small = SB_HeapAlloc(kHeap, 0, 24);
+    assert(mi_usable_size(small) == 32 && SB_HeapSize(kHeap, 0, small) == 24);
+    assert(SB_HeapFree(kHeap, 0, small));
+
+    // Reallocs: shrink in place (long slack), grow in place, grow and move, with and without zeroing.
+    auto* p = static_cast<unsigned char*>(SB_HeapAlloc(kHeap, 0, 300000));
+    for (std::size_t i = 0; i < 300000; ++i) p[i] = static_cast<unsigned char>(i);
+    p = static_cast<unsigned char*>(SB_HeapReAlloc(kHeap, 0, p, 200000));
+    assert(p != nullptr && SB_HeapSize(kHeap, 0, p) == 200000);
+    for (std::size_t i = 0; i < 200000; ++i) assert(p[i] == static_cast<unsigned char>(i));
+    const std::size_t usable = mi_usable_size(p);
+    p = static_cast<unsigned char*>(SB_HeapReAlloc(kHeap, HEAP_ZERO_MEMORY, p, usable - 1));
+    assert(p != nullptr && SB_HeapSize(kHeap, 0, p) == usable - 1 && All(p, 200000, usable - 1, 0));
+    p = static_cast<unsigned char*>(SB_HeapReAlloc(kHeap, HEAP_ZERO_MEMORY, p, usable));
+    assert(p != nullptr && SB_HeapSize(kHeap, 0, p) == usable && All(p, 200000, usable, 0));
+    for (std::size_t i = 0; i < 200000; ++i) assert(p[i] == static_cast<unsigned char>(i));
+    assert(SB_HeapFree(kHeap, 0, p));
+    assert(EU4SB_MimallocStats.mismatches == mismatches);
+}
+
 }  // namespace
 
 int main() {
+    SlackSizes();
     Alignment();
     StartupModeReturnsMemory();
     StartupMode();
