@@ -780,6 +780,16 @@ build."eu4-1.37.5.2-gog-win64" = { rva = 0x350A50 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x350A50 }
 
 
+[symbol.trade_downstream]
+sha256 = "195FE1FA7E87299162DFF4874387305C24C60A10705F501B9E8A80AF83EE2950"
+size = 224
+memory = "code"
+signature = "bool (const void* unused, const void* from, const void* to, const void* manager)"
+note = "whether trade node `to` is `from` or lies downstream of it: a depth-first walk of the outgoing links"
+build."eu4-1.37.5-steam-win64" = { rva = 0xB5BD90 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xB5A570 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xB5A570 }
+
 [symbol.port_range]
 memory = "code"
 signature = "int* (void* country, int* out)"
@@ -809,6 +819,27 @@ note = "adds the (id, value) entries of one modifier list to another; linear sca
 build."eu4-1.37.5-steam-win64" = { rva = 0x8EA420 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x8E9650 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x8E9650 }
+
+[symbol.modifier_value]
+memory = "code"
+signature = "int32_t* (const void* list, int32_t* out, int32_t id)"
+values.modifier_definitions = { at = 102, rip_relative = 106, type = "const unsigned char* const" }
+note = "reads one value from a modifier list (dense by index up to 0x286, otherwise the first entry with the id) and hands it to the id's value object or writes it to out: the whole function, as modifier_lookup_core.hpp reads it; the builds differ only in the address of the definitions table"
+
+[symbol.modifier_value.build."eu4-1.37.5-steam-win64"]
+rva = 0x8E6BD0
+sha256 = "629E3F8257D0B9494697183B86F1C732D19FD28E9F8ABF9958556563B3C8106E"
+size = 158
+
+[symbol.modifier_value.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8E5E00
+sha256 = "773672756F2AA6F6909D37F084377E3490F2FA5A30DBF64C9E9A02D67A0A1AA3"
+size = 158
+
+[symbol.modifier_value.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8E5E00
+sha256 = "773672756F2AA6F6909D37F084377E3490F2FA5A30DBF64C9E9A02D67A0A1AA3"
+size = 158
 
 [symbol.game_random]
 sha256 = "66D8E1AEE20E9F3D3D25FCDE0C8FF81C1A96B508A5A134EEE98F4908590364F1"
@@ -943,6 +974,200 @@ note = "recomputes a country's modifier list (date checks, 0x93ba00, 0x93D750), 
 build."eu4-1.37.5-steam-win64" = { rva = 0x93D130 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x93C360 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x93C360 }
+
+[symbol.estate_recalc]
+sha256 = "2FC866EA015EE6A1AB44EBFDADF8DFCA62C89B3160019FDF80A98448402B327E"
+size = 15
+memory = "code"
+signature = "void (void* country)"
+note = "estate recalculation of a country: 0x327DC0 (estates.cpp:1278, false), the estate values, then each owned province"
+build."eu4-1.37.5-steam-win64" = { rva = 0x720620 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x71F8F0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x71F8F0 }
+
+# --- province_loop_probe ---------------------------------------------------------------
+# The script loops over provinces, each limit evaluated per province in written order (a trigger's evaluate is
+# the vtable slot +0x30), and the addresses that tell a limit's triggers apart.
+
+[symbol.every_province_effect]
+sha256 = "B94FA18BA55EE0C6D9DA82DC9E568FBBDE7BDD0027878A44B56EC6D6E749122C"
+size = 49
+memory = "code"
+signature = "void (void* effect, void* scope, int a3)"
+note = "every_province: walks the game state's province pointers, skips a template without bit 3 of +0x228, then the limit and the body"
+build."eu4-1.37.5-steam-win64" = { rva = 0x6367A0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x636270 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x636270 }
+
+[symbol.province_array_read]
+sha256 = "980C9ED2ADB430A3E0EF7C0A14B81B502CF73B62F1698F243B266743B0987DFF"
+size = 14
+memory = "code"
+values.all_provinces_offset = { at = 3, size = 4, is = 0x1CD8 }
+values.province_count_offset = { at = 10, size = 4, is = 0x1CE4 }
+note = "every_province: the game state's array of province pointers and its count"
+build."eu4-1.37.5-steam-win64" = { rva = 0x6367DE }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x6362AE }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x6362AE }
+
+[symbol.every_province_limit]
+sha256 = "D9F77EBA895214878D1278C0B79A2AED227636078D462D1106A32711750D42B2"
+size = 34
+memory = "code"
+values.limit_offset = { at = 3, size = 1, is = 0x40 }
+values.limit_count_offset = { at = 7, size = 1, is = 0x4C }
+values.evaluate_slot = { at = 33, size = 1, is = 0x30 }
+note = "every_province: the limit's trigger pointers (effect + 0x40, count + 0x4C), each evaluated through vtable + 0x30"
+build."eu4-1.37.5-steam-win64" = { rva = 0x63682C }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x6362FC }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x6362FC }
+
+[symbol.every_province_pass]
+sha256 = "B96DDC9C6DA8E4DAE97FB93B30D311D2D4190E6FC02847F1B6446E518654037F"
+size = 8  # the size of the body's child list, reached once per province that passed the limit
+memory = "code"
+note = "every_province: a province passed the limit, the body runs"
+build."eu4-1.37.5-steam-win64" = { rva = 0x63685B }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x63632B }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x63632B }
+
+[symbol.any_province_trigger]
+sha256 = "A474468FA88FD3386993AA838A5B3506D1F01796EDC8088495808EBA183D50B1"
+size = 27
+memory = "code"
+signature = "uint8_t (void* trigger, void* scope)"
+note = "any_province: true at the first province whose children are all true"
+build."eu4-1.37.5-steam-win64" = { rva = 0xC1F860 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xC1E010 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xC1E010 }
+
+[symbol.any_province_test]
+sha256 = "0B3CECABEADE9E8A7D65B262104C73F34D88BF6E6A48D78609B1B92F3DA34924"
+size = 20
+memory = "code"
+values.template_offset = { at = 3, size = 1, is = 0x28 }
+values.template_flags_offset = { at = 6, size = 4, is = 0x228 }
+values.template_mask = { at = 10, size = 1, is = 0x08 }
+values.skip_flags_offset = { at = 15, size = 4, is = 0x229 }
+values.skip_mask = { at = 19, size = 1, is = 0x08 }
+note = "any_province: a province counts when bit 3 of its template's +0x228 is set and bit 3 of +0x229 is clear (every_province tests the first only)"
+build."eu4-1.37.5-steam-win64" = { rva = 0xC1F8AF }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xC1E05F }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xC1E05F }
+
+[symbol.any_province_exit]
+sha256 = "AAB9294F075DAA417AB2B0AB86A9D469958738544E6D3F59097E34C377C7D370"
+size = 5  # lea rcx, [rsp+0x20] before the scope's destructor; rsi = the true province's slot, or the end
+memory = "code"
+note = "any_province: both exits meet here, bl = the result"
+build."eu4-1.37.5-steam-win64" = { rva = 0xC1F917 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xC1E0C7 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xC1E0C7 }
+
+[symbol.any_province_children]
+sha256 = "0BA5D2CD7B79BE2074B8CB6D022D7825CCD758297AB5A5ABEAD7F3C20579A75F"
+size = 8
+memory = "code"
+values.children_offset = { at = 3, size = 1, is = 0x08 }
+values.children_count_offset = { at = 7, size = 1, is = 0x14 }
+note = "any_province: its child triggers (trigger + 0x08, count + 0x14)"
+build."eu4-1.37.5-steam-win64" = { rva = 0xC1F8E2 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xC1E092 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xC1E092 }
+
+[symbol.owned_province_effect]
+sha256 = "2A0D7277AF1A42D327F43F5029FC95B39EC0B132E3E64E772A828DEF54EFAEDA"
+size = 24
+memory = "code"
+signature = "void (void* effect, void* scope, int a3)"
+note = "every_owned_province: copies the country's owned province ids, then the limit and the body per province"
+build."eu4-1.37.5-steam-win64" = { rva = 0x63C2B0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x63BD80 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x63BD80 }
+
+[symbol.owned_province_list]
+sha256 = "9BB4F20C0E355F4301EE0CDD40F8020606DAAF088BEE9E44FB36EB569706316C"
+size = 10  # the read of the copy's count
+memory = "code"
+values.owned_count_offset = { at = 4, size = 1, is = 0x34 }
+note = "every_owned_province: the copied list is complete; its count at rsp + 0x34"
+build."eu4-1.37.5-steam-win64" = { rva = 0x63C342 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x63BE12 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x63BE12 }
+
+[symbol.owned_province_pass]
+sha256 = "893714CB8AA548A12DDE336E9DE2A821EEE6C57A2CE6E379E6A7D61D0905CB98"
+size = 8
+memory = "code"
+note = "every_owned_province: a province passed the limit, the body runs"
+build."eu4-1.37.5-steam-win64" = { rva = 0x63C3AB }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x63BE7B }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x63BE7B }
+
+[symbol.continent_effect]
+sha256 = "02CA7604F8A92D201A8189358CBD83C87230826B23F0A746BBD1EAB884DE867F"
+size = 22
+memory = "code"
+signature = "void (void* effect, void* scope, int a3)"
+note = "the continent scope effect: its provinces, the limit at effect + 0x40 as in every_province"
+build."eu4-1.37.5-steam-win64" = { rva = 0x635040 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x634B10 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x634B10 }
+
+[symbol.province_group_effect]
+sha256 = "45C585E39BC511E033570FA6A661E9EF1D70169CA0700FA6342FCE2D2452623C"
+size = 26
+memory = "code"
+signature = "void (void* effect, void* scope, int a3)"
+note = "the province group (area, region, ...) scope effect: the limit at effect + 0x40 as in every_province"
+build."eu4-1.37.5-steam-win64" = { rva = 0x632B60 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x632630 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x632630 }
+
+[symbol.and_trigger_eval]
+sha256 = "981B5E15CFC02EA61447493A38A014A78F249382A5014D22551839E807D74A0D"
+size = 26
+memory = "code"
+values.and_children_offset = { at = 18, size = 1, is = 0x08 }
+values.and_count_offset = { at = 25, size = 1, is = 0x14 }
+note = "the AND trigger's evaluate (its vtable + 0x30): true when all children (+0x08, count +0x14) are"
+build."eu4-1.37.5-steam-win64" = { rva = 0xB98200 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xB969B0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xB969B0 }
+
+[symbol.province_flag_eval]
+sha256 = "46F1E3ED0F8794D2B9F2468FF6428B7B97974C96BB117F0794077F8C59726442"
+size = 16
+memory = "code"
+note = "has_province_flag's evaluate (its vtable + 0x30)"
+build."eu4-1.37.5-steam-win64" = { rva = 0xC4DB60 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xC4C310 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xC4C310 }
+
+[symbol.province_flags_read]
+sha256 = "1E17FC3504B758933FBAD77A3CFF4787E9BCF54202C488EDCE7AA3E5ECF99EE1"
+size = 47
+memory = "code"
+values.flags_end_offset = { at = 3, size = 4, is = 0x1D0 }
+values.flags_begin_offset = { at = 10, size = 4, is = 0x1C8 }
+values.permanent_end_offset = { at = 36, size = 4, is = 0x210 }
+values.permanent_begin_offset = { at = 43, size = 4, is = 0x208 }
+note = "has_province_flag: the linear search of the province's two vectors of uint16 flag ids"
+build."eu4-1.37.5-steam-win64" = { rva = 0xC4DE84 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xC4C634 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xC4C634 }
+
+# --- stat_probe ------------------------------------------------------------------------
+
+[symbol.physfs_platform_stat]
+sha256 = "CB9681EF0DE0F5EB67B3CA2EFB0FA72899A47E9CCBAE8C4397C6276FBEE1AA40"
+size = 16
+memory = "code"
+signature = "int (const char* path, void* stat, int follow)"
+note = "PhysFS's platform stat on Windows (file attributes of one path); the DIR archiver's stat and others call it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1A061D0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x19EFE50 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x19EFE50 }
 
 # --- province_modifier_view ------------------------------------------------------------
 

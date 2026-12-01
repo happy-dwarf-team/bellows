@@ -49,6 +49,14 @@ description = "React at once draws a frame for every input; waiting skips more f
 module = "frame_pacing"
 restart = false
 
+[setting.modifier_value_scan]
+type = "bool"
+default = false
+label = "Prototype: modifier value scan"
+description = "Prototype: reads one value of a modifier list eight entries at a time. Same values."
+module = "modifier_merge"
+restart = true
+
 [setting.save_compress_threads]
 type = "bool"
 default = false
@@ -91,6 +99,33 @@ type = "bool"
 default = false
 label = "Monthly tick probe"
 description = "Time of the monthly tick's updates, modifier merges and random draws, in monthly_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.province_loop_probe]
+type = "bool"
+default = false
+label = "Province loop probe"
+description = "Provinces walked and passed by the script loops over provinces, and flag counts, in province_loop*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.alloc_probe]
+type = "bool"
+default = false
+label = "Heap allocation probe"
+description = "The game's heap calls per day class, thread and size, in alloc_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.stat_probe]
+type = "bool"
+default = false
+label = "File attribute probe"
+description = "File attribute queries that still reach the system, by caller, in stat_probe*.tsv."
 module = "diagnostics"
 group = "Profiles"
 restart = true

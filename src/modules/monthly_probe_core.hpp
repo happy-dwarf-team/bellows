@@ -57,6 +57,8 @@ struct MonthRow {
     std::int32_t countries = 0;
     std::int32_t topCountry = -1;  // tag index of the slowest country update
     std::int64_t topCountryTicks = 0;
+    std::int64_t dead = 0;          // the updates of countries without a province (+0x1344 = 0 on entry)
+    std::int32_t deadCountries = 0;
 };
 
 // The month row's date: the game's date is hours since year -5000, in years of 365 days.

@@ -181,6 +181,10 @@ struct Bellows : anvil::Plugin {
             Profile("army_search_profile", sb::InstallArmySearchProfile, cfg::army_search_profile),
             Profile("score_probe", sb::InstallScoreProbe, cfg::score_probe),
             Profile("monthly_probe", sb::InstallMonthlyProbe, cfg::monthly_probe),
+            Profile("province_loop_probe", sb::InstallProvinceLoopProbe, cfg::province_loop_probe),
+            // its heap import links sit inside mimalloc's (Diagnostics comes after mimalloc in plugin.toml).
+            Profile("alloc_probe", sb::InstallAllocProbe, cfg::alloc_probe),
+            Profile("stat_probe", sb::InstallStatProbe, cfg::stat_probe),
         };
         std::vector<const char*> names;
         for (const auto& m : modules) names.push_back(m.name);
@@ -233,6 +237,7 @@ struct Bellows : anvil::Plugin {
             verifyPathSession = false;
         }
         sb::SetVerifyPathSession(verifyPathSession);
+        sb::SetModifierLookup(cfg::modifier_value_scan.get());
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
                                     : diagnostics && cfg::save_compress_check.get() ? 2
@@ -274,6 +279,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
+            sb::NoteStatProbeSession(ended);
         });
         // A frame also collects once enough was freed (a counter read otherwise), for a load without a session
         // event: anvil-game published none for a save loaded from the in-game menu before Anvil 1.5.2.
