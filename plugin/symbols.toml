@@ -3724,3 +3724,191 @@ build."eu4-1.37.5-steam-win64" = { rva = 0xCFD70 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xCFDA0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0xCFDA0 }
 
+# --- variable_write (prototype, off by default) ------------------------------------------
+# 0xD7C500 writes a scope's script variables, one line each, in name order. The module hooks it and, for a text
+# writer on the memory file, builds the same block's bytes from the same pieces (indent, name, '=', value, newline)
+# and passes them to the file's data write once. The functions below are not hooked: they pin the pieces and the
+# layouts the module reads.
+
+[symbol.variable_write_members]
+memory = "code"
+signature = "void (void* vars, void* writer)"
+values.list_head_offset = { at = 0x59, size = 1, is = 0x18 }
+values.node_key_offset = { at = 0x73, size = 1, is = 0x10 }
+values.key_value_offset = { at = 0x77, size = 1, is = 0x20 }
+values.lexer_initialised = { at = 0x20A, rip_relative = 0x20F, type = "const unsigned char" }
+values.lexer_lookup = { at = 0x219, rip_relative = 0x21D, type = "const unsigned char* const" }
+values.lexer_used = { at = 0x21F, rip_relative = 0x224, type = "const int" }
+values.lookup_entry_size = { at = 0x229, size = 1, is = 0x20 }
+note = "0xD7C500: writes a scope's script variables (the map at +0x10 of a 0x50-byte object; its node list's head at +0x18, a node's name string at +0x10 and value at +0x30): copies each into a (string, fixed) pair, sorts them (pair operator<, stable) and writes each as indent, name, the '=' token (lexer lookup entry 1, or 0 with no used entries), the value (0x246BC0) and a newline; the whole function"
+
+[symbol.variable_write_members.build."eu4-1.37.5-steam-win64"]
+rva = 0xD7C500
+sha256 = "52CDABCF41A03230C7800DD5B1E8947B5D8F286319826023809A9F7B18AF8778"
+size = 749
+
+[symbol.variable_write_members.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD7ACB0
+sha256 = "6333C7D4805987170055BCAE0487FA8D0B873EACF4C7D17404B186D8950DB30F"
+size = 749
+
+[symbol.variable_write_members.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD7ACB0
+sha256 = "6333C7D4805987170055BCAE0487FA8D0B873EACF4C7D17404B186D8950DB30F"
+size = 749
+
+[symbol.variable_write_indent]
+memory = "code"
+values.writer_binary_offset = { at = 0x17, size = 1, is = 0x18 }
+values.writer_level_offset = { at = 0x21, size = 1, is = 0x8 }
+values.tab_string = { at = 0x3D, rip_relative = 0x41, type = "const unsigned char" }
+values.tab_guard = { at = 0x45, rip_relative = 0x49, type = "const int" }
+values.max_indent = { at = 0x80, size = 4, is = 0x1FF }
+note = "0x1708560: a text writer's indent: nothing for a binary writer or level <= 0, else min(level, 0x1FF) copies of the first byte of the static tab string (its thread-safe init guard) as one token through 0x1708870. Not hooked; the whole function"
+
+[symbol.variable_write_indent.build."eu4-1.37.5-steam-win64"]
+rva = 0x1708560
+sha256 = "1681B63E2A25F261CAC771ABCDE57B9B5C38E55AA1C10028710B54D81546DDAF"
+size = 487
+
+[symbol.variable_write_indent.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F2180
+sha256 = "897F263D33F8A0A63C3DABAB947F5C52BD20EE2AECD79425534A6829F2256E91"
+size = 487
+
+[symbol.variable_write_indent.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F2180
+sha256 = "897F263D33F8A0A63C3DABAB947F5C52BD20EE2AECD79425534A6829F2256E91"
+size = 487
+
+[symbol.variable_write_newline]
+memory = "code"
+values.newline_guard = { at = 0x1F, rip_relative = 0x23, type = "const int" }
+values.newline_text = { at = 0x41, rip_relative = 0x45, type = "const char" }
+note = "0x17084A0: a writer's newline: the static newline token (its init guard; text at +4 from lexer lookup entry 0x10) through 0x1708870. Not hooked; the whole function"
+
+[symbol.variable_write_newline.build."eu4-1.37.5-steam-win64"]
+rva = 0x17084A0
+sha256 = "3A096A54EA42AC096AC12EB8236E20879941AC66068EB3AE336A588FDC316948"
+size = 180
+
+[symbol.variable_write_newline.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F20C0
+sha256 = "DDA95DC0757DB9C06DDD04B4DF7B3B4D9F7BA1CB84919A106375986683D82EB5"
+size = 180
+
+[symbol.variable_write_newline.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F20C0
+sha256 = "DDA95DC0757DB9C06DDD04B4DF7B3B4D9F7BA1CB84919A106375986683D82EB5"
+size = 180
+
+[symbol.variable_write_text]
+memory = "code"
+values.writer_file_offset = { at = 0x13, size = 1, is = 0x10 }
+values.file_text_slot = { at = 0x8D, size = 1, is = 0x38 }
+note = "0x1708EE0: a writer's string write: binary, a length-prefixed write through the file's +0x50; text, the file's +0x38 (string write). Not hooked; the whole function"
+
+[symbol.variable_write_text.build."eu4-1.37.5-steam-win64"]
+rva = 0x1708EE0
+sha256 = "CB32D1CDB6F5F3758FB521074CFA3A306C9859B89C544A4FBFA80F7AA5CD26BE"
+size = 153
+
+[symbol.variable_write_text.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F2B00
+sha256 = "CB32D1CDB6F5F3758FB521074CFA3A306C9859B89C544A4FBFA80F7AA5CD26BE"
+size = 153
+
+[symbol.variable_write_text.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F2B00
+sha256 = "CB32D1CDB6F5F3758FB521074CFA3A306C9859B89C544A4FBFA80F7AA5CD26BE"
+size = 153
+
+[symbol.variable_write_token]
+memory = "code"
+note = "0x1708870: a writer's token write, to the end of its text branch: type 0x167 formats a number, any other type goes to the file's +0x38 with the token's text (+4). Not hooked; the first 0x32D bytes"
+
+[symbol.variable_write_token.build."eu4-1.37.5-steam-win64"]
+rva = 0x1708870
+sha256 = "1D32F33D4F5E4FA0A3600B1C71E9BBA2FC3B9BB8C571F1F62F1CD7A15327FE8B"
+size = 813
+
+[symbol.variable_write_token.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F2490
+sha256 = "3EF3AB567ABAC54137A7D4D86FCB06F4BC434C7AD01826D1B8BC7F34E15D2213"
+size = 813
+
+[symbol.variable_write_token.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F2490
+sha256 = "3EF3AB567ABAC54137A7D4D86FCB06F4BC434C7AD01826D1B8BC7F34E15D2213"
+size = 813
+
+[symbol.variable_write_fixed]
+memory = "code"
+note = "0x246BC0: a writer's fixed-point value: q = v / 1000, r = v - 1000q, '-' first for -1000 < v < 0, snprintf of %d.%03d as one token through 0x1708870. Not hooked; the module writes the same text; the whole function"
+
+[symbol.variable_write_fixed.build."eu4-1.37.5-steam-win64"]
+rva = 0x246BC0
+sha256 = "3258279AA02B41873DEF2F7EFE2DFF5FA73F1E68F907DCCB8748AD7B140AF145"
+size = 140
+
+[symbol.variable_write_fixed.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x246B90
+sha256 = "8C5BDF7DFCECC41111C513487AFB56154D9DEABCF26040BBF708CCA8F316A8F6"
+size = 140
+
+[symbol.variable_write_fixed.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x246B90
+sha256 = "8C5BDF7DFCECC41111C513487AFB56154D9DEABCF26040BBF708CCA8F316A8F6"
+size = 140
+
+[symbol.variable_write_file_string]
+memory = "code"
+values.file_type_offset = { at = 0x2F, size = 1, is = 0x10 }
+note = "0x171F0A0: the memory file's string write (vtable + 0x38): strlen, then 0x171F290; with type 2 a string stream that writes only without a buffer. Not hooked; the whole function"
+
+[symbol.variable_write_file_string.build."eu4-1.37.5-steam-win64"]
+rva = 0x171F0A0
+sha256 = "62FBFB0D282CADAA9B4B3B572E8300807D6DA67A5C3C2ECA620E82FC4CE983E2"
+size = 422
+
+[symbol.variable_write_file_string.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1708D20
+sha256 = "C7820539C9D1D8BB7EDB2BD711AE35A0CF87204B16EE83D9FA040D113A1D8382"
+size = 422
+
+[symbol.variable_write_file_string.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1708D20
+sha256 = "C7820539C9D1D8BB7EDB2BD711AE35A0CF87204B16EE83D9FA040D113A1D8382"
+size = 422
+
+[symbol.variable_write_file_data]
+memory = "code"
+signature = "void (void* file, const void* data, uint64_t size)"
+values.file_blob_offset = { at = 0xF, size = 1, is = 0x38 }
+values.file_capacity_offset = { at = 0x17, size = 1, is = 0x50 }
+values.file_position_offset = { at = 0x23, size = 1, is = 0x4C }
+values.file_buffer_offset = { at = 0x3F, size = 1, is = 0x40 }
+values.file_size_offset = { at = 0x81, size = 1, is = 0x48 }
+note = "0x171F290: the memory file's data write (vtable + 0x50): at the position, below the capacity into the buffer, above it into the blob (a vector, overwritten, then appended); without a blob, a write past the capacity is dropped and marks the file bad; the whole function"
+
+[symbol.variable_write_file_data.build."eu4-1.37.5-steam-win64"]
+rva = 0x171F290
+sha256 = "1A11F811A9F09E56055062849FC5A1F212BFB246713648290546258F01B95FA7"
+size = 347
+
+[symbol.variable_write_file_data.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1708F10
+sha256 = "1A11F811A9F09E56055062849FC5A1F212BFB246713648290546258F01B95FA7"
+size = 347
+
+[symbol.variable_write_file_data.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1708F10
+sha256 = "1A11F811A9F09E56055062849FC5A1F212BFB246713648290546258F01B95FA7"
+size = 347
+
+[symbol.variable_write_string_slot]
+memory = "read"
+note = "memory file vtable (0x1DC0358) + 0x38: the string write; the module takes the vtable from it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1DC0390, points_to = 0x171F0A0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1DA6CA8, points_to = 0x1708D20 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1DA6CA8, points_to = 0x1708D20 }
