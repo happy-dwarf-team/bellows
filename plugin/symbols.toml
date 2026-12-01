@@ -3087,3 +3087,504 @@ size = 204
 rva = 0x1FD170
 sha256 = "736A9C7040D3420171430C165A521B16553EEAA4649FEDC65268D9DDB1F764B5"
 size = 204
+
+# --- knowledge_index (prototype, off by default) -------------------------------------------
+# The daily refresh 0x93FE30 of a country S sets four bits of each relation row S->C from a walk over all
+# of C's provinces. The module gives them from the country's own core and claim lists, a culture-group
+# index and the neighbours of S's provinces, and skips the pair's body where every one of its branches is
+# shut. Every function the module calls or relies on is pinned by its whole bytes.
+
+[symbol.knowledge_refresh]
+memory = "code"
+signature = "void (void* country, const char* source)"
+values.religion_offset = { at = 453, size = 4, is = 0xF30 }
+values.papacy_offset = { at = 460, size = 4, is = 0x578 }
+values.active_list_offset = { at = 5670, size = 4, is = 0x1D08 }
+values.active_count_offset = { at = 5682, size = 4, is = 0x1D14 }
+values.rows_offset = { at = 5836, size = 4, is = 0x1510 }
+values.capital_offset = { at = 5874, size = 4, is = 0x14B0 }
+values.row_flags_offset = { at = 5888, size = 1, is = 0x46 }
+values.row_embargo_bit = { at = 5889, size = 1, is = 0x2 }
+values.at_war_offset = { at = 6335, size = 4, is = 0x289B }
+values.war_set_offset = { at = 6345, size = 4, is = 0x15B8 }
+values.subsidy_count_offset = { at = 6471, size = 4, is = 0x1614 }
+values.subsidy_list_offset = { at = 6482, size = 4, is = 0x1608 }
+values.list_1590_count = { at = 6548, size = 4, is = 0x159C }
+values.list_1590 = { at = 6559, size = 4, is = 0x1590 }
+values.ally_count_offset = { at = 6674, size = 4, is = 0x1584 }
+values.ally_list_offset = { at = 6685, size = 4, is = 0x1578 }
+values.list_17a0_count = { at = 6817, size = 4, is = 0x17AC }
+values.list_17a0 = { at = 6828, size = 4, is = 0x17A0 }
+values.list_1668_count = { at = 7004, size = 4, is = 0x1674 }
+values.list_1668 = { at = 7015, size = 4, is = 0x1668 }
+values.coalition_target_offset = { at = 7140, size = 4, is = 0x18F8 }
+values.marriage_count_offset = { at = 7245, size = 4, is = 0x156C }
+values.marriage_list_offset = { at = 7256, size = 4, is = 0x1560 }
+values.league_offset = { at = 7576, size = 4, is = 0x1948 }
+values.league_active_slot = { at = 7585, size = 1, is = 0x40 }
+values.set_1720_offset = { at = 7711, size = 4, is = 0x1720 }
+values.set_1738_offset = { at = 7795, size = 4, is = 0x1738 }
+values.row_bits_offset = { at = 8077, size = 1, is = 0x45 }
+values.row_bits_kept = { at = 8078, size = 1, is = 0x5F }
+values.owned_offset = { at = 8114, size = 4, is = 0x1338 }
+values.owned_count_offset = { at = 8126, size = 4, is = 0x1344 }
+values.province_size = { at = 8167, size = 4, is = 0x2E10 }
+values.provinces_offset = { at = 8179, size = 4, is = 0x1CA8 }
+values.primary_culture_offset = { at = 8191, size = 4, is = 0x1228 }
+values.culture_group_offset = { at = 8198, size = 4, is = 0x88 }
+values.province_culture_offset = { at = 8205, size = 4, is = 0x440 }
+values.cores_end_offset = { at = 8237, size = 4, is = 0x498 }
+values.cores_begin_offset = { at = 8244, size = 4, is = 0x490 }
+values.tag_offset = { at = 8256, size = 1, is = 0x20 }
+values.claims_offset = { at = 8315, size = 4, is = 0x4C0 }
+values.colonial_region_offset = { at = 8472, size = 4, is = 0x8A0 }
+values.grants_offset = { at = 8512, size = 1, is = 0x78 }
+values.country_count_offset = { at = 9214, size = 4, is = 0x100 }
+values.knowledge_rebel_index = { at = 5795, rip_relative = 5799, type = "const int" }
+values.knowledge_pirate_index = { at = 5807, rip_relative = 5811, type = "const int" }
+values.knowledge_natives_index = { at = 5819, rip_relative = 5823, type = "const int" }
+values.knowledge_opinion_db = { at = 8691, rip_relative = 8695, type = "const unsigned char* const" }
+values.row_self_tag_offset = { at = 8698, size = 1, is = 0x8 }
+values.opinion_list_offset = { at = 8710, size = 4, is = 0x118 }
+values.row_other_tag_offset = { at = 8717, size = 1, is = 0x10 }
+values.friend_bits_offset = { at = 8782, size = 4, is = 0x1B50 }
+note = "0x93FE30, a country's daily refresh of what it knows of the others; for each other living country C (the list at root + 0x1D08) a block over the relation row S->C (S + 0x1510 + C.index * 72): the per-pair body 0x94152D..0x941DC7, then the walk over C's provinces that sets four bits of the row's +0x45 (0x941DC7..0x941FD7)"
+
+[symbol.knowledge_refresh.build."eu4-1.37.5-steam-win64"]
+rva = 0x93FE30
+sha256 = "5F3A87A8EBADB68F67F1B66D3C9F2F943322523C35097DEFE34FA60EFDA1A678"
+size = 9654
+
+[symbol.knowledge_refresh.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x93F060
+sha256 = "2FFE10D32DE687066F3B9ABD380A90466767310F7D7FF385D058B67929A1CE2B"
+size = 9654
+
+[symbol.knowledge_refresh.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x93F060
+sha256 = "2FFE10D32DE687066F3B9ABD380A90466767310F7D7FF385D058B67929A1CE2B"
+size = 9654
+
+[symbol.knowledge_pair]
+memory = "code"
+note = "0x93FE30: the start of a pair's body, r13 = the row S->C, rdi = S, r12 = C; the body runs to 0x941DC7"
+sha256 = "B9C55C8A7DEF0015C349FA6281B08D75E5FAD1B1C416FBB8940C91EA430DD03F"
+size = 11
+build."eu4-1.37.5-steam-win64" = { rva = 0x94152D }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x94075D }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x94075D }
+
+[symbol.knowledge_walk]
+memory = "code"
+note = "0x93FE30: the walk over C's provinces (C + 0x1338, count + 0x1344): r15b = a province of C has a culture of S's primary culture's group (+0x88), cl = a core of S (+0x490..+0x498), r9b = a claim of S (+0x4C0), r8b = the colony-claim test (0x3D7C00, 0x9FABE0, the papal grants, 0xA1D330); r13 = the row again at its end"
+
+[symbol.knowledge_walk.build."eu4-1.37.5-steam-win64"]
+rva = 0x941DC7
+sha256 = "F869C074245D123B82F54F76AA047F5A53AC56FBF5AEF0A0717058D86378C53F"
+size = 528
+
+[symbol.knowledge_walk.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x940FF7
+sha256 = "0A430AD79AF2D277401D7856EF45DC247BBD0A2D333CEC16F8EFFF3CA4860D0A"
+size = 528
+
+[symbol.knowledge_walk.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x940FF7
+sha256 = "0A430AD79AF2D277401D7856EF45DC247BBD0A2D333CEC16F8EFFF3CA4860D0A"
+size = 528
+
+[symbol.knowledge_walk_end]
+memory = "code"
+note = "0x93FE30: where the walk ends, which writes the four bits into the row's +0x45 from r15b, cl, r8b and r9b; reads r13 (the row) and the stack slots the loop set before the pair"
+sha256 = "DD621116517A21774D68AD5AB27CBC21E7DD7ED23A6EDA19F7C9CCE4D923161D"
+size = 5
+build."eu4-1.37.5-steam-win64" = { rva = 0x941FD7 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x941207 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x941207 }
+
+[symbol.knowledge_pairs_done]
+memory = "code"
+note = "0x93FE30: after the last pair (also reached with no pair)"
+sha256 = "A004E2A2D1E6CBB580F5E460E9846C89CF5A00B72CCFAD0502F4A325A348F4A9"
+size = 7
+build."eu4-1.37.5-steam-win64" = { rva = 0x9420B1 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x9412E1 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x9412E1 }
+
+[symbol.knowledge_loop]
+memory = "code"
+note = "0x93FE30: the head of the loop over the living countries, rsi = the element (also at rsp + 0x60), r14 = the end; reached from the loop's entry and its back edge 0x9420A8 only. Filtered countries go to 0x94205A; after the last element the loop leaves at 0x9420AE (r12 = 0), which reads none of the loop's registers or slots"
+sha256 = "C5ED959C9CE3D95481E91B541149A0A8511097B646F9CECCB790BEE1CEA84662"
+size = 8
+build."eu4-1.37.5-steam-win64" = { rva = 0x941480 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x9406B0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x9406B0 }
+
+[symbol.knowledge_friend]
+memory = "code"
+signature = "bool (void* country, void* other, uint64_t tag, void* reason)"
+note = "0x35A470: whether S counts C as a friend; called by the loop for every element with C's tag and a null reason, its answer goes into S + 0x1B50's bit of C's index"
+
+[symbol.knowledge_friend.build."eu4-1.37.5-steam-win64"]
+rva = 0x35A470
+sha256 = "A928FDBEDEC593FB1F7455A2FB4FE78B4D0AF8355832848B1E1CB1AF51904CA4"
+size = 889
+
+[symbol.knowledge_friend.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x35A340
+sha256 = "DE55C02CF3A1CF5D4975702B923C73FECF57430520F2C168484F34993876C72C"
+size = 889
+
+[symbol.knowledge_friend.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x35A340
+sha256 = "DE55C02CF3A1CF5D4975702B923C73FECF57430520F2C168484F34993876C72C"
+size = 889
+
+[symbol.knowledge_opinion]
+memory = "code"
+signature = "void (void* country, uint64_t tag, unsigned char colony)"
+note = "0x38B340: called by the loop on the row's own country (+0x8) toward the row's other tag (+0x10) when the claim bit changed; the loop passes the colony bit as 0xFF or 0"
+
+[symbol.knowledge_opinion.build."eu4-1.37.5-steam-win64"]
+rva = 0x38B340
+sha256 = "CF45C088D575471201941392FCD5D89D9A8765F113DD248DB28317EF94A9D82B"
+size = 495
+
+[symbol.knowledge_opinion.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x38B210
+sha256 = "BD46504F7F4104272B66CF8AE3B01A82D8629051C6B79BD09AFA773E440E3C4F"
+size = 495
+
+[symbol.knowledge_opinion.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x38B210
+sha256 = "BD46504F7F4104272B66CF8AE3B01A82D8629051C6B79BD09AFA773E440E3C4F"
+size = 495
+
+[symbol.knowledge_top_overlord]
+memory = "code"
+signature = "const void* (void* country, void* result, bool flag)"
+note = "0x3D7C00: a country's top overlord's tag, into the buffer; reads only"
+
+[symbol.knowledge_top_overlord.build."eu4-1.37.5-steam-win64"]
+rva = 0x3D7C00
+sha256 = "D0547312AE145F70665C0604AACBF454B53ECD04AF4DEDB8F71177B57E4F45B1"
+size = 170
+
+[symbol.knowledge_top_overlord.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x3D7AD0
+sha256 = "F2D5F9CF7421C451B1868A56CD9B4367F9FF23440B41924FD9DBEB4664DA59F7"
+size = 170
+
+[symbol.knowledge_top_overlord.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x3D7AD0
+sha256 = "F2D5F9CF7421C451B1868A56CD9B4367F9FF23440B41924FD9DBEB4664DA59F7"
+size = 170
+
+[symbol.knowledge_overseas]
+memory = "code"
+signature = "bool (void* province, const void* other, bool flag)"
+note = "0x9FABE0: whether a province is far from another (continent, then a distance); reads only"
+
+[symbol.knowledge_overseas.build."eu4-1.37.5-steam-win64"]
+rva = 0x9FABE0
+sha256 = "42E31BBCAD370A84ACC5E4C02C13E8F42DC2693BF14E4AE833CD80688A9D321A"
+size = 219
+
+[symbol.knowledge_overseas.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F9BC0
+sha256 = "ECA4C385D24F315245C479FBB89B8321FD7E6ADAA0E937573FB33C1B0FE68ACA"
+size = 219
+
+[symbol.knowledge_overseas.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F9BC0
+sha256 = "ECA4C385D24F315245C479FBB89B8321FD7E6ADAA0E937573FB33C1B0FE68ACA"
+size = 219
+
+[symbol.knowledge_adjacent]
+memory = "code"
+signature = "bool (void* province, uint64_t tag)"
+values.static_offset = { at = 29, size = 1, is = 0x28 }
+values.adjacency_end_offset = { at = 51, size = 4, is = 0x170 }
+values.adjacency_begin_offset = { at = 58, size = 4, is = 0x168 }
+values.adjacency_type_offset = { at = 131, size = 1, is = 0x1C }
+values.knowledge_map = { at = 145, rip_relative = 149, type = "const unsigned char* const" }
+values.owner_offset = { at = 157, size = 4, is = 0x468 }
+values.knowledge_country_db = { at = 164, rip_relative = 168, type = "const unsigned char* const" }
+values.country_list_offset = { at = 179, size = 4, is = 0x118 }
+values.overlord_offset = { at = 200, size = 4, is = 0x18F0 }
+note = "0xA1D330: whether a neighbour of the province (its static data's list of 36-byte links, type at +0x1C, 3 is skipped) belongs to the tag, or to a subject of the tag; reads only"
+
+[symbol.knowledge_adjacent.build."eu4-1.37.5-steam-win64"]
+rva = 0xA1D330
+sha256 = "22917D471C34E0E15139C10D7713568B488AB8075194FC1734C8ED25F275FF3E"
+size = 376
+
+[symbol.knowledge_adjacent.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA1C310
+sha256 = "194EBD641023D3C31FFE554CD1A8892C143310D23ABFC830B0AE6D153C35B8FD"
+size = 376
+
+[symbol.knowledge_adjacent.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA1C310
+sha256 = "194EBD641023D3C31FFE554CD1A8892C143310D23ABFC830B0AE6D153C35B8FD"
+size = 376
+
+[symbol.knowledge_map_province]
+memory = "code"
+values.map_provinces_offset = { at = 42, size = 4, is = 0x6F0 }
+note = "0x9AA80: the map's province by id, map + 0x6F0 + id * 0x2E10; the province array of the game root (+0x1CA8) is the same"
+sha256 = "1E76CA2C5C75A9B4DB53D4264DCB2A1D60E8B4C0BCC5D69E015B56B9BED76AEF"
+size = 94
+build."eu4-1.37.5-steam-win64" = { rva = 0x9AA80 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x9AAB0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x9AAB0 }
+
+[symbol.knowledge_papacy_data]
+memory = "code"
+signature = "const void* (const void* papacy)"
+note = "0xA47DB0: a papacy's live data, whose +0x78..+0x80 are the colonial grants by region; reads only"
+
+[symbol.knowledge_papacy_data.build."eu4-1.37.5-steam-win64"]
+rva = 0xA47DB0
+sha256 = "789A5E59466CAD3762B1FAAD7277DB50670A7E83BFB93A55FE9D0C2D3A85EA53"
+size = 83
+
+[symbol.knowledge_papacy_data.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA46D70
+sha256 = "F19BBF2647929DE281152BC74B2A7E803CED1AE9C139C59A3334B7E015DE8ECB"
+size = 83
+
+[symbol.knowledge_papacy_data.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA46D70
+sha256 = "F19BBF2647929DE281152BC74B2A7E803CED1AE9C139C59A3334B7E015DE8ECB"
+size = 83
+
+[symbol.knowledge_set_culture]
+memory = "code"
+signature = "void (void* province, const void* culture, bool a, bool b)"
+note = "0xA15C60: the only setter of a province's culture (+0x440) outside construction and the save reader"
+
+[symbol.knowledge_set_culture.build."eu4-1.37.5-steam-win64"]
+rva = 0xA15C60
+sha256 = "881ADFA04D770D25C2C7697263BDF62AA6718814019F40413ADDF14715BE6461"
+size = 901
+
+[symbol.knowledge_set_culture.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA14C40
+sha256 = "CE580CD5F8F3D35157BD7C9B52353235C36BEC169EF8707524FACC4D1E144C10"
+size = 901
+
+[symbol.knowledge_set_culture.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA14C40
+sha256 = "CE580CD5F8F3D35157BD7C9B52353235C36BEC169EF8707524FACC4D1E144C10"
+size = 901
+
+[symbol.knowledge_set_owner]
+memory = "code"
+signature = "void (void* province, const void* params)"
+note = "0xA00270: the setter of a province's owner (+0x468), which runs 0x93FE30 itself when a country loses its last province"
+
+[symbol.knowledge_set_owner.build."eu4-1.37.5-steam-win64"]
+rva = 0xA00270
+sha256 = "5CFF83A0FDCF197DE1C9DCAFD059B486A1B8A77967C0FDF63228B16B71CC147E"
+size = 4930
+
+[symbol.knowledge_set_owner.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9FF250
+sha256 = "502C390A7E02720842DA01FF55B77C1D282658DC1A5C6877783F2481BC92A509"
+size = 4930
+
+[symbol.knowledge_set_owner.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9FF250
+sha256 = "502C390A7E02720842DA01FF55B77C1D282658DC1A5C6877783F2481BC92A509"
+size = 4930
+
+[symbol.knowledge_change_tags]
+memory = "code"
+signature = "void (void* state, void* first, void* second)"
+note = "0x763B70: a tag switch, which swaps countries' tags and rebuilds their core and claim lists (0x2CE550)"
+
+[symbol.knowledge_change_tags.build."eu4-1.37.5-steam-win64"]
+rva = 0x763B70
+sha256 = "99F950D72C7A8D84E23E4BF40896A51072FE36F2FED34CF9CB63CAECFAB22187"
+size = 13513
+
+[symbol.knowledge_change_tags.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x762D30
+sha256 = "D055259DE6245B9E9B0AE7655D8C4035A2529D48F163024F01B85DC847259883"
+size = 13513
+
+[symbol.knowledge_change_tags.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x762D30
+sha256 = "D055259DE6245B9E9B0AE7655D8C4035A2529D48F163024F01B85DC847259883"
+size = 13513
+
+[symbol.knowledge_load_state]
+memory = "code"
+signature = "bool (void* state, void* loader)"
+note = "0x74B8A0: reads a save into the game state; its readers write provinces' cultures without 0xA15C60"
+
+[symbol.knowledge_load_state.build."eu4-1.37.5-steam-win64"]
+rva = 0x74B8A0
+sha256 = "2143572BF4CE002B316101CFC8A55588ACDD3DD9C0426CDB32ED746CE3A15F7C"
+size = 380
+
+[symbol.knowledge_load_state.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x74AAA0
+sha256 = "8C59CF2AA3EFEB88ACEE51DDD918C8142AACBDA71D4404337FDF413E9048A147"
+size = 380
+
+[symbol.knowledge_load_state.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x74AAA0
+sha256 = "8C59CF2AA3EFEB88ACEE51DDD918C8142AACBDA71D4404337FDF413E9048A147"
+size = 380
+
+[symbol.knowledge_init_game]
+memory = "code"
+signature = "void (void* idler)"
+note = "0x81AB20: sets up the game data after a load (0x5D0D7C) and for a new game (0x80B185); runs 0x93FE30 for every country through 0x777B80 before the first frame"
+
+[symbol.knowledge_init_game.build."eu4-1.37.5-steam-win64"]
+rva = 0x81AB20
+sha256 = "08C255246482F85802DA8D0C77A6E9E1190D58F712AD02C3E5798DB41E2D8B92"
+size = 686
+
+[symbol.knowledge_init_game.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x819E80
+sha256 = "D281F4454F2C1788570CE807E355F00A187A1F319963C7A6D02BD676E187544D"
+size = 686
+
+[symbol.knowledge_init_game.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x819E80
+sha256 = "D281F4454F2C1788570CE807E355F00A187A1F319963C7A6D02BD676E187544D"
+size = 686
+
+[symbol.knowledge_core_lists]
+memory = "code"
+values.core_list_offset = { at = 20, size = 4, is = 0x1378 }
+values.list_next_offset = { at = 35, size = 1, is = 0x10 }
+values.claim_list_offset = { at = 81, size = 4, is = 0x1390 }
+values.province_ptrs_end_offset = { at = 149, size = 4, is = 0x1C98 }
+values.province_ptrs_begin_offset = { at = 156, size = 4, is = 0x1C90 }
+values.province_id_offset = { at = 284, size = 1, is = 0x20 }
+note = "0x2CE550: rebuilds a country's lists of the provinces it has a core on (+0x1378) and a claim on (+0x1390) from the provinces' own lists, ids from province + 0x20 for provinces 1..count-1 of the root's +0x1C90..+0x1C98"
+
+[symbol.knowledge_core_lists.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CE550
+sha256 = "D15010383FC83724277EF65F5750DC76E40D27877A4372AF4C852C1643FFCDA9"
+size = 683
+
+[symbol.knowledge_core_lists.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CE500
+sha256 = "FE5053C4C3BCF770BD7ED64B302322A59570421673ED685D57B5BD644B4B5823"
+size = 683
+
+[symbol.knowledge_core_lists.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CE500
+sha256 = "FE5053C4C3BCF770BD7ED64B302322A59570421673ED685D57B5BD644B4B5823"
+size = 683
+
+[symbol.knowledge_in_set]
+memory = "code"
+note = "0x28D950: a set of 16-byte entries (+8 data, +0x14 count) holds the tag's index; the body's tests of S + 0x15B8, + 0x1720, + 0x1738"
+sha256 = "41965AB9898A84D1DC3F7398098BD603F661B47D7541B7EB288E52387B387D85"
+size = 53
+build."eu4-1.37.5-steam-win64" = { rva = 0x28D950 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x28D900 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x28D900 }
+
+[symbol.knowledge_coalition]
+memory = "code"
+note = "0x2C6370: the body's coalition test of S (+0x18FF, the target's +0x1920)"
+
+[symbol.knowledge_coalition.build."eu4-1.37.5-steam-win64"]
+rva = 0x2C6370
+sha256 = "3C9BEBF6C4BEA32D2AD040BFC1AB413C8BEA0F93CF16E3592970AFE44BF723F6"
+size = 57
+
+[symbol.knowledge_coalition.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2C6320
+sha256 = "E535422C81C2B7549DC3DA6B8C0EDD4CA712A2E0C60A47D111F2955C6DBD27FB"
+size = 57
+
+[symbol.knowledge_coalition.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2C6320
+sha256 = "E535422C81C2B7549DC3DA6B8C0EDD4CA712A2E0C60A47D111F2955C6DBD27FB"
+size = 57
+
+[symbol.knowledge_parent_1a0]
+memory = "code"
+note = "0xA69FF0: the body's test of the row's diplomacy object, its +0x1A0 entries"
+sha256 = "2F9B2C3896A3A436CE2080626FB14A5A8C32BECDDAC7674DC28DAAD1C5072A38"
+size = 90
+build."eu4-1.37.5-steam-win64" = { rva = 0xA69FF0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA68FB0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA68FB0 }
+
+[symbol.knowledge_parent_1b8]
+memory = "code"
+note = "0xA6A1B0: the body's test of the row's diplomacy object, its +0x1B8 entries"
+sha256 = "DFC9B7C0F11B8F0DF61204285304AA3E3927C4F5B6D62E0F07A0E14800E8A870"
+size = 90
+build."eu4-1.37.5-steam-win64" = { rva = 0xA6A1B0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA69170 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA69170 }
+
+[symbol.knowledge_parent_128]
+memory = "code"
+note = "0xA6ADE0: the body's test of the row's diplomacy object, its +0x128 entries"
+sha256 = "F21412E47245D25DAF4346771C8576D30E06D9D11F46A40F2B28F1425DF05331"
+size = 102
+build."eu4-1.37.5-steam-win64" = { rva = 0xA6ADE0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA69DA0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA69DA0 }
+
+[symbol.knowledge_player_attitude]
+memory = "code"
+note = "0xA758C0: false, or whether the row's +0x25 is set"
+
+[symbol.knowledge_player_attitude.build."eu4-1.37.5-steam-win64"]
+rva = 0xA758C0
+sha256 = "98E32318261E8B61935FF997E8A22D72A8137548C7839374618B9A2351A4FC42"
+size = 220
+
+[symbol.knowledge_player_attitude.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA74840
+sha256 = "22879408B35C11C26E1DD0CFBF1F8A214E75A1BF7DA5584D751AC467F5993EDE"
+size = 220
+
+[symbol.knowledge_player_attitude.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA74840
+sha256 = "22879408B35C11C26E1DD0CFBF1F8A214E75A1BF7DA5584D751AC467F5993EDE"
+size = 220
+
+[symbol.knowledge_truce]
+memory = "code"
+values.today_offset = { at = 109, size = 4, is = 0x1DD0 }
+values.start_offset = { at = 135, size = 4, is = 0x1DD4 }
+note = "0xA675B0: the body's truce update, which changes nothing when bit 0 of +0x45 is clear and the last war (+0x34) is after today or not after the start date"
+
+[symbol.knowledge_truce.build."eu4-1.37.5-steam-win64"]
+rva = 0xA675B0
+sha256 = "7DA424BD88AF0DE0320DE17D6EE144A70228FACB69D8677D1ED2A64312EF3C91"
+size = 4135
+
+[symbol.knowledge_truce.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA66570
+sha256 = "F00FDB1C86A6F8D5B10C8A7B98AF34E9DF7B748E319BF7662254126A87B48DA5"
+size = 4135
+
+[symbol.knowledge_truce.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA66570
+sha256 = "F00FDB1C86A6F8D5B10C8A7B98AF34E9DF7B748E319BF7662254126A87B48DA5"
+size = 4135
+
+[symbol.knowledge_year]
+memory = "code"
+note = "0xCFD70: the year of a date; above 1 only from hour 43,817,520"
+sha256 = "534506D95A29304130733A84318C1CD87E6D9B10B8EDB0AF2BA30357EE861E58"
+size = 148
+build."eu4-1.37.5-steam-win64" = { rva = 0xCFD70 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xCFDA0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xCFDA0 }
+

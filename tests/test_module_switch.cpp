@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the README's order
-    assert(declared.size() == 33 && declared.size() <= 128);  // Anvil's limit: 128 modules since 1.28.0 (32 before)
+    assert(declared.size() == 34 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // Every setting belongs to a declared module and repeats no switch (ADR 0013, point 5).
@@ -114,9 +114,9 @@ int main() {
         }
     }
     // The features that had a "verify" mode in 1.x, and the modules new since 2.0 (each has a check).
-    const std::set<std::string> since2 = {"conquer_scan", "diplo_scan",  "loc_index",
-                                          "fixed_read",   "relation_month", "province_flag_index", "variable_read",
-                                          "text_lexer"};
+    const std::set<std::string> since2 = {"conquer_scan",   "diplo_scan",          "loc_index",
+                                          "fixed_read",     "relation_month",      "province_flag_index",
+                                          "variable_read",  "knowledge_index", "text_lexer"};
     assert(checks.size() == 19 + since2.size());
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 

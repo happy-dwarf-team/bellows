@@ -47,6 +47,7 @@ code only.
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
+| `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
 
 The table's start-up modules are in the order they were ported; §6a has the
@@ -805,7 +806,7 @@ of a thread and goes back to the game's loop for good after a difference.
 `naval_bases.tsv` has the counters and, in `"verify"`, the time of the game's
 loops and of the integers. Lab samples: the loop is ~0.9% of the main thread in
 the base game (55 of 6,234), none on Anbennar. It shares the switch rather than
-adding a module because of Anvil's limit of 32 modules.
+adding a module because of Anvil's limit of 32 modules (before Anvil 1.28).
 
 **Travel-time estimate (prototype, draft).** `army_search_memo`'s switch also
 replaces `0x96C400`, the path search's estimate between two provinces (called by
@@ -1198,6 +1199,103 @@ threads went to the game's function. In `"on"` each run made 0.21 million sample
 never turned itself off. The three off runs and one bypassed run end in the same 1.1.1361 save apart from
 `campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
 as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
+
+### knowledge_index (simulation, prototype)
+
+The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
+country loses its last province) runs a block for each other living country C of the root's list (`+0x1D08`,
+count `+0x1D14`), except S itself, unset tags, kind 7 and the rebel, pirate and native tags. The block works on the
+relation row S→C (`S + 0x1510 + C.index * 72`): first the pair update `0x94152D..0x941DC7`, then a walk over all
+of C's provinces (`C + 0x1338`, count `+0x1344`) that leaves four bits in registers:
+
+- `r15b`: a province of C has a culture (`+0x440`) of the group (`+0x88`) of S's primary culture;
+- `cl`: S has a core on a province of C (S's tag among `+0x490..+0x498`);
+- `r9b`: S has a claim on a province of C (`+0x4C0`);
+- `r8b`: a colonial claim: an overseas province of C next to a province of S or of a subject of S (the top
+  overlord `0x3D7C00`, the distance test `0x9FABE0` twice, the neighbour test `0xA1D330`, the papal grants).
+
+At `0x941FD7` the game writes `row+0x45 = (old & 0xA3) | bits` from those registers and goes on.
+
+**Writers.** A scan of every instruction of `eu4.exe` that writes a province's `+0x440`, `+0x468`, `+0x490..+0x498`
+or `+0x4C0`, and of the functions that own them (29.11.2026):
+
+- culture `+0x440`: the province constructor, the save reader and `0xA15C60`, the only setter;
+- owner `+0x468`: the constructor, the province clear and `0xA00270`;
+- cores and claims: the setters append to each country's lists of the provinces it has a core on (`+0x1378`) and
+  a claim on (`+0x1390`), and the tag switch `0x763B70` rebuilds them from the provinces (`0x2CE550`). The lists
+  can hold more than the provinces: the add-claim command (`0xE74424`) appends to `+0x1390` before it calls
+  `0xA069C0`, which returns without writing `+0x4C0` on a province S has a core on (the permanent-claim command,
+  `0xE74734`, does the same), and the lists are saved and read apart from the provinces, so a list entry outlives the
+  session.
+- the save reader `0x74B8A0` writes cultures without `0xA15C60`, and the game data setup `0x81AB20` (after a load,
+  `0x5D0D7C`, and for a new game, `0x80B185`) refreshes every country (`0x777B80`) before the first frame, that
+  is before anvil-game's session event.
+
+**The bits.** The module gives the core and claim bits from the owners of the provinces in S's two lists, each
+entry confirmed by the province itself as the walk reads it (S's 16-bit index among the cores `+0x490..+0x498`, or
+in the claim list `+0x4C0`), and the refresh is the game's when the confirmed provinces are fewer than the owned
+provinces that hold S's index, counted at each rebuild (a list that misses one); the culture bit from an index of the provinces by culture group; and the colony bit
+from the countries that own a neighbour of a province of S or of any country whose overlord is S, evaluated
+with the game's own functions above. The index is rebuilt once a game day, after `0xA15C60`, `0xA00270` or
+`0x763B70` ran, after `0x74B8A0` and around `0x81AB20`, on a new session and when the province array moved;
+reading it takes a shared lock. The subjects come from the whole country database, not the living-country list
+`+0x1D08`: the refresh of every country in `0x75F110` (after a load, before the first frame) runs before that list
+is rebuilt, and `0xA1D330` reads an owner's overlord whatever list the owner is on. A refresh
+goes to the game while a save loads (`+0x74C8`), while `0xA00270`, `0xA15C60`, `0x763B70`, `0x74B8A0` or
+`0x81AB20` run, inside another refresh, when S has no primary culture or capital or has the country index 0
+(`0xA1D330` compares owner indexes without the tag's set byte, so an unowned province counts as such an S's), and
+when S holds a papal colonial grant. A pair goes to the game when C has no capital and is not of kind 1, or when
+its colonial region's index is not among the grants. An allocation that fails leaves the rest of the refresh to
+the game. Otherwise the hook at `0x941DC7` puts the four bits in the registers and jumps to `0x941FD7`, so the
+game writes the row itself.
+
+**The pair update.** The pair update reads and writes much more than the row, but every branch of it is shut when:
+
+- the embargo bit (bit 1 of `+0x46`) is clear in the row and in the reverse row C→S;
+- the spy values (`+0x18`, int16) of both rows are below 100;
+- C is not at war in S's war set (`+0x15B8`, with C's `+0x289B`), nor in S's lists `+0x1608`, `+0x1590`,
+  `+0x1578`, `+0x17A0`, `+0x1668`, `+0x1560` or sets `+0x1720`, `+0x1738`, and S is not in C's `+0x17A0`;
+- S and C are not in coalitions against the same country (`0x2C6370`, `+0x18F8`), the row's diplomacy object (`row+0`) holds C in none of
+  its `+0x1A0`, `+0x1B8` and `+0x128` entries (`0xA69FF0`, `0xA6A1B0`, `0xA6ADE0`), and S's league (vtable slot
+  `0x40` of `+0x1948`) is not active with C in the same league;
+- the row's `+0x38` is before the year 2 and not below the date where `0xCFD70`'s 32-bit subtraction of
+  43,800,000 wraps, `+0x25` is clear (`0xA758C0` is then false), bit 0 of
+  `+0x45` is clear and the last war (`+0x34`) is after today or not after the start date (the truce update
+  `0xA675B0` then changes nothing).
+
+Then the update only sets `+0x1C` (16 bits) to 0 and clears bits 5 and 7 of `+0x45`. The module tests these at
+`0x94152D`, does those two writes and jumps to the walk at `0x941DC7`. Nothing past the walk reads the stack the
+pair update writes.
+
+**The loop.** A mid hook costs many times a plain call, and two of them per pair (`0x94152D`, `0x941DC7`) cost
+about as much as the pair update and walk they skipped. So in `"on"` one hook at the loop's head `0x941480`
+(`rsi` = the element, also in `[rsp+0x60]`; `r14` = the end; reached only from the loop's entry and its back edge
+`0x9420A8`) runs the elements in a row in C++:
+
+- a C the head's filter skips (S's 16-bit index, an unset tag, kind 7, the rebel, pirate and native indexes read
+  from the head's own globals) gets what `0x94205A` does: `0x35A470(S, C, C's tag, null)` and that answer in the bit
+  of C's index in `S + 0x1B50`;
+- a pair with a trivial update and known bits gets the update's two writes, `row+0x45` as `0x941FD7` writes it,
+  the call `0x38B340(country of row+0x8, row+0x10, colony ? 0xFF : 0)` that `0x942020` makes when the claim bit
+  (bit 2 of the old `+0x45`) differs from the new one, and then the same as a skipped C.
+
+At the first element that is neither (a non-trivial update, unknown bits, a negative index, or an opinion target
+it cannot find) the hook stores that element in `rsi` and `[rsp+0x60]` and returns, so the game runs it from the
+head, with the pair and walk hooks as above; nothing has been written for it. After the last element the hook
+leaves at `0x9420B1` with `r12 = 0` (what `0x9420AE` does); the code from there writes `rsi`, `r13`, `r14`, `r15`,
+`rbx` and the loop's stack slots before it reads them. The order of the game's writes and calls per element is
+kept.
+
+**Checks.** `"verify"` lets the game run every element, walk and pair update of every refresh the module would
+answer. At each element it compares whether the game's head sends it to a pair update with the module's filter,
+and, for an element the loop hook would run, what the hook would leave against what the game left once it is done
+with the element: the row's `+0x1C`, `+0x1D` and `+0x45`, the call of `0x38B340` (seen through a hook on it) with
+its three arguments, and the word of `S + 0x1B50` changed in C's bit only;
+it compares the four bits with the module's after each walk; for a pair update it would skip, it compares the row
+and the reverse row with a copy on which it did the two writes, and every 8th time both countries whole.
+`"on"` does this for every 256th refresh; after a difference in the bits every walk is the game's, after one
+in a pair update every pair update, and after one in the filter the loop. `knowledge_index.tsv` every 5 s; `knowledge_index_core.hpp` and its test hold
+what does not touch the game.
 
 ### save_compress (saving)
 
