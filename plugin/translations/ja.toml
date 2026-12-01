@@ -149,3 +149,7 @@ status = "draft"            # "checked" once a native speaker checked it
 "Keeps the game's copy and checks that nothing reads it." = "ゲームのコピーを残し、何も読まないことを確かめます。"
 "Prototype: modifier value scan" = "試作: 修正値の検索"
 "Prototype: reads one value of a modifier list eight entries at a time. Same values." = "試作: 修正リストの値を一度に8項目ずつ読みます。同じ値です。"
+"Settings profile" = "設定プロファイル"
+"Automatic picks the profile for the enabled mods; changing any option switches to Custom." = "自動は有効な MOD に合うプロファイルを選びます。設定を変更するとカスタムになります。"
+"Default" = "既定"
+"M&T 3.0" = "M&T 3.0"

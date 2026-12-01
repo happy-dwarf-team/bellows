@@ -149,3 +149,7 @@ status = "draft"            # "checked" once a native speaker checked it
 "Keeps the game's copy and checks that nothing reads it." = "保留游戏的副本并检查没有任何地方读取它。"
 "Prototype: modifier value scan" = "原型：修正值查找"
 "Prototype: reads one value of a modifier list eight entries at a time. Same values." = "原型：每次扫描八个条目来读取修正列表中的一个值。值相同。"
+"Settings profile" = "设置配置"
+"Automatic picks the profile for the enabled mods; changing any option switches to Custom." = "自动根据已启用的模组选择配置；更改任何选项都会切换到自定设置。"
+"Default" = "默认"
+"M&T 3.0" = "M&T 3.0"

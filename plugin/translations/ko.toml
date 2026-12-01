@@ -149,3 +149,7 @@ status = "draft"            # "checked" once a native speaker checked it
 "Keeps the game's copy and checks that nothing reads it." = "게임의 사본을 유지하고 아무것도 그것을 읽지 않는지 확인합니다."
 "Prototype: modifier value scan" = "시제품: 수정치 값 검색"
 "Prototype: reads one value of a modifier list eight entries at a time. Same values." = "시제품: 수정치 목록의 값 하나를 한 번에 8개 항목씩 읽습니다. 같은 값입니다."
+"Settings profile" = "설정 프로필"
+"Automatic picks the profile for the enabled mods; changing any option switches to Custom." = "자동은 활성화된 모드에 맞는 프로필을 고릅니다. 옵션을 변경하면 사용자 지정으로 전환됩니다."
+"Default" = "기본"
+"M&T 3.0" = "M&T 3.0"

@@ -18,9 +18,10 @@ Players can also subscribe on the
 [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3823747170).
 The team's other tools for EU4 are on [happydwarf.dev](https://happydwarf.dev/).
 
-Bellows needs **Anvil 1.28 or newer** (each feature is an Anvil module with its own switch, see
-[Settings](#settings), and Bellows has more than the 32 modules older Anvil allows; Bellows 2.x runs on Anvil
-1.23 or newer, Bellows 1.8 on Anvil 1.7 to 1.22) and EU4 1.37.5 (Steam, Windows
+Bellows needs **Anvil 1.28 or newer** (each feature is an Anvil module with its own switch, and
+Anvil picks a settings profile for your mods, see [Settings](#settings); Bellows has more than the
+32 modules older Anvil allows; Bellows 2.x runs on Anvil 1.23 and later, Bellows 1.8 on Anvil 1.7
+to 1.22) and EU4 1.37.5 (Steam, Windows
 64-bit), 1.37.5.2 or 1.37.5.0 (GOG, Windows 64-bit). Anvil checks every game address against `eu4.exe`
 before it loads Bellows ([`plugin/symbols.toml`](plugin/symbols.toml),
 [design §6d](docs/design.md#6d-the-gog-build-13752-d)). On another build, or on
@@ -495,6 +496,21 @@ ram_prefetch_budget_mb = 2048
 save_compress_threads = true
 ```
 
+**Settings profile.** The first setting, `profile`, picks which modules and values apply.
+`auto` (Automatic, the default) takes the profile made for a mod in your playset, else
+`default`; Anvil Manager and the overlay show which one it chose and why. You can also pick a
+profile yourself, or `custom` for your own choices. Under a profile, its modules and values apply
+and your own module lists and values are kept aside; changing any option or module switches to
+Custom, starting from that profile. Bellows has two profiles:
+
+| Profile | For | Sets |
+| --- | --- | --- |
+| `default` | the base game and any mod without a profile of its own | Bellows' defaults |
+| `mt3` | Meiou and Taxes 3.0 (Workshop 2630437525, version 3.x) | the same as `default` for now, until measurements on that mod show a better choice |
+
+A player who changed a module or a setting before profiles existed gets Automatic as well: to
+keep those choices, choose Custom.
+
 **From 1.x.** 1.x had a setting of the same name as each module (`on`, `off`, `verify`). At the
 first start of 2.0, Anvil 1.23 reads them from your `settings.toml` once: `off` turns the module
 off (`disabled_modules`), and for a module that is off by default (`attr_cache`,
@@ -528,18 +544,20 @@ chosen.
 
 ### Compatibility
 
-From 2.0 on, every 2.x release keeps these as they are, so a
-`settings.toml` and an `anvil.toml` written for 2.0 mean the same in any later 2.x:
+From 3.0 on, every 3.x release keeps these as they are, so a
+`settings.toml` and an `anvil.toml` written for 3.0 mean the same in any later 3.x:
 
 - the id of every module (`bellows.<module>` in `anvil.toml`);
 - `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_interval_ms`,
   `frame_pacing_input` and `save_compress_threads`, with their ranges and values;
+- `profile` and the ids of its profiles (`default`, `mt3`);
 - the oldest Anvil Bellows needs (Anvil 1.28).
 
 A release that renames or removes one of these, gives a value another
-meaning or needs a newer Anvil is a new major version. 2.0 made each module's switch the only
-one, retired the module settings of 1.x (Anvil carries their `off` over once) and needed
-Anvil 1.23; 3.0 needs Anvil 1.28, the first that loads more than 32 modules. A module's default may still change in
+meaning or needs a newer Anvil is a new major version. 3.0 needs Anvil 1.28, the first that loads
+more than 32 modules and has settings profiles. 2.0 made each module's switch the only one, retired
+the module settings of 1.x (Anvil carries their `off` over once) and needed Anvil 1.23. A module's
+default, what a profile sets and the mods a profile is for may still change in
 a minor release, after the checks in [docs/release-gate.md](docs/release-gate.md);
 the changelog says so. Not covered: the Diagnostics module's settings (the profiles and the
 checks), which are lab tools, and the wording of the

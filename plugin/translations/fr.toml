@@ -149,3 +149,7 @@ status = "draft"            # "checked" once a native speaker checked it
 "Keeps the game's copy and checks that nothing reads it." = "Garde la copie du jeu et contrôle que rien ne la lit."
 "Prototype: modifier value scan" = "Prototype : recherche de valeur de modificateur"
 "Prototype: reads one value of a modifier list eight entries at a time. Same values." = "Prototype : lit une valeur d'une liste de modificateurs huit entrées à la fois. Mêmes valeurs."
+"Settings profile" = "Profil de paramètres"
+"Automatic picks the profile for the enabled mods; changing any option switches to Custom." = "Automatique choisit le profil selon les mods activés ; modifier une option passe à Personnalisé."
+"Default" = "Par défaut"
+"M&T 3.0" = "M&T 3.0"
