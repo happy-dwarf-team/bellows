@@ -4026,3 +4026,42 @@ note = "0x163D9E0, slot 0x260 of the overlapping elements box: appends one item 
 build."eu4-1.37.5-steam-win64" = { rva = 0x163D9E0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x1634490 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x1634490 }
+
+# --- modifier_reset_once (off by default) ---------------------------------------------------
+
+[symbol.modifier_first_reset_call]
+memory = "code"
+note = "0x327DC0 (a country's modifier recalculation): the constructor 0x939EF0(object, country) right after the destructor 0x93AE10, the first reset of the modifier object at country + 0x28C8"
+
+[symbol.modifier_first_reset_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x327F96
+sha256 = "5544DA243C0154DB813D0E7046D1876A9A6D6A2E1AB71682B3EC1429EFDA927C"
+size = 5
+
+[symbol.modifier_first_reset_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x327F26
+sha256 = "876BAB884B0EB4200EE8A975B57E191A1FB727F10A78D77C5812CFD679FB7E52"
+size = 5
+
+[symbol.modifier_first_reset_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x327F26
+sha256 = "876BAB884B0EB4200EE8A975B57E191A1FB727F10A78D77C5812CFD679FB7E52"
+size = 5
+
+[symbol.modifier_second_reset_destroy_call]
+sha256 = "D67C7CD15AC390388DFC833413B5E1B16E3C987BD91D5F002C75F316206674F2"
+size = 5
+memory = "code"
+note = "0x93D130 (one caller: 0x327DC0 at 0x328062): the destructor 0x93AE10 of the same object, the start of its second reset"
+build."eu4-1.37.5-steam-win64" = { rva = 0x93D150 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x93C380 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x93C380 }
+
+[symbol.modifier_second_reset_construct_call]
+sha256 = "9D5438C435FFD499D6027DFF335F3C1A00FBF5E6CD41D94AA0AB10273DBAB384"
+size = 5
+memory = "code"
+note = "0x93D130: the constructor 0x939EF0(object, country) right after modifier_second_reset_destroy_call"
+build."eu4-1.37.5-steam-win64" = { rva = 0x93D15B }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x93C38B }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x93C38B }

@@ -234,6 +234,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "modifier_reset_once"
+name = "Single modifier reset"
+description = "Prototype: resets a country's modifier list once per recalculation instead of twice. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_flag_index"
 name = "Province flag index"
 description = "Prototype: province walks led by a flag test visit only the provinces that may hold it. Same results."
