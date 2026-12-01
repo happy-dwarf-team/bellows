@@ -155,3 +155,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "M&T 3.0" = "M&T 3.0"
 "Prototype: dense modifier merge" = "Prototyp: gęste scalanie modyfikatorów"
 "Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values." = "Prototyp: dodaje całe listy modyfikatorów po osiem pozycji naraz (prowincje do ich kraju). Te same wartości."
+"Prototype: border distances once per pair" = "Prototyp: odległości granic raz na parę"
+"Prototype: works out each pair of countries' border distance once when a save loads. Same values." = "Prototyp: przy wczytywaniu zapisu liczy odległość granic każdej pary krajów raz. Te same wartości."

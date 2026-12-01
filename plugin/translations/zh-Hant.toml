@@ -155,3 +155,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "M&T 3.0" = "M&T 3.0"
 "Prototype: dense modifier merge" = "原型：密集修正列表合併"
 "Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values." = "原型：每次八項地累加整個修正列表（省份加到所屬國家）。數值相同。"
+"Prototype: border distances once per pair" = "原型：每對國家只算一次邊境距離"
+"Prototype: works out each pair of countries' border distance once when a save loads. Same values." = "原型：載入存檔時，每對國家的邊境距離只計算一次。數值相同。"

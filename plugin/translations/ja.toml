@@ -155,3 +155,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "M&T 3.0" = "M&T 3.0"
 "Prototype: dense modifier merge" = "試作: 密な修正値リストの統合"
 "Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values." = "試作: 修正値リスト全体を8項目ずつ加算します(州から所属国へ)。値は同じです。"
+"Prototype: border distances once per pair" = "試作: 国境距離をペアごとに1回"
+"Prototype: works out each pair of countries' border distance once when a save loads. Same values." = "試作: セーブの読み込み時に、国のペアごとの国境距離を1回だけ計算します。値は同じです。"

@@ -65,6 +65,14 @@ description = "Prototype: adds whole modifier lists eight entries at a time (pro
 module = "modifier_merge"
 restart = true
 
+[setting.border_distance_pairs]
+type = "bool"
+default = false
+label = "Prototype: border distances once per pair"
+description = "Prototype: works out each pair of countries' border distance once when a save loads. Same values."
+module = "port_table"
+restart = true
+
 [setting.save_compress_threads]
 type = "bool"
 default = false
