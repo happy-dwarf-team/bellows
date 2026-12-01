@@ -187,12 +187,19 @@ bool InstallPortTable(anvil::Host& host, Mode mode) {
     } catch (...) {
         Log(ANVIL_LOG_WARNING, "port_table: the nearest-port loop stays the game's (its hooks were refused)");
     }
+    // The trade-node downstream test 0xB5BD90 shares the switch and the check; the table works without it.
+    try {
+        InstallTradeDownstream(host, mode);
+    } catch (...) {
+        Log(ANVIL_LOG_WARNING, "port_table: the downstream test stays the game's (its hook was refused)");
+    }
     return true;
 }
 
 void ReportPortTable() {
     LogStats("port_table", EU4SB_PortTableStats);  // no Benchmark counters: Anvil takes 128 fields, and they are full
     ReportPortDistance();
+    ReportTradeDownstream();
 }
 
 }  // namespace sb
