@@ -602,6 +602,28 @@ good after a difference. `trade_downstream.tsv` has the counters. It shares
 the switch rather than adding a module because of Anvil's limit of 32
 modules.
 
+**Border distances once per pair** (`border_distance_pairs`, a prototype under this
+module, off by default). `0x2D0B30` recomputes a country's two rows of border
+distances (`+0x2398`, `+0x23B0`, one uint16 per tag): for every other index of the
+game state's country list (`+0x1CE8`) the least distance between the two
+countries' border provinces, or 64000, written into both countries' rows. The
+all-country pass `0x7760B0` (a save's load, the game data setup after it, a
+multiplayer resync) calls it for every country in list order, so each pair {i, j}
+is worked out at turn i and again at turn j, and turn j writes last. Nothing in
+between reads the cells (`0x2D0B30` reads its rows only for their size, the
+`0x329230` call before each turn resets other fields), and turn j's value depends
+on the borders, which turn i refreshed for i. So turn i >= 1 can stop at index i:
+a mid hook at the store of the inner loop's count (`0x2D1188`) lowers r15 to i.
+Turn 0 stays whole, since the inner loop starts at index 1. The hook on the entry
+knows a call of the pass by its return address and its turn by the list's order;
+other calls (a country's daily update after a border change, a new country) run
+whole. It shares the module's switch and check: `"verify"` runs each pass so,
+then the game's function once more for every country in order, and compares both
+rows of every country; the game's rows stay. `"on"` does that for every 16th pass
+and runs later passes whole after a difference. `border_pairs.tsv` has the
+counters. `test_border_pairs` checks the order rule on a model of the pass with
+stale borders, repeated tags and countries that do not count.
+
 ### modifier_merge (simulation)
 
 On by default. `0x8EA420` adds the (id, value) entries of one modifier list

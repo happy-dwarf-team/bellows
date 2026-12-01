@@ -155,3 +155,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "M&T 3.0" = "M&T 3.0"
 "Prototype: dense modifier merge" = "시험판: 밀집 수정자 병합"
 "Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values." = "시험판: 수정자 목록 전체를 여덟 항목씩 더합니다(프로빈스에서 해당 국가로). 값은 같습니다."
+"Prototype: border distances once per pair" = "프로토타입: 국경 거리를 쌍마다 한 번"
+"Prototype: works out each pair of countries' border distance once when a save loads. Same values." = "프로토타입: 세이브를 불러올 때 국가 쌍마다 국경 거리를 한 번만 계산합니다. 값은 같습니다."

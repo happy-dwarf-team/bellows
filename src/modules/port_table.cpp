@@ -187,12 +187,20 @@ bool InstallPortTable(anvil::Host& host, Mode mode) {
     } catch (...) {
         Log(ANVIL_LOG_WARNING, "port_table: the downstream test stays the game's (its hook was refused)");
     }
+    // The border distance pass of 0x7760B0 (a prototype, off unless border_distance_pairs is on) shares the
+    // switch and the check; the table works without it.
+    try {
+        InstallBorderPairs(host, mode);
+    } catch (...) {
+        Log(ANVIL_LOG_WARNING, "port_table: the border distance pass stays the game's (its hooks were refused)");
+    }
     return true;
 }
 
 void ReportPortTable() {
     LogStats("port_table", EU4SB_PortTableStats);  // no Benchmark counters: Anvil takes 128 fields, and they are full
     ReportTradeDownstream();
+    ReportBorderPairs();
 }
 
 }  // namespace sb

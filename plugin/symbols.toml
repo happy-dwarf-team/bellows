@@ -910,6 +910,142 @@ rva = 0x3508F0
 sha256 = "8313001EBB8F325ECD7FA8AB70D8E9727D630C90AEFF521E53648DB2E36F5196"
 size = 9
 
+# --- port_table's border_distance_pairs (border_pairs.cpp) --------------------
+
+[symbol.border_distance_update]
+sha256 = "392D3FFE86E0F34CE9B0C01F6BA2EE41B935B3B874116091B395900B37ED70A1"
+size = 21
+memory = "code"
+signature = "void (void* country, uint8_t flag)"
+note = "recomputes the country's two rows of distances to every other country (+0x2398, +0x23B0, uint16 per tag): for each other country of the list, the least distance between their border provinces, or 64000; writes the pair's cells of both rows. The flag is spilled and its slot reused"
+build."eu4-1.37.5-steam-win64" = { rva = 0x2D0B30 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x2D0AE0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x2D0AE0 }
+
+[symbol.border_distance_rows]
+memory = "code"
+values.row_end = { at = 3, size = 4, is = 0x23A0 }
+values.row_begin = { at = 10, size = 4, is = 0x2398 }
+values.row2_end = { at = 51, size = 4, is = 0x23B8 }
+values.row2_begin = { at = 58, size = 4, is = 0x23B0 }
+note = "0x2D0B30: sizes its two rows when they are empty; the rows are read only for their size; pinned, not hooked"
+
+[symbol.border_distance_rows.build."eu4-1.37.5-steam-win64"]
+rva = 0x2D0BA6
+sha256 = "D2F6075D4DB553F8BB93BF01560B3C8223718541FD5B2F41A4695BBB9E3075D4"
+size = 66
+
+[symbol.border_distance_rows.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2D0B56
+sha256 = "6ADBC95A6426AC2AAB8DEF781646C65D4DE7E84A9005AA6F8165993216CCAAFE"
+size = 66
+
+[symbol.border_distance_rows.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2D0B56
+sha256 = "6ADBC95A6426AC2AAB8DEF781646C65D4DE7E84A9005AA6F8165993216CCAAFE"
+size = 66
+
+[symbol.border_distance_setup]
+memory = "code"
+values.border_game_state = { at = 3, rip_relative = 7, type = "const unsigned char* const" }
+values.countries_end = { at = 14, size = 4, is = 0x1CF0 }
+values.countries_begin = { at = 21, size = 4, is = 0x1CE8 }
+note = "0x2D0B30: the inner loop's count, the length of the game state's country list (movsxd r15, eax), and its start at index 1 (r14); pinned, not hooked"
+
+[symbol.border_distance_setup.build."eu4-1.37.5-steam-win64"]
+rva = 0x2D115D
+sha256 = "2E832E52E77D9DF8A2EEA76DF3CC94401DD6E09A2B05FB8B432EB3675EA7839F"
+size = 43
+
+[symbol.border_distance_setup.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2D110D
+sha256 = "24153FCD2D2F45E9AF76A76A286C0AF627A47340CD21B10B2504F6963B966E8E"
+size = 43
+
+[symbol.border_distance_setup.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2D110D
+sha256 = "24153FCD2D2F45E9AF76A76A286C0AF627A47340CD21B10B2504F6963B966E8E"
+size = 43
+
+[symbol.border_distance_count]
+memory = "code"
+values.inner_slot = { at = 4, size = 1, is = 0x70 }
+values.inner_countries = { at = 43, size = 4, is = 0x1CE8 }
+note = "0x2D0B30: stores the inner loop's count (mov [rsp+0x70], r15), skips the loop when it is at most 1, and the loop's head up to its check of the other country: the tag compare and the province-count / type test whose failure still writes 64000; the mid hook takes the store"
+
+[symbol.border_distance_count.build."eu4-1.37.5-steam-win64"]
+rva = 0x2D1188
+sha256 = "FB62496A173F3231317B0C5AFFA6486EEB3B39BE1EADA09D4A3CEFD102A4E793"
+size = 152
+
+[symbol.border_distance_count.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2D1138
+sha256 = "C417F620736C2BBB8A0F09C2C297124FEC8FD3A53B3C9DF379BB843487D6DEFC"
+size = 152
+
+[symbol.border_distance_count.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2D1138
+sha256 = "C417F620736C2BBB8A0F09C2C297124FEC8FD3A53B3C9DF379BB843487D6DEFC"
+size = 152
+
+[symbol.border_distance_reload]
+memory = "code"
+note = "0x2D0B30: the loop body reloads its count and index from [rsp+0x70] and [rsp+0x78]; pinned, not hooked"
+
+[symbol.border_distance_reload.build."eu4-1.37.5-steam-win64"]
+rva = 0x2D2048
+sha256 = "E2F09CE596B5820B58CD93C1160131AA4258C36E6DCFB7DA6557A98E70EDB010"
+size = 10
+
+[symbol.border_distance_reload.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2D1FF8
+sha256 = "E2F09CE596B5820B58CD93C1160131AA4258C36E6DCFB7DA6557A98E70EDB010"
+size = 10
+
+[symbol.border_distance_reload.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2D1FF8
+sha256 = "E2F09CE596B5820B58CD93C1160131AA4258C36E6DCFB7DA6557A98E70EDB010"
+size = 10
+
+[symbol.border_distance_next]
+memory = "code"
+note = "0x2D0B30: the inner loop's step: inc r14, store, cmp r14, r15, jl to its head; pinned, not hooked"
+
+[symbol.border_distance_next.build."eu4-1.37.5-steam-win64"]
+rva = 0x2D20B0
+sha256 = "EE144120F2011167DE9420734C6D6762B86DC5E8EBB96CA4850834988DDA72DB"
+size = 17
+
+[symbol.border_distance_next.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2D2060
+sha256 = "EE144120F2011167DE9420734C6D6762B86DC5E8EBB96CA4850834988DDA72DB"
+size = 17
+
+[symbol.border_distance_next.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2D2060
+sha256 = "EE144120F2011167DE9420734C6D6762B86DC5E8EBB96CA4850834988DDA72DB"
+size = 17
+
+[symbol.border_distance_pass]
+memory = "code"
+values.pass_countries = { at = 31, size = 4, is = 0x1CE8 }
+note = "0x7760B0: for every country of the list in order, 0x329230 and then 0x2D0B30; the call of 0x2D0B30 returns to +0x3C; pinned, not hooked"
+
+[symbol.border_distance_pass.build."eu4-1.37.5-steam-win64"]
+rva = 0x7761E4
+sha256 = "15298942C923C4C591C3218425291DAEF1DA3BB0735A273B33A578024FBD5912"
+size = 68
+
+[symbol.border_distance_pass.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x7754E4
+sha256 = "A5D5192BE93E9A43691401FA479660A3A8789D1B5086BCFC6EB6B49A57EE1EFE"
+size = 68
+
+[symbol.border_distance_pass.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x7754E4
+sha256 = "A5D5192BE93E9A43691401FA479660A3A8789D1B5086BCFC6EB6B49A57EE1EFE"
+size = 68
+
 [symbol.modifier_merge]
 sha256 = "E1B4BDB00B6689963D94F245324853C881D1C599720CFD2C9704B51039990D64"
 size = 20

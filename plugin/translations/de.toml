@@ -155,3 +155,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "M&T 3.0" = "M&T 3.0"
 "Prototype: dense modifier merge" = "Prototyp: dichte Modifikator-Zusammenführung"
 "Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values." = "Prototyp: addiert ganze Modifikatorlisten acht Einträge auf einmal (Provinzen zu ihrem Land). Dieselben Werte."
+"Prototype: border distances once per pair" = "Prototyp: Grenzabstände einmal pro Paar"
+"Prototype: works out each pair of countries' border distance once when a save loads. Same values." = "Prototyp: Berechnet beim Laden eines Spielstands den Grenzabstand jedes Länderpaars einmal. Gleiche Werte."
