@@ -2,6 +2,7 @@
 // capacity and sequence of capacity changes, on random lists of every shape the game uses.
 #include "../src/modules/modifier_merge_core.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <random>
@@ -143,6 +144,65 @@ int main() {
         sb::MergeFast(d, {false, e, 1}, index);
         assert(d.n == 1 && d.data[1] == 2 && index.generation == 2);
     }
-    std::printf("modifier_merge ok (%d random merges compared)\n", compared);
+    // MergeDense against MergeReference: dense sources with placeholders, stray ids in their static slots
+    // (another static id, a dynamic id, a repeat), dynamic tails; dense destinations with and without
+    // dynamic ids in static slots, short counts and full capacities, values that wrap.
+    int dense = 0;
+    for (int round = 0; round < 6000; ++round) {
+        const int count = sb::kModStaticEnd + Rand(0, 40);
+        std::vector<std::int32_t> entries(2 * static_cast<std::size_t>(count));
+        const int stray = Rand(0, 3);  // 0: a clean source
+        for (int i = 0; i < count; ++i) {
+            std::int32_t id = i < sb::kModStaticEnd ? (Rand(0, 2) == 0 ? sb::kModStaticEnd : i)
+                                                    : Rand(sb::kModStaticEnd + 1, sb::kModStaticEnd + 30);
+            if (stray != 0 && Rand(0, 60) == 0) id = RandomId();
+            entries[2 * i] = id;
+            entries[2 * i + 1] = Rand(0, 20) == 0 ? (Rand(0, 1) ? 0x7FFFFFF0 : -0x7FFFFFF0) : Rand(-1000, 1000);
+        }
+        const sb::ModSource src{true, entries.data(), count};
+        sb::VectorModList ref = RandomDest(true);
+        if (Rand(0, 4) == 0) ref.data[2 * Rand(0, sb::kModStaticEnd - 1)] = Rand(sb::kModStaticEnd + 1, sb::kModStaticEnd + 30);
+        if (Rand(0, 6) == 0) ref.n = Rand(0, sb::kModStaticEnd);  // a short count; the buffer still holds the slots
+        if (Rand(0, 3) == 0) ref.data.resize(2 * static_cast<std::size_t>(ref.n));  // full: the next append grows
+        if (ref.capacity() < sb::kModStaticEnd) ref.data.resize(2 * static_cast<std::size_t>(sb::kModStaticEnd), 0);
+        sb::VectorModList fast = ref;
+        assert(sb::MergeDenseApplies(fast, src));
+        sb::MergeReference(ref, src);
+        sb::MergeDense(fast, src);
+        assert(Same(ref, fast));
+        ++dense;
+    }
+    // What MergeDense leaves to the game: a negative id, a sparse side, a short source, a short buffer.
+    {
+        sb::VectorModList d = RandomDest(true);
+        std::vector<std::int32_t> e(2 * static_cast<std::size_t>(sb::kModStaticEnd + 3));
+        for (int i = 0; i < sb::kModStaticEnd + 3; ++i) e[2 * i] = i < sb::kModStaticEnd ? i : 700;
+        const sb::ModSource ok{true, e.data(), sb::kModStaticEnd + 3};
+        assert(sb::MergeDenseApplies(d, ok));
+        e[2 * (sb::kModStaticEnd + 2)] = -5;
+        assert(!sb::MergeDenseApplies(d, ok));
+        e[2 * (sb::kModStaticEnd + 2)] = 700;
+        e[2 * 17] = -1;
+        assert(!sb::MergeDenseApplies(d, ok));
+        e[2 * 17] = 17;
+        e[2 * 17 + 1] = -1;  // a negative value is fine
+        assert(sb::MergeDenseApplies(d, ok));
+        assert(!sb::MergeDenseApplies(d, {false, e.data(), sb::kModStaticEnd + 3}));
+        assert(!sb::MergeDenseApplies(d, {true, e.data(), sb::kModStaticEnd - 1}));
+        assert(!sb::MergeDenseApplies(d, {true, nullptr, sb::kModStaticEnd + 3}));
+        sb::VectorModList sparse = RandomDest(false);
+        assert(!sb::MergeDenseApplies(sparse, ok));
+        d.data.resize(2 * static_cast<std::size_t>(sb::kModStaticEnd - 1));
+        d.n = std::min(d.n, sb::kModStaticEnd - 1);
+        assert(!sb::MergeDenseApplies(d, ok));
+    }
+    // FirstSlot is the game's scan: the first entry with the id, in lanes of ids only.
+    {
+        const std::int32_t e[] = {1, 900, 900, 5, 3, 900, 900, 7, 900, 1};
+        assert(sb::FirstSlot(e, 5, 900) == 1);  // entry 0's value is 900, not its id
+        assert(sb::FirstSlot(e, 5, 7) == -1);
+        assert(sb::FirstSlot(e, 4, 900) == 1 && sb::FirstSlot(e, 1, 900) == -1);
+    }
+    std::printf("modifier_merge ok (%d random merges compared, %d dense)\n", compared, dense);
     return 0;
 }

@@ -36,6 +36,7 @@ void NoteRangeWitnessSession() noexcept;  // from anvil-game's session event (a 
 void NoteArmySearchProfileSession() noexcept;  // the same; forgets the per-army keys (no-op when off)
 bool InstallFramePacing(anvil::Host& host, Mode mode);
 bool InstallModifierMerge(anvil::Host& host, Mode mode);
+void SetModifierMergeDense(bool on);  // modifier_merge_dense: dense lists into dense lists eight entries at a time
 void SetModifierLookup(bool on);  // modifier_value_scan: whether InstallModifierMerge also installs the value lookup
 bool InstallModifierLookup(anvil::Host& host, Mode mode);  // by InstallModifierMerge
 bool InstallPortTable(anvil::Host& host, Mode mode);
