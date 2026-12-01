@@ -31,9 +31,9 @@ else, a higher Anvil requirement) take `!` and a `BREAKING CHANGE:` paragraph;
 before 1.0.0 they bump the minor version, from 1.0.0 the major. What counts is
 the list in the README, [Compatibility](README.md#compatibility): the module ids,
 `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_*` and
-`save_compress_threads` with their ranges and values, and the Anvil requirement. The diagnostics
+`save_compress_threads` with their ranges and values, `profile` and the ids of its profiles, and the Anvil requirement. The diagnostics
 (`zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile`,
-`army_search_profile`, `score_probe`, `monthly_probe`), log lines, counters,
+`army_search_profile`, `score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`), log lines, counters,
 Benchmark fields and `.tsv` files are outside it: changing them is a `feat`
 or `fix` without `!`. A new default for a module is not breaking either; say
 it in the title.
@@ -99,6 +99,13 @@ game's own answers of `0x170F620` (returned value and out value) for edge
 cases, a grid of number shapes, random texts and the number tokens of saves.
 `SB_FIXED_READ_CORPUS` is a different file, a plain list of tokens, and
 prints how many of them the module answers and the time per token.
+
+`test_trade_downstream` does the same with `BELLOWS_TRADE_DOWNSTREAM_CORPUS`:
+the game's own answers of `0xB5BD90` on the base game's trade graph and on
+generated acyclic graphs.
+
+`test_modifier_lookup` does the same with `BELLOWS_MODIFIER_VALUE_CORPUS`:
+the game's own answers of `0x8E6BD0` on generated modifier lists.
 
 `test_naval_bases` does the same with `BELLOWS_NAVAL_BASES_CORPUS`: the
 game's own results of the distance loop of `0x2E3E10` on generated province

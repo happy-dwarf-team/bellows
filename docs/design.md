@@ -47,6 +47,7 @@ code only.
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
+| `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
 
 The table's start-up modules are in the order they were ported; §6a has the
@@ -54,7 +55,7 @@ results per module and release.
 
 Diagnostics, off by default and meant for the lab (`zip_profile`,
 `token_dict_profile`, `range_profile`, `tick_profile`, `army_search_profile`,
-`score_probe`, `monthly_probe`), are shipped as settings; their output files
+`score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`), are shipped as settings; their output files
 and counters may change in any release. The lab's deeper tools (`file_trace`,
 deep API counters, heap sampling) are not shipped.
 
@@ -594,6 +595,56 @@ table and a country that has nothing to fill in go to the game's function.
 compares every cell; `"on"` does that for every 32nd rebuild and goes back to
 the game's function for good after a mismatch. `port_table.tsv` has the counters.
 
+**Trade-node downstream test (prototype, draft).** `port_table`'s switch also
+hooks `0xB5BD90`, which answers whether trade node B is node A or lies
+downstream of it (callers: the AI's merchant placement and the best trade
+capital). The game walks A's outgoing links depth first with no visited set,
+so a node reachable along several paths is walked once per path: under the
+lab's CPU emulator one call on the base game's graph (80 nodes, 159 links)
+takes ~130,000 instructions on average over all ordered pairs and up to
+~4.4 million. `trade_downstream_core.hpp` walks the same links of the live
+graph in the same order (manager `+0x18`, count `+0x24`, node stride `0x138`,
+definition `+0xA8`, outgoing records `+0x98..+0xA0` of `0x78` bytes, target
+index at `+0x30 -> +0xD8`) but enters each node once, with per-thread stamps:
+a node it finished holds neither B nor a way out of the walk, so walking it
+again, as the game does, returns false as well. Nothing is kept between calls,
+so no change of the graph can leave it stale; a random New World, for one,
+rewrites the links of the base game's definitions in place (`0x8BD6D0`). It
+leaves to the game's function a link back to a node on the walk's path (a
+cycle: the game's walk would not end), a link to an index outside
+`1..count-1` met before B (the null node, whose links it does not read), a
+node without a definition or with a broken record vector, and A outside the
+array. On the base game's graph it takes ~230 ns a call against ~4.7 µs for
+the game's walk written out in C++ (`test_trade_downstream` with the corpus).
+The function's bytes are the same in all three builds. `"verify"` runs the
+game's function on every call the walk answers and compares; `"on"` compares
+every 1024th such call of a thread and goes back to the game's function for
+good after a difference. `trade_downstream.tsv` has the counters. It shares
+the switch rather than adding a module because of Anvil's limit of 32
+modules.
+
+**Border distances once per pair** (`border_distance_pairs`, a prototype under this
+module, off by default). `0x2D0B30` recomputes a country's two rows of border
+distances (`+0x2398`, `+0x23B0`, one uint16 per tag): for every other index of the
+game state's country list (`+0x1CE8`) the least distance between the two
+countries' border provinces, or 64000, written into both countries' rows. The
+all-country pass `0x7760B0` (a save's load, the game data setup after it, a
+multiplayer resync) calls it for every country in list order, so each pair {i, j}
+is worked out at turn i and again at turn j, and turn j writes last. Nothing in
+between reads the cells (`0x2D0B30` reads its rows only for their size, the
+`0x329230` call before each turn resets other fields), and turn j's value depends
+on the borders, which turn i refreshed for i. So turn i >= 1 can stop at index i:
+a mid hook at the store of the inner loop's count (`0x2D1188`) lowers r15 to i.
+Turn 0 stays whole, since the inner loop starts at index 1. The hook on the entry
+knows a call of the pass by its return address and its turn by the list's order;
+other calls (a country's daily update after a border change, a new country) run
+whole. It shares the module's switch and check: `"verify"` runs each pass so,
+then the game's function once more for every country in order, and compares both
+rows of every country; the game's rows stay. `"on"` does that for every 16th pass
+and runs later passes whole after a difference. `border_pairs.tsv` has the
+counters. `test_border_pairs` checks the order rule on a model of the pass with
+stale borders, repeated tags and countries that do not count.
+
 ### modifier_merge (simulation)
 
 On by default. `0x8EA420` adds the (id, value) entries of one modifier list
@@ -634,6 +685,53 @@ from 1 March 1821 took 26.25 s instead of 30.17 s (6 and 6, -13%, p = 0.40, the
 late-game years vary by ±3 s between runs, so not conclusive). The module gives
 the game's own lists and checks itself against the game's merge in the running
 game, so it is on by default.
+
+**Value lookup (prototype, draft).** The same switch and check also cover `0x8E6BD0`, which reads one value
+from a list: a dense list answers an id up to `0x286` by index; every other list (and a dense one for a
+higher id) is scanned in order for the first entry with the id, 0 when none has it, one compare and branch
+per entry; the value then goes through the id's value object in the definitions table, when there is one,
+or is written out. It has some 460 direct callers. `modifier_lookup_core.hpp` scans eight entries per step
+with SSE2 and walks a step with a hit in order, so the first entry still wins, and reads exactly the
+`count` entries; the value object is called as the game calls it. It shares the module's switch rather
+than taking one of Anvil's 32 module slots. `"verify"` runs the game's function on every call without a
+value object and compares; `"on"` does that for every 1,024th such call of a thread and goes back to the
+game's function for good after a difference. Per-call counters are per thread (the function runs millions
+of times a day on every simulation thread); `modifier_lookup.tsv` has them, with the scanned lengths in
+`"verify"`.
+
+It is off by default (`modifier_value_scan`, under the modifier merge module) until an in-game `"verify"`
+run has shown it gives the game's values.
+
+Lab, offline: the game's function under a CPU emulator on 6,054 generated lists (edge cases, random
+lists of 0 to 700 entries, fuzz with duplicate ids, negative counts and any dense byte), 0 differences;
+`test_modifier_lookup` runs that corpus (`BELLOWS_MODIFIER_VALUE_CORPUS`) and, in CI, 300,000 random lists
+against the game's loop written out. A lab-only harness (not in this repository) ran the game's own bytes
+natively on 200,000 random lists, 0 differences: the game spends 6 instructions per scanned entry, an
+absent id in a list of 256 entries took 125 ns in the game's code and 39 ns with the scan (an E-core, warm
+cache), lists up to 4 entries the same. What the game's lists hold, and so the gain in a year, is what the
+in-game `"verify"` run measures.
+
+**Dense into dense (prototype, draft).** A country's full modifier calculation (`0x327DC0`, through its pass
+`0x93D130` and the contributor at `0x932EA0`) adds every owned province's whole modifier list to the
+country's at `0x932F35`: both lists are dense, so each call walks the source's 0x286 static slots (each
+holding its own id or the placeholder `0x286`) with a compare and a branch per slot, plus any dynamic ids
+after them. In the lab's sampled profiles of the base game this call site was about 40% of the time in
+`0x327DC0`, and the module's own scan-work count added another pass over the source to each of these
+calls. With `modifier_merge_dense` on, the hook sends every call with a dense source of at least 0x286
+entries, no negative id and a dense destination whose buffer holds the static slots to
+`MergeDense` (`modifier_merge_core.hpp`): eight source entries per SSE2 step when each of their ids is its
+own slot or the placeholder (in-place adds and id writes, as the game does them), and the game's loop body,
+in order, for any other entry. A scan for a dynamic id is the game's first-match scan, eight entries per
+step, and starts at slot 0x286 once the destination has at least 0x286 entries and no dynamic id in a
+static slot (from then on in-place writes store static ids and appends land past 0x286). Same entries,
+order, values, count, capacity and growth sequence; the test compares it with `MergeReference` on 6,000
+random dense merges (placeholders, stray ids in static slots, dynamic tails, short destinations, full
+buffers, wrapping values). It shares the module's switch, check and counters (`dense*` columns of
+`modifier_merge.tsv`).
+
+Lab, offline: 400 province-like sources into one country-like list, warm cache, `MergeReference` against
+`MergeDense`: 2.0–2.7x faster when 95% of the slots are placeholders and 0–4 ids are dynamic, 4.9–6.4x with
+30–70% of the slots set or 20 dynamic ids. It is off by default until an in-game `"verify"` run and a timing series.
 
 ### army_search_memo (simulation)
 
@@ -773,7 +871,7 @@ of a thread and goes back to the game's loop for good after a difference.
 `naval_bases.tsv` has the counters and, in `"verify"`, the time of the game's
 loops and of the integers. Lab samples: the loop is ~0.9% of the main thread in
 the base game (55 of 6,234), none on Anbennar. It shares the switch rather than
-adding a module because of Anvil's limit of 32 modules.
+adding a module because of Anvil's limit of 32 modules (before Anvil 1.28).
 
 **Travel-time estimate (prototype, draft).** `army_search_memo`'s switch also
 replaces `0x96C400`, the path search's estimate between two provinces (called by
@@ -1167,6 +1265,103 @@ never turned itself off. The three off runs and one bypassed run end in the same
 `campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
 as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
 
+### knowledge_index (simulation, prototype)
+
+The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
+country loses its last province) runs a block for each other living country C of the root's list (`+0x1D08`,
+count `+0x1D14`), except S itself, unset tags, kind 7 and the rebel, pirate and native tags. The block works on the
+relation row S→C (`S + 0x1510 + C.index * 72`): first the pair update `0x94152D..0x941DC7`, then a walk over all
+of C's provinces (`C + 0x1338`, count `+0x1344`) that leaves four bits in registers:
+
+- `r15b`: a province of C has a culture (`+0x440`) of the group (`+0x88`) of S's primary culture;
+- `cl`: S has a core on a province of C (S's tag among `+0x490..+0x498`);
+- `r9b`: S has a claim on a province of C (`+0x4C0`);
+- `r8b`: a colonial claim: an overseas province of C next to a province of S or of a subject of S (the top
+  overlord `0x3D7C00`, the distance test `0x9FABE0` twice, the neighbour test `0xA1D330`, the papal grants).
+
+At `0x941FD7` the game writes `row+0x45 = (old & 0xA3) | bits` from those registers and goes on.
+
+**Writers.** A scan of every instruction of `eu4.exe` that writes a province's `+0x440`, `+0x468`, `+0x490..+0x498`
+or `+0x4C0`, and of the functions that own them (29.11.2026):
+
+- culture `+0x440`: the province constructor, the save reader and `0xA15C60`, the only setter;
+- owner `+0x468`: the constructor, the province clear and `0xA00270`;
+- cores and claims: the setters append to each country's lists of the provinces it has a core on (`+0x1378`) and
+  a claim on (`+0x1390`), and the tag switch `0x763B70` rebuilds them from the provinces (`0x2CE550`). The lists
+  can hold more than the provinces: the add-claim command (`0xE74424`) appends to `+0x1390` before it calls
+  `0xA069C0`, which returns without writing `+0x4C0` on a province S has a core on (the permanent-claim command,
+  `0xE74734`, does the same), and the lists are saved and read apart from the provinces, so a list entry outlives the
+  session.
+- the save reader `0x74B8A0` writes cultures without `0xA15C60`, and the game data setup `0x81AB20` (after a load,
+  `0x5D0D7C`, and for a new game, `0x80B185`) refreshes every country (`0x777B80`) before the first frame, that
+  is before anvil-game's session event.
+
+**The bits.** The module gives the core and claim bits from the owners of the provinces in S's two lists, each
+entry confirmed by the province itself as the walk reads it (S's 16-bit index among the cores `+0x490..+0x498`, or
+in the claim list `+0x4C0`), and the refresh is the game's when the confirmed provinces are fewer than the owned
+provinces that hold S's index, counted at each rebuild (a list that misses one); the culture bit from an index of the provinces by culture group; and the colony bit
+from the countries that own a neighbour of a province of S or of any country whose overlord is S, evaluated
+with the game's own functions above. The index is rebuilt once a game day, after `0xA15C60`, `0xA00270` or
+`0x763B70` ran, after `0x74B8A0` and around `0x81AB20`, on a new session and when the province array moved;
+reading it takes a shared lock. The subjects come from the whole country database, not the living-country list
+`+0x1D08`: the refresh of every country in `0x75F110` (after a load, before the first frame) runs before that list
+is rebuilt, and `0xA1D330` reads an owner's overlord whatever list the owner is on. A refresh
+goes to the game while a save loads (`+0x74C8`), while `0xA00270`, `0xA15C60`, `0x763B70`, `0x74B8A0` or
+`0x81AB20` run, inside another refresh, when S has no primary culture or capital or has the country index 0
+(`0xA1D330` compares owner indexes without the tag's set byte, so an unowned province counts as such an S's), and
+when S holds a papal colonial grant. A pair goes to the game when C has no capital and is not of kind 1, or when
+its colonial region's index is not among the grants. An allocation that fails leaves the rest of the refresh to
+the game. Otherwise the hook at `0x941DC7` puts the four bits in the registers and jumps to `0x941FD7`, so the
+game writes the row itself.
+
+**The pair update.** The pair update reads and writes much more than the row, but every branch of it is shut when:
+
+- the embargo bit (bit 1 of `+0x46`) is clear in the row and in the reverse row C→S;
+- the spy values (`+0x18`, int16) of both rows are below 100;
+- C is not at war in S's war set (`+0x15B8`, with C's `+0x289B`), nor in S's lists `+0x1608`, `+0x1590`,
+  `+0x1578`, `+0x17A0`, `+0x1668`, `+0x1560` or sets `+0x1720`, `+0x1738`, and S is not in C's `+0x17A0`;
+- S and C are not in coalitions against the same country (`0x2C6370`, `+0x18F8`), the row's diplomacy object (`row+0`) holds C in none of
+  its `+0x1A0`, `+0x1B8` and `+0x128` entries (`0xA69FF0`, `0xA6A1B0`, `0xA6ADE0`), and S's league (vtable slot
+  `0x40` of `+0x1948`) is not active with C in the same league;
+- the row's `+0x38` is before the year 2 and not below the date where `0xCFD70`'s 32-bit subtraction of
+  43,800,000 wraps, `+0x25` is clear (`0xA758C0` is then false), bit 0 of
+  `+0x45` is clear and the last war (`+0x34`) is after today or not after the start date (the truce update
+  `0xA675B0` then changes nothing).
+
+Then the update only sets `+0x1C` (16 bits) to 0 and clears bits 5 and 7 of `+0x45`. The module tests these at
+`0x94152D`, does those two writes and jumps to the walk at `0x941DC7`. Nothing past the walk reads the stack the
+pair update writes.
+
+**The loop.** A mid hook costs many times a plain call, and two of them per pair (`0x94152D`, `0x941DC7`) cost
+about as much as the pair update and walk they skipped. So in `"on"` one hook at the loop's head `0x941480`
+(`rsi` = the element, also in `[rsp+0x60]`; `r14` = the end; reached only from the loop's entry and its back edge
+`0x9420A8`) runs the elements in a row in C++:
+
+- a C the head's filter skips (S's 16-bit index, an unset tag, kind 7, the rebel, pirate and native indexes read
+  from the head's own globals) gets what `0x94205A` does: `0x35A470(S, C, C's tag, null)` and that answer in the bit
+  of C's index in `S + 0x1B50`;
+- a pair with a trivial update and known bits gets the update's two writes, `row+0x45` as `0x941FD7` writes it,
+  the call `0x38B340(country of row+0x8, row+0x10, colony ? 0xFF : 0)` that `0x942020` makes when the claim bit
+  (bit 2 of the old `+0x45`) differs from the new one, and then the same as a skipped C.
+
+At the first element that is neither (a non-trivial update, unknown bits, a negative index, or an opinion target
+it cannot find) the hook stores that element in `rsi` and `[rsp+0x60]` and returns, so the game runs it from the
+head, with the pair and walk hooks as above; nothing has been written for it. After the last element the hook
+leaves at `0x9420B1` with `r12 = 0` (what `0x9420AE` does); the code from there writes `rsi`, `r13`, `r14`, `r15`,
+`rbx` and the loop's stack slots before it reads them. The order of the game's writes and calls per element is
+kept.
+
+**Checks.** `"verify"` lets the game run every element, walk and pair update of every refresh the module would
+answer. At each element it compares whether the game's head sends it to a pair update with the module's filter,
+and, for an element the loop hook would run, what the hook would leave against what the game left once it is done
+with the element: the row's `+0x1C`, `+0x1D` and `+0x45`, the call of `0x38B340` (seen through a hook on it) with
+its three arguments, and the word of `S + 0x1B50` changed in C's bit only;
+it compares the four bits with the module's after each walk; for a pair update it would skip, it compares the row
+and the reverse row with a copy on which it did the two writes, and every 8th time both countries whole.
+`"on"` does this for every 256th refresh; after a difference in the bits every walk is the game's, after one
+in a pair update every pair update, and after one in the filter the loop. `knowledge_index.tsv` every 5 s; `knowledge_index_core.hpp` and its test hold
+what does not touch the game.
+
 ### save_compress (saving)
 
 On by default since 0.18.0 (`save_compress_threads` stays off). With `compress_autosave = yes` (and for every other compressed
@@ -1527,6 +1722,16 @@ month only (a day row carries the date before it moves on, so the monthly tick
 is in a month's last row and the 1st is the day after it). The
 logic is in `tick_profile_core.hpp`, tested by `tests/test_tick_profile.cpp`.
 
+`tick_profile_classes.tsv` sums the days by class (1 January, 2 January,
+1 February, another 1st, another 2nd, any other day) in two conventions:
+`entry` classes a call by the date on entering `0x758430`, `after` by the date
+after it, so the call that runs the monthly tick is a month's last day in
+`entry` and a 1st in `after`. Each row has the days, total, frame and tick ms
+and the mean, median and maximum tick ms; `odd_days` counts calls whose date
+did not move by exactly one day (a load). The classes are in
+`src/modules/day_kind.hpp`, shared by the probes below and tested by
+`tests/test_day_kind.cpp`.
+
 Lab (Russia 1719 save driven to 1770 at speed 5 with the defaults plus this
 module, normal CPU affinity; lab `docs/simulation-profile.md`, "Etapy dziennego
 ticku"): the year's tick time does not grow with the campaign up to 1770
@@ -1615,6 +1820,16 @@ monthly tick recalculated the modifiers of all 1,378 countries.
 `monthly_probe.tsv`, `monthly_probe_countries.tsv`, `monthly_probe_merges.tsv`
 and `monthly_probe_days.tsv` every 5 s.
 
+The per-country monthly update is split by whether the country owns a
+province (`+0x1344` above 0) when its update starts: rows
+`country_month_alive` and `country_month_dead`, and `dead_ms` and
+`dead_countries` per tick in `monthly_probe_ticks.tsv`. The modifier
+calculation `0x327DC0` and the estate recalculation `0x720620` are counted per
+call site, bool argument (`0x327DC0`'s third) and day class in both
+conventions of `tick_profile_classes.tsv`, with the calls that repeat a
+recalculation of the same country within one game day, in
+`monthly_probe_recalc.tsv`.
+
 Lab (Russia 1719 to 1730 and the 1821 autosave in observe mode; lab
 `docs/simulation-profile.md`, "Tick miesięczny"): the monthly tick is about
 19% of the tick (270 ms a month). 99% of the country updates draw from the
@@ -1625,6 +1840,56 @@ one merge site (each country's dense list of about 700 modifiers added to
 every unit's list with a linear scan per entry, 44,000 compared entries a
 call), which `modifier_merge` targets. The port table was put at 0.5% of the run
 from averages; month by month it is far more on the 1821 save (see `port_table`).
+
+### province_loop_probe (diagnostic, simulation)
+
+Off by default. How much of a day the script loops over provinces spend on
+provinces their limit rejects, and whether an index of province flags could
+skip them. It hooks, only to observe, the every-province effect `0x6367A0`, the
+any-province trigger `0xC1F860`, the every-owned-province effect `0x63C2B0` and
+the continent and province-group scopes `0x635040` and `0x632B60`. Per call it
+records the provinces walked (every province; up to the first true one; the
+owned list), the candidates that reach the limit (template flag `+0x228` bit 3
+set; for the trigger also `+0x229` bit 3 clear; both from prefix counts built
+once per province array), those that pass it (mid hooks where the loop body
+starts), the limit's shape (no province flag test, one inside it, or one as its
+first trigger, through nested ANDs; `province_loop_core.hpp`, tested by
+`tests/test_province_loop.cpp`), inclusive time and time without nested loops.
+The times include the probe's mid hooks (some tens of ns each): one per body
+run of the effects and one at the trigger's exit, where the slot it stopped at
+gives the walked count, none per candidate. Totals per loop, shape and day
+class go to `province_loop_probe.tsv`, per share of passing candidates to
+`province_loop_ratio.tsv`, the heaviest call sites to
+`province_loop_effects.tsv`; on days that start on a 1st a histogram of the
+provinces' two flag-vector lengths goes to `province_flags.tsv`.
+`province_flag_index` hooks the same two walks and serves the flag-first ones
+without the game's walk, so the probe's walked, candidate and pass counts
+describe the game's own walks only with that module off.
+
+### alloc_probe (diagnostic)
+
+Off by default. Replaces the imports `HeapAlloc`, `HeapReAlloc` and `HeapFree`
+with counting links that call on. Diagnostics comes after the mimalloc module,
+so this link is inside mimalloc's: while mimalloc serves the game it sees only
+what mimalloc passes on. Per thread (the daily tick's thread is `main`), day
+class and size class (log2 of the bytes) it counts allocations,
+reallocations, frees and bytes, and times every 16th call for an estimate of
+the time, an upper bound (the two QPC reads cost about as much as a small
+block); `alloc_probe_threads.tsv` and `alloc_probe_sizes.tsv`. Threads past the
+first 63 share one slot under a lock.
+
+### stat_probe (diagnostic)
+
+Off by default. Hooks PhysFS's platform stat `0x1A061D0` at its entry and
+replaces the imports `GetFileAttributesExW` and `GetFileAttributesA`, only to
+count and call on. With the other modules' answers in place (`attr_cache`'s
+link is outside this one) it counts what still reaches the system: stat calls
+per key of three return addresses and phase (`start` to the main menu,
+`menu_load` to the first session, `game`, `reload`), with failures and time,
+in `stat_probe.tsv`, and the import calls per phase and return address in
+`stat_probe_imports.tsv`. The stack walk for a stat's key runs before its
+timed call; an import call from the game itself is keyed by its return address
+without a walk.
 
 ### attr_cache
 

@@ -54,6 +54,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"zip_profile report", sb::ReportZipProfile},
         {"token_dict_profile report", sb::ReportTokenDictProfile},
         {"token_dict_cache report", sb::ReportTokenDictCache},
+        {"text_lexer report", sb::ReportTextLexer},
         {"loc_index report", sb::ReportLocIndex},
         {"range_profile report", sb::ReportRangeProfile},
         {"range_witness report", sb::ReportRangeWitness},
@@ -106,7 +107,7 @@ Module Profile(const char* name, bool (*install)(anvil::Host&, sb::Mode), const 
     return {name, install, &setting, true};
 }
 
-// The handle of a module of [[modules]], or none when the core keeps it off. anvil = ">=1.23.0" means
+// The handle of a module of [[modules]], or none when the core keeps it off. anvil = ">=1.28.0" means
 // the host always has modules; an error (a plugin.toml out of step with plugin.cpp, which
 // tests/test_module_switch.cpp checks) keeps the module off.
 std::optional<anvil::Host> ModuleHandle(anvil::Host& host, const char* name) {
@@ -146,6 +147,9 @@ struct Bellows : anvil::Plugin {
             // only the cache's misses.
             Feature("token_dict_cache", sb::InstallTokenDictCache, &cfg::token_dict_cache_check),
             Profile("token_dict_profile", sb::InstallTokenDictProfile, cfg::token_dict_profile),
+            // the innermost hook of 0x170E700: other plugins' hooks there stay outside it; its keyword lookup goes
+            // through the call site that token_dict_cache redirects.
+            Feature("text_lexer", sb::InstallTextLexer, &cfg::text_lexer_check),
             Feature("loc_index", sb::InstallLocIndex, &cfg::loc_index_check),
             Profile("range_profile", sb::InstallRangeProfile, cfg::range_profile),
             // range_witness answers before 0x3526B0 runs: range_profile then sees only the walks it still makes.
@@ -170,6 +174,9 @@ struct Bellows : anvil::Plugin {
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
+            // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
+            // three sites in 0x93FE30.
+            Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -181,6 +188,10 @@ struct Bellows : anvil::Plugin {
             Profile("army_search_profile", sb::InstallArmySearchProfile, cfg::army_search_profile),
             Profile("score_probe", sb::InstallScoreProbe, cfg::score_probe),
             Profile("monthly_probe", sb::InstallMonthlyProbe, cfg::monthly_probe),
+            Profile("province_loop_probe", sb::InstallProvinceLoopProbe, cfg::province_loop_probe),
+            // its heap import links sit inside mimalloc's (Diagnostics comes after mimalloc in plugin.toml).
+            Profile("alloc_probe", sb::InstallAllocProbe, cfg::alloc_probe),
+            Profile("stat_probe", sb::InstallStatProbe, cfg::stat_probe),
         };
         std::vector<const char*> names;
         for (const auto& m : modules) names.push_back(m.name);
@@ -211,6 +222,12 @@ struct Bellows : anvil::Plugin {
             sb::Log(ANVIL_LOG_INFO, "listing_lookup: needs verifypath_listing, which is off; module off");
             lookup.mode = sb::Mode::Off;
         }
+        // text_lexer's hook must sit inside other plugins' hooks of the tokenizer: without Anvil's innermost
+        // hooks (1.28.0) the module is off, not failed.
+        if (Module& lexer = named("text_lexer"); lexer.mode != sb::Mode::Off && !sb::TextLexerAvailable(host)) {
+            sb::Log(ANVIL_LOG_INFO, "text_lexer: needs Anvil 1.28.0 or newer (innermost hooks); module off");
+            lexer.mode = sb::Mode::Off;
+        }
         // The modules the core keeps off show as "=off" in the "modules:" line below.
         if (diagnostics) sb::Log(ANVIL_LOG_INFO, "diagnostics on: the checks and profiles chosen in its settings run");
         sb::SetRamPrefetchBudget(static_cast<std::uint64_t>(cfg::ram_prefetch_budget_mb.get()));
@@ -233,6 +250,9 @@ struct Bellows : anvil::Plugin {
             verifyPathSession = false;
         }
         sb::SetVerifyPathSession(verifyPathSession);
+        sb::SetModifierLookup(cfg::modifier_value_scan.get());
+        sb::SetModifierMergeDense(cfg::modifier_merge_dense.get());
+        sb::SetBorderPairs(cfg::border_distance_pairs.get());
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
                                     : diagnostics && cfg::save_compress_check.get() ? 2
@@ -274,6 +294,9 @@ struct Bellows : anvil::Plugin {
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
+            sb::NoteStatProbeSession(ended);
+            sb::NoteKnowledgeIndexSession();
+            if (!ended) sb::ReportTextLexer();  // its counters so far, a save read
             if (!ended) sb::LogTokenDictCache();  // the module stays on: its counters so far, a save read
         });
         // A frame also collects once enough was freed (a counter read otherwise), for a load without a session

@@ -27,6 +27,8 @@ void SetRamPrefetchBudget(std::uint64_t megabytes);  // before InstallRamPrefetc
 bool InstallZipProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallTokenDictProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallTokenDictCache(anvil::Host& host, Mode mode);
+bool TextLexerAvailable(anvil::Host& host);  // Anvil 1.28.0 or newer: innermost hooks
+bool InstallTextLexer(anvil::Host& host, Mode mode);
 bool InstallLocIndex(anvil::Host& host, Mode mode);
 bool InstallRangeProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallRangeWitness(anvil::Host& host, Mode mode);
@@ -34,7 +36,14 @@ void NoteRangeWitnessSession() noexcept;  // from anvil-game's session event (a 
 void NoteArmySearchProfileSession() noexcept;  // the same; forgets the per-army keys (no-op when off)
 bool InstallFramePacing(anvil::Host& host, Mode mode);
 bool InstallModifierMerge(anvil::Host& host, Mode mode);
+void SetModifierMergeDense(bool on);  // modifier_merge_dense: dense lists into dense lists eight entries at a time
+void SetModifierLookup(bool on);  // modifier_value_scan: whether InstallModifierMerge also installs the value lookup
+bool InstallModifierLookup(anvil::Host& host, Mode mode);  // by InstallModifierMerge
 bool InstallPortTable(anvil::Host& host, Mode mode);
+bool InstallTradeDownstream(anvil::Host& host, Mode mode);  // by InstallPortTable
+void SetBorderPairs(bool on);  // border_distance_pairs: whether InstallPortTable also installs the border pass
+bool InstallBorderPairs(anvil::Host& host, Mode mode);  // by InstallPortTable
+void ReportBorderPairs();
 bool InstallProvinceModifierView(anvil::Host& host, Mode mode);
 bool InstallArmySearchMemo(anvil::Host& host, Mode mode);
 bool InstallNavalBases(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
@@ -46,6 +55,8 @@ void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
+bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
+void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: the indexes are rebuilt
 bool InstallPopsPacing(anvil::Host& host, Mode mode);
 void NotePopsSession(bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallNeverThrottle(anvil::Host& host, Mode mode);
@@ -59,6 +70,23 @@ bool InstallTickProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallArmySearchProfile(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallScoreProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallMonthlyProbe(anvil::Host& host, Mode mode);  // diagnostic
+bool InstallProvinceLoopProbe(anvil::Host& host, Mode mode);  // diagnostic
+bool InstallAllocProbe(anvil::Host& host, Mode mode);  // diagnostic
+bool InstallStatProbe(anvil::Host& host, Mode mode);  // diagnostic
+// From anvil-game's session event: stat_probe's phase (a save loaded, or left). No-op when off.
+void NoteStatProbeSession(bool ended) noexcept;
+
+// The day class in progress for the probes (day_clock.cpp, day_kind.hpp). The first call hooks the daily tick
+// (a refusal throws); every call may add a callback that runs on the main thread when a day starts, with its
+// kind and day index. Call it from an Install*, before the game runs.
+bool InstallDayClock(anvil::Host& host, void (*on_day_start)(int kind, std::int64_t day));
+int CurrentDayKind() noexcept;        // DayKind; kOutside while no daily tick runs
+std::int64_t DaySerial() noexcept;    // +1 per daily tick
+std::int64_t CurrentDay() noexcept;   // the entry day index of the last daily tick
+DWORD DayThreadId() noexcept;         // the thread that ran the last daily tick, 0 before the first
+// Ticks spent so far in the probes' day-start callbacks (province_loop_probe's flag sample): tick_profile's hook
+// is outside the day clock's, so it leaves them out of its day times.
+std::int64_t DayClockCallbackTicks() noexcept;
 // Before InstallFramePacing; 0 ms = count only. draw_on_input: the game's interval while input waits.
 void SetFramePacingInterval(std::int64_t milliseconds, bool draw_on_input);
 // The same while the game runs (the overlay, any thread): the next check uses the values.
@@ -97,12 +125,15 @@ void ReportRamPrefetch();
 void ReportZipProfile();
 void ReportTokenDictProfile();
 void ReportTokenDictCache();
+void ReportTextLexer();  // at ready and after each save read (the module stays on)
 void LogTokenDictCache();  // the log lines only, after a save read (the benchmark report is done by then)
 void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();
 void ReportModifierMerge();
+void ReportModifierLookup();
 void ReportPortTable();
+void ReportTradeDownstream();  // by ReportPortTable
 void ReportProvinceModifierView();
 void ReportArmySearchMemo();
 void ReportNavalBases();  // from ReportArmySearchMemo

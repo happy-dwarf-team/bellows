@@ -153,6 +153,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"relation_month", CFG_RELATION_MONTH_CHECK},
     {"province_flag_index", CFG_PROVINCE_FLAG_INDEX_CHECK},
     {"variable_read", CFG_VARIABLE_READ_CHECK},
+    {"knowledge_index", CFG_KNOWLEDGE_INDEX_CHECK},
     {"save_compress", CFG_SAVE_COMPRESS_CHECK},
     {"transfer_skip", CFG_TRANSFER_SKIP_CHECK},
     {"history_add", CFG_HISTORY_ADD_CHECK},
@@ -176,6 +177,9 @@ int SettingBool(AnvilPlugin*, AnvilSetting setting) {
     case CFG_ARMY_SEARCH_PROFILE:
     case CFG_SCORE_PROBE:
     case CFG_MONTHLY_PROBE:
+    case CFG_PROVINCE_LOOP_PROBE:
+    case CFG_ALLOC_PROBE:
+    case CFG_STAT_PROBE:
     case CFG_ATTR_CACHE_CHECK: return 1;
     default: return 0;
     }
@@ -531,22 +535,24 @@ int main(int argc, char** argv) {
     // Diagnostics on: the profiles chosen in its settings run, and attr_cache's check makes it "verify".
     const std::string diag = modules ? "off" : "on";
     const std::string rest = ", metascript_subst=off, metascript_blocks=on, attr_cache=" + std::string(modules ? "on" : "verify") +
-                             ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, loc_index=on, range_profile=" + diag +
+                             ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=off, loc_index=on, range_profile=" + diag +
                              ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag +
-                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, province_flag_index=on, variable_read=on, save_compress=on, "
+                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, province_flag_index=on, variable_read=on, knowledge_index=on, save_compress=on, "
                              "transfer_skip=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
+                             ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
+                             ", stat_probe=" + diag +
                              ", verifypath_session=" + (modules ? "off" : "on");
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (32), each once.
-        assert(g_manifestModules.size() == 32 && g_moduleCalls.size() == 32);
+        // The code asks for exactly plugin.toml's modules (34), each once.
+        assert(g_manifestModules.size() == 34 && g_moduleCalls.size() == 34);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));
         for (const char* d : {"zip_profile", "token_dict_profile", "range_profile", "tick_profile", "army_search_profile",
-                              "score_probe", "monthly_probe"}) {
+                              "score_probe", "monthly_probe", "province_loop_probe", "alloc_probe", "stat_probe"}) {
             assert(!asked.contains(d));
         }
     }
@@ -608,6 +614,10 @@ int main(int argc, char** argv) {
         assert(OwnedBy("redirect_call " + std::to_string(SYM_METASCRIPT_BLOCKS_CALL), "metascript_blocks"));
         assert(OwnedBy("hook_function " + std::to_string(SYM_PORT_TABLE), "port_table"));
         assert(OwnedBy("hook_function " + std::to_string(SYM_MODIFIER_MERGE), "modifier_merge"));
+        // The value lookup is a prototype behind modifier_value_scan, which the stand-in host leaves off.
+        assert(!Live("hook_function " + std::to_string(SYM_MODIFIER_VALUE)));
+        // The border distance pass is a prototype behind border_distance_pairs, off as well.
+        assert(!Live("hook_function " + std::to_string(SYM_BORDER_DISTANCE_UPDATE)));
         assert(OwnedBy("swap_pointer " + std::to_string(SYM_ZIP_IO_READ_SLOT), "diagnostics"));
         for (auto s : {SYM_ARMY_SEARCH, SYM_SCORE_MOVE, SYM_MONTHLY_TICK, SYM_COUNTRY_MONTH, SYM_RANGE_MIN_DISTANCE}) {
             assert(OwnedBy("hook_function " + std::to_string(s), "diagnostics"));

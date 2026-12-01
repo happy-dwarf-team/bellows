@@ -20,6 +20,7 @@
 // for the tests and the verify mode. Plain data, no Windows calls.
 
 #include <cstdint>
+#include <emmintrin.h>
 #include <vector>
 
 namespace sb {
@@ -188,6 +189,123 @@ template <class L> void MergeFast(L& dest, const ModSource& src, ModIndex& index
         index.stamp[id] = gen;
         index.slot[id] = at;
     }
+}
+
+// --- Dense into dense (modifier_merge_dense) ---------------------------------------------------------
+//
+// Most of a country's full modifier calculation adds each owned province's modifier list to the country's:
+// both lists are dense, so the source holds 0x286 static slots (slot i holds id i, or 0x286 when unset)
+// and perhaps dynamic ids after them. The game's loop walks every slot with a compare and a branch each,
+// and adds most of them in place. MergeDense does the same walk eight entries at a time with SSE2 where
+// every id of the step is its own slot or 0x286, and runs the game's loop body for any other entry, in
+// the source's order: the same in-place writes (id and value) to the same slots, the same scans from the
+// first destination entry for a non-static id, the same appends and capacity changes. Additions wrap as
+// the game's 32-bit adds do, and in-place adds to distinct slots of one step commute with nothing else.
+
+// Whether MergeDense covers this call: a dense source with its static slots (the value of a static id is
+// read from its slot), no negative id (the game would read and write before the lists), and a dense
+// destination whose buffer holds the static slots it writes in place. Reads only the source's ids.
+template <class L> bool MergeDenseApplies(const L& dest, const ModSource& src) {
+    if (!src.dense || !dest.dense() || src.entries == nullptr || src.count < kModStaticEnd) return false;
+    if (dest.capacity() < kModStaticEnd || dest.entries() == nullptr) return false;
+    const std::int64_t n = src.count;
+    std::int64_t i = 0;
+    __m128i acc = _mm_setzero_si128();
+    for (; i + 2 <= n; i += 2) acc = _mm_or_si128(acc, _mm_loadu_si128(reinterpret_cast<const __m128i*>(src.entries + 2 * i)));
+    if (_mm_movemask_ps(_mm_castsi128_ps(acc)) & 0x5) return false;  // an id lane had its sign bit set
+    for (; i < n; ++i)
+        if (src.entries[2 * i] < 0) return false;
+    return true;
+}
+
+// The slot of the first destination entry with this id among the first n, or -1: the game's scan.
+inline std::int64_t FirstSlot(const std::int32_t* e, std::int64_t n, std::int32_t id) {
+    std::int64_t i = 0;
+    const __m128i key = _mm_set1_epi32(id);
+    for (; i + 8 <= n; i += 8) {
+        const auto* p = reinterpret_cast<const __m128i*>(e + 2 * i);
+        const __m128i any = _mm_or_si128(
+            _mm_or_si128(_mm_cmpeq_epi32(_mm_loadu_si128(p), key), _mm_cmpeq_epi32(_mm_loadu_si128(p + 1), key)),
+            _mm_or_si128(_mm_cmpeq_epi32(_mm_loadu_si128(p + 2), key), _mm_cmpeq_epi32(_mm_loadu_si128(p + 3), key)));
+        if (_mm_movemask_ps(_mm_castsi128_ps(any)) & 0x5) break;  // an id lane matched: walk the step in order
+    }
+    for (; i < n; ++i)
+        if (e[2 * i] == id) return i;
+    return -1;
+}
+
+// Whether no slot below 0x286 of a destination with at least 0x286 entries holds an id above 0x286. Then
+// a scan for an id above 0x286 finds nothing below slot 0x286, and stays so for the rest of the call: the
+// in-place writes store ids below 0x286, and appends land at the count, which is at least 0x286.
+template <class L> bool StaticSlotsClean(const L& dest) {
+    if (dest.count() < kModStaticEnd) return false;
+    const std::int32_t* e = dest.entries();
+    const __m128i top = _mm_set1_epi32(kModStaticEnd);
+    __m128i bad = _mm_setzero_si128();
+    std::int64_t j = 0;
+    for (; j + 2 <= kModStaticEnd; j += 2)
+        bad = _mm_or_si128(bad, _mm_cmpgt_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(e + 2 * j)), top));
+    return (_mm_movemask_ps(_mm_castsi128_ps(bad)) & 0x5) == 0;  // 0x286 is even: no slot left over
+}
+
+// The game's loop body for source entry i of a dense source (MergeReference, one entry). scanFrom is -1
+// until the first scan, then the slot the scans may start at (0, or 0x286 when StaticSlotsClean).
+template <class L> void MergeDenseEntry(L& dest, const ModSource& src, std::int64_t i, std::int64_t& scanFrom) {
+    const std::int32_t id = src.entries[2 * i];
+    if (id == kModStaticEnd) return;
+    const std::int32_t value = id < kModStaticEnd ? src.entries[2 * static_cast<std::int64_t>(id) + 1] : src.entries[2 * i + 1];
+    std::int32_t* e = dest.entries();
+    if (id < kModStaticEnd) {  // the destination is dense
+        e[2 * static_cast<std::int64_t>(id)] = id;
+        e[2 * static_cast<std::int64_t>(id) + 1] = Add32(e[2 * static_cast<std::int64_t>(id) + 1], value);
+        return;
+    }
+    if (scanFrom < 0) scanFrom = StaticSlotsClean(dest) ? kModStaticEnd : 0;
+    std::int64_t j = FirstSlot(e + 2 * scanFrom, dest.count() - scanFrom, id);
+    if (j >= 0) j += scanFrom;
+    if (j >= 0) {
+        e[2 * j + 1] = Add32(e[2 * j + 1], value);
+    } else {
+        Append(dest, id, value);
+    }
+}
+
+// MergeReference for a call MergeDenseApplies covers.
+template <class L> void MergeDense(L& dest, const ModSource& src) {
+    const std::int64_t n = src.count;
+    const std::int32_t* s = src.entries;
+    const __m128i placeholder = _mm_set1_epi32(kModStaticEnd);
+    const __m128i valueLanes = _mm_set_epi32(-1, 0, -1, 0);
+    const __m128i step = _mm_set_epi32(0, 8, 0, 8);
+    // The ids each pair would have in its own slot (value lanes 0, which the masks below never use).
+    __m128i slot[4] = {_mm_set_epi32(0, 1, 0, 0), _mm_set_epi32(0, 3, 0, 2), _mm_set_epi32(0, 5, 0, 4),
+                       _mm_set_epi32(0, 7, 0, 6)};
+    std::int64_t scanFrom = -1;
+    std::int64_t i = 0;
+    for (; i + 8 <= kModStaticEnd; i += 8) {  // n >= 0x286, so the static slots are all in the source
+        const auto* p = reinterpret_cast<const __m128i*>(s + 2 * i);
+        __m128i v[4], own[4];
+        __m128i ok = _mm_set1_epi32(-1);
+        for (int k = 0; k < 4; ++k) {
+            v[k] = _mm_loadu_si128(p + k);
+            own[k] = _mm_cmpeq_epi32(v[k], slot[k]);
+            ok = _mm_and_si128(ok, _mm_or_si128(own[k], _mm_cmpeq_epi32(v[k], placeholder)));
+            slot[k] = _mm_add_epi32(slot[k], step);
+        }
+        if ((_mm_movemask_ps(_mm_castsi128_ps(ok)) & 0x5) != 0x5) {
+            for (std::int64_t t = i; t < i + 8; ++t) MergeDenseEntry(dest, src, t, scanFrom);
+            continue;
+        }
+        // Each pair whose id is its slot: (id, destination value + source value); a placeholder pair: as it was.
+        auto* q = reinterpret_cast<__m128i*>(dest.entries() + 2 * i);
+        for (int k = 0; k < 4; ++k) {
+            const __m128i pair = _mm_shuffle_epi32(own[k], _MM_SHUFFLE(2, 2, 0, 0));
+            const __m128i d = _mm_loadu_si128(q + k);
+            const __m128i sum = _mm_add_epi32(_mm_and_si128(d, valueLanes), v[k]);
+            _mm_storeu_si128(q + k, _mm_or_si128(_mm_and_si128(pair, sum), _mm_andnot_si128(pair, d)));
+        }
+    }
+    for (; i < n; ++i) MergeDenseEntry(dest, src, i, scanFrom);
 }
 
 // A destination in a std::vector, with the game's capacity rule; for the tests and the verify mode.

@@ -49,6 +49,30 @@ description = "React at once draws a frame for every input; waiting skips more f
 module = "frame_pacing"
 restart = false
 
+[setting.modifier_value_scan]
+type = "bool"
+default = false
+label = "Prototype: modifier value scan"
+description = "Prototype: reads one value of a modifier list eight entries at a time. Same values."
+module = "modifier_merge"
+restart = true
+
+[setting.modifier_merge_dense]
+type = "bool"
+default = false
+label = "Prototype: dense modifier merge"
+description = "Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values."
+module = "modifier_merge"
+restart = true
+
+[setting.border_distance_pairs]
+type = "bool"
+default = false
+label = "Prototype: border distances once per pair"
+description = "Prototype: works out each pair of countries' border distance once when a save loads. Same values."
+module = "port_table"
+restart = true
+
 [setting.save_compress_threads]
 type = "bool"
 default = false
@@ -91,6 +115,33 @@ type = "bool"
 default = false
 label = "Monthly tick probe"
 description = "Time of the monthly tick's updates, modifier merges and random draws, in monthly_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.province_loop_probe]
+type = "bool"
+default = false
+label = "Province loop probe"
+description = "Provinces walked and passed by the script loops over provinces, and flag counts, in province_loop*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.alloc_probe]
+type = "bool"
+default = false
+label = "Heap allocation probe"
+description = "The game's heap calls per day class, thread and size, in alloc_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
+[setting.stat_probe]
+type = "bool"
+default = false
+label = "File attribute probe"
+description = "File attribute queries that still reach the system, by caller, in stat_probe*.tsv."
 module = "diagnostics"
 group = "Profiles"
 restart = true
@@ -201,6 +252,15 @@ restart = true
 type = "bool"
 default = false
 label = "Check: Keyword cache"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.text_lexer_check]
+type = "bool"
+default = false
+label = "Check: Script reader"
 description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true
@@ -341,6 +401,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.knowledge_index_check]
+type = "bool"
+default = false
+label = "Check: Knowledge refresh index"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.save_compress_check]
 type = "bool"
 default = false
@@ -358,6 +427,13 @@ description = "Keeps the game's copy and checks that nothing reads it."
 module = "diagnostics"
 advanced = true
 restart = true
+
+# The settings profile (Anvil ADR 0015): Automatic picks a profile below for the enabled mods; under
+# a profile its modules and values apply, and the player's own choices wait for Custom.
+[setting.profile]
+type = "profile"
+label = "Settings profile"
+description = "Automatic picks the profile for the enabled mods; changing any option switches to Custom."
 
 # The mode settings of 1.x, which the modules' switches replace (Anvil ADR 0013, point 4). At the
 # first start of 2.0, Anvil turns the module off for a player whose file says "off" (and on for one
@@ -465,3 +541,16 @@ module = "save_compress"
 [retired.transfer_skip]
 module = "transfer_skip"
 off = ["off"]
+
+# Settings profiles (Anvil ADR 0015). Automatic takes the first profile whose `match` an enabled
+# mod meets, else `default`. A profile sets only what it lists: the rest keeps its default.
+[profile.default]
+label = "Default"
+description = "Bellows' defaults, for the base game and any mod without a profile of its own."
+
+# Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"). It equals
+# Default until measurements on that mod show a module or value that suits it better.
+[profile.mt3]
+label = "M&T 3.0"
+description = "For Meiou and Taxes 3.0; today the same as Default."
+match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
