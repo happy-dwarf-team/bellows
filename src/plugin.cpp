@@ -106,7 +106,7 @@ Module Profile(const char* name, bool (*install)(anvil::Host&, sb::Mode), const 
     return {name, install, &setting, true};
 }
 
-// The handle of a module of [[modules]], or none when the core keeps it off. anvil = ">=1.23.0" means
+// The handle of a module of [[modules]], or none when the core keeps it off. anvil = ">=1.28.0" means
 // the host always has modules; an error (a plugin.toml out of step with plugin.cpp, which
 // tests/test_module_switch.cpp checks) keeps the module off.
 std::optional<anvil::Host> ModuleHandle(anvil::Host& host, const char* name) {
@@ -170,6 +170,9 @@ struct Bellows : anvil::Plugin {
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
+            // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
+            // three sites in 0x93FE30.
+            Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -280,6 +283,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
             sb::NoteStatProbeSession(ended);
+            sb::NoteKnowledgeIndexSession();
         });
         // A frame also collects once enough was freed (a counter read otherwise), for a load without a session
         // event: anvil-game published none for a save loaded from the in-game menu before Anvil 1.5.2.
