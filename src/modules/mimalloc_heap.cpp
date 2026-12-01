@@ -82,11 +82,12 @@ inline void CountFreed(const void* block) noexcept {
 
 inline bool Owned(const void* pointer) noexcept { return pointer != nullptr && mi_is_in_heap_region(pointer); }
 
-// What to ask mimalloc for `size` bytes: the size itself when its bin leaves room after it, else one
-// byte more, so that every block has a slack of at least one byte.
+// What to ask mimalloc for `size` bytes: one byte more, so that every block has a slack of at least
+// one byte. Bins are monotone, so a size below its bin's end takes the same bin with one byte more,
+// and a size that fills its bin takes the next one; no mi_good_size call on the hot path. Sizes
+// here are below kLargeBlock, so `size + 1` cannot wrap.
 inline std::size_t Request(std::size_t size) noexcept {
-    if (size < kMinRequest) return kMinRequest;
-    return mi_good_size(size) > size ? size : size + 1;
+    return size < kMinRequest ? kMinRequest : size + 1;
 }
 
 // Writes the slack's length into its last bytes: one byte (1-127) when it is shorter than 128 bytes,
