@@ -17,6 +17,10 @@
 // Learning: the game's CreateFileW import (through Anvil) records successful
 // GENERIC_READ/OPEN_EXISTING opens until the game is ready; then the list is
 // merged with the previous one (this run's first-use order first) and saved.
+// The table of recorded opens (kLearnCapacity rows of 524 bytes, 32.75 MiB) is
+// only reserved: each row's pages are committed when it is written, and the
+// whole table is decommitted once learning has ended, so the session does not
+// keep it.
 #include "modules.hpp"
 
 #include "access_profile.hpp"
@@ -48,12 +52,34 @@ anvil::FunctionHook<HANDLE(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, 
 LearnRecord* g_learn = nullptr;
 volatile LONG g_learnNext = 0;
 volatile LONG g_learnStopped = 0;
+// Hook calls between their check of g_learnStopped and the end of their row: FinishOpenWarmup waits for
+// none before it reads the rows and decommits the table.
+volatile LONG g_learnWriters = 0;
+// The table is committed in 64 KiB chunks as rows reach them; a flag per chunk saves the system call
+// for the rows that follow.
+constexpr std::size_t kLearnBytes = sizeof(warmup::LearnRecord) * kLearnCapacity;
+constexpr std::size_t kCommitChunk = 64 * 1024;
+volatile LONG g_chunkCommitted[(kLearnBytes + kCommitChunk - 1) / kCommitChunk] = {};
 std::wstring* g_gameDir = nullptr;
 std::wstring* g_profileTarget = nullptr;  // set by the starter thread
 std::wstring* g_dataDir = nullptr;
 std::wstring* g_pluginDir = nullptr;
 const char* g_buildId = nullptr;
 volatile LONG g_listSource = 0;  // 1 learned, 2 base + mods, 3 all
+
+// Commits the chunks that hold row `index`; false when the system refuses the commit.
+bool CommitRow(LONG index) noexcept {
+    auto* base = reinterpret_cast<unsigned char*>(g_learn);
+    const std::size_t from = static_cast<std::size_t>(index) * sizeof(LearnRecord);
+    for (std::size_t chunk = from / kCommitChunk; chunk <= (from + sizeof(LearnRecord) - 1) / kCommitChunk; ++chunk) {
+        if (InterlockedCompareExchange(&g_chunkCommitted[chunk], 0, 0) != 0) continue;
+        const std::size_t start = chunk * kCommitChunk;
+        const std::size_t bytes = kLearnBytes - start < kCommitChunk ? kLearnBytes - start : kCommitChunk;
+        if (VirtualAlloc(base + start, bytes, MEM_COMMIT, PAGE_READWRITE) == nullptr) return false;
+        InterlockedExchange(&g_chunkCommitted[chunk], 1);
+    }
+    return true;
+}
 
 }  // namespace
 
@@ -73,14 +99,18 @@ extern "C" HANDLE WINAPI SB_LearnCreateFileW(LPCWSTR path, DWORD access, DWORD s
                                              DWORD disposition, DWORD flags, HANDLE templateFile) {
     const HANDLE result = g_realCreateFileW(path, access, share, security, disposition, flags, templateFile);
     const DWORD error = GetLastError();
-    if (warmup::Recorded(result, path, access, disposition) && InterlockedCompareExchange(&g_learnStopped, 0, 0) == 0) {
-        const LONG index = InterlockedIncrement(&g_learnNext) - 1;
-        if (index >= 0 && static_cast<std::size_t>(index) < kLearnCapacity) {
-            warmup::Record(g_learn[index], path);
-            sb::Increment(&EU4SB_OpenWarmupLearn.requests);
-        } else {
-            sb::Increment(&EU4SB_OpenWarmupLearn.skips);
+    if (warmup::Recorded(result, path, access, disposition)) {
+        InterlockedIncrement(&g_learnWriters);
+        if (InterlockedCompareExchange(&g_learnStopped, 0, 0) == 0) {
+            const LONG index = InterlockedIncrement(&g_learnNext) - 1;
+            if (index >= 0 && static_cast<std::size_t>(index) < kLearnCapacity && CommitRow(index)) {
+                warmup::Record(g_learn[index], path);
+                sb::Increment(&EU4SB_OpenWarmupLearn.requests);
+            } else {
+                sb::Increment(&EU4SB_OpenWarmupLearn.skips);
+            }
         }
+        InterlockedDecrement(&g_learnWriters);
     }
     SetLastError(error);
     return result;
@@ -182,8 +212,7 @@ bool InstallOpenWarmup(anvil::Host& host, Mode mode) {
         return false;
     }
     g_buildId = host.game().build_id;  // set: symbols.toml names the build
-    g_learn = static_cast<LearnRecord*>(
-        VirtualAlloc(nullptr, sizeof(LearnRecord) * kLearnCapacity, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    g_learn = static_cast<LearnRecord*>(VirtualAlloc(nullptr, sizeof(LearnRecord) * kLearnCapacity, MEM_RESERVE, PAGE_READWRITE));
     if (g_learn != nullptr) {
         try {
             host.replace_import(g_createFileHook, "KERNEL32.dll", "CreateFileW", &SB_LearnCreateFileW);
@@ -202,17 +231,20 @@ bool InstallOpenWarmup(anvil::Host& host, Mode mode) {
     return true;
 }
 
-// Called after the game-ready event: stop learning and save the merged profile.
-void FinishOpenWarmup() {
-    if (g_learn == nullptr || EU4SB_OpenWarmupLearn.mode == 0) return;
-    // Learning ends at ready also when there is no profile to save it to (no dlc_load.json, or the starter
-    // is still building its list): otherwise every later open of the session would claim a row.
-    InterlockedExchange(&g_learnStopped, 1);
+namespace {
+
+// Merges the rows recorded so far with the saved profile and writes it, when the starter set a profile.
+void SaveLearnedProfile() {
     const auto* target = static_cast<const std::wstring*>(
         InterlockedCompareExchangePointer(reinterpret_cast<void* volatile*>(&g_profileTarget), nullptr, nullptr));
     if (target == nullptr) return;
-    Sleep(200);  // let calls that claimed a row finish writing it
     const LONG claimed = InterlockedCompareExchange(&g_learnNext, 0, 0);
+    const std::size_t rows = static_cast<std::size_t>(claimed) < kLearnCapacity ? static_cast<std::size_t>(claimed) : kLearnCapacity;
+    // A claimed row whose commit failed was never written: committed here it reads as not done (zero).
+    if (rows != 0 && VirtualAlloc(g_learn, sizeof(LearnRecord) * rows, MEM_COMMIT, PAGE_READWRITE) == nullptr) {
+        InterlockedExchange(&EU4SB_OpenWarmupLearn.cacheDisabled, 1);
+        return;
+    }
     try {
         const auto paths = warmup::RecordedPaths(g_learn, claimed, kLearnCapacity);
         std::string previousText;
@@ -228,7 +260,22 @@ void FinishOpenWarmup() {
     } catch (...) {
         InterlockedExchange(&EU4SB_OpenWarmupLearn.cacheDisabled, 1);
     }
-    // The table stays allocated: the hook keeps forwarding for the whole session.
+}
+
+}  // namespace
+
+// Called after the game-ready event: stop learning, save the merged profile and return the table's pages.
+void FinishOpenWarmup() {
+    if (g_learn == nullptr || EU4SB_OpenWarmupLearn.mode == 0) return;
+    // Learning ends at ready also when there is no profile to save it to (no dlc_load.json, or the starter
+    // is still building its list): otherwise every later open of the session would claim a row.
+    InterlockedExchange(&g_learnStopped, 1);
+    // Calls that passed the check before it finish their row; later ones see the stop and write nothing.
+    while (InterlockedCompareExchange(&g_learnWriters, 0, 0) != 0) Sleep(1);
+    SaveLearnedProfile();
+    // Nothing writes the table any more: its pages go back (the address range stays reserved).
+    VirtualFree(g_learn, kLearnBytes, MEM_DECOMMIT);
+    for (auto& chunk : g_chunkCommitted) InterlockedExchange(&chunk, 0);
 }
 
 void ReportOpenWarmup() {
