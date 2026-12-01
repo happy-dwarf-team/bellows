@@ -68,8 +68,8 @@ sb_add_zlib(sb_zlib ${zlib_SOURCE_DIR})
 #     release changes both, on purpose, in its own pull request.
 #   - An unpacked SDK archive, or an SDK installed from a local Anvil checkout
 #     (`cmake --install <anvil build> --component sdk`): -DAnvilPlugin_DIR=<sdk>/cmake.
-set(SB_ANVIL_VERSION 1.23.0)
-set(SB_ANVIL_SDK_SHA256 f9a05d918037a2c8ada1c30d04e516f5cae7713732ba1568e5f8a0eb56d88ddd)
+set(SB_ANVIL_VERSION 1.28.0)
+set(SB_ANVIL_SDK_SHA256 5993e5b2f532808d6fa1cc520cf10bcfd8474395e77652a948027b065f11763a)
 if(AnvilPlugin_DIR)
     find_package(AnvilPlugin REQUIRED)
 else()
