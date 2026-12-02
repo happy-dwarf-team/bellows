@@ -105,6 +105,7 @@ set(SB_SOURCES
     src/modules/frame_pacing.cpp
     src/modules/pops_pacing.cpp
     src/modules/never_throttle.cpp
+    src/modules/province_view_leak.cpp
     src/modules/modifier_merge.cpp
     src/modules/port_table.cpp
     src/modules/trade_downstream.cpp

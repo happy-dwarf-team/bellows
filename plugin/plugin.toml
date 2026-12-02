@@ -258,6 +258,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "province_view_leak"
+name = "Province view icon leak"
+description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "knowledge_index"
 name = "Knowledge refresh index"
 description = "Prototype: the daily knowledge refresh reads cores, claims and culture from indexes, not every province."
