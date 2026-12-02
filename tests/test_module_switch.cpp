@@ -1,7 +1,7 @@
 // One switch per feature (Bellows 2.0, Anvil ADR 0013): what a module runs as, from the core's switch
 // and the Diagnostics module; and plugin.toml's [[modules]] against plugin/settings.toml (against the
 // ids src/plugin.cpp asks for: tests/test_plugin_load.cpp): every module in
-// a group of docs/usage.md's order, short names and descriptions, every setting a module's, the checks and
+// a group of the plugin page's order (Modules), short names and descriptions, every setting a module's, the checks and
 // profiles in Diagnostics, and each mode setting of 1.x retired into its module.
 #include "module_switch.hpp"
 
@@ -83,7 +83,7 @@ int main() {
         assert(Words(name) <= 4 && description.size() <= 110);
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
-    assert(groups == order);  // each group once, in docs/usage.md's order
+    assert(groups == order);  // each group once, in the plugin page's order
     assert(declared.size() == 38 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
