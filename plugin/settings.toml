@@ -401,6 +401,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.ets_lookup_check]
+type = "bool"
+default = false
+label = "Check: Per-thread slot lookup"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.knowledge_index_check]
 type = "bool"
 default = false

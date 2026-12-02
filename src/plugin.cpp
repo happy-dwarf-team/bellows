@@ -69,6 +69,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"transfer_skip report", sb::ReportTransferSkip},
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
+        {"ets_lookup report", sb::ReportEtsLookup},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -174,6 +175,8 @@ struct Bellows : anvil::Plugin {
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
+            // prototype, off by default: innermost hooks of 0xDF320 and 0x93D750.
+            Feature("ets_lookup", sb::InstallEtsLookup, &cfg::ets_lookup_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),

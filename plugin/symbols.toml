@@ -3912,3 +3912,44 @@ note = "memory file vtable (0x1DC0358) + 0x38: the string write; the module take
 build."eu4-1.37.5-steam-win64" = { rva = 0x1DC0390, points_to = 0x171F0A0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x1DA6CA8, points_to = 0x1708D20 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x1DA6CA8, points_to = 0x1708D20 }
+
+# --- ets_lookup (prototype, off by default) ----------------------------------------------
+# tbb's per-thread slot lookup and the country-modifier read that calls it first. The bytes cover the lookup's hit
+# path (thread id, hash, probe of the root and the older arrays, the found and the created branch up to its insert)
+# and the read's lookup and state checks; the wildcards are the call into tbb.dll and the combinable's address.
+
+[symbol.ets_table_lookup]
+sha256 = "CEAFA4385C944E6E03F25894800116A2283ECE5F59BABB8E93FB47AC53E9FDBC"
+size = 261
+any = [25, 26, 27, 28]
+memory = "code"
+signature = "void* (void* ets, bool* exists)"
+values.hash_multiplier = { at = 0x23, size = 8, is = "0x9E3779B97F4A7C15" }
+note = "0xDF320: tbb ets_base's table lookup, the calling thread's element: the thread id from tbb.dll (GetCurrentThreadId), hash id * multiplier >> (64 - lg), linear probe of each array from the root (+0x08; array: +0x00 next, +0x08 lg, +0x10 slots of 16 bytes: id, element), *exists = 1 when found; an id found in an older array is inserted into the root too; when missing, create_local (vtable + 0), count (+0x10) + 1, a bigger root past half full, insert; up to the found branch's return (ets_lookup_core.hpp)"
+build."eu4-1.37.5-steam-win64" = { rva = 0xDF320 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xDF350 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xDF350 }
+
+[symbol.country_modifiers_read]
+memory = "code"
+any = [43, 44, 45, 46]
+signature = "void* (void* cached)"
+values.modifiers_offset = { at = 0x32, size = 1, is = 0x8 }
+values.calculating_state = { at = 0x3E, size = 1, is = 0x1 }
+values.calculating_country = { at = 0x26, rip_relative = 0x2A, type = "unsigned char" }
+note = "0x93D750: a country's cached modifiers (this + 8): looks up the thread's country being calculated (0xDF320 on the combinable calculating_country; its element holds the modifiers being calculated) and returns this + 8 when they are these or when the modifiers' state (dword at this + 8) is not 1; state 1 with another object logs and returns a static fallback; up to the state check"
+
+[symbol.country_modifiers_read.build."eu4-1.37.5-steam-win64"]
+rva = 0x93D750
+sha256 = "A8D117F698D587732F3F73F4CF5794D98521B3C0771E473CA14F3FC6B38219A7"
+size = 69
+
+[symbol.country_modifiers_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x93C980
+sha256 = "4855285EADB7FAC2EF52C4164E67AFAD651BCFF40BE0CE8CF2E99C7E90FAA0D0"
+size = 69
+
+[symbol.country_modifiers_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x93C980
+sha256 = "4855285EADB7FAC2EF52C4164E67AFAD651BCFF40BE0CE8CF2E99C7E90FAA0D0"
+size = 69

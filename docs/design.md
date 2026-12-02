@@ -1244,6 +1244,43 @@ never turned itself off. The three off runs and one bypassed run end in the same
 `campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
 as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
 
+### ets_lookup (simulation, prototype)
+
+`0xDF320` is tbb's lookup of the calling thread's element in an `enumerable_thread_specific` (what a `combinable`
+holds). The object keeps a root array at `+0x08` and a count at `+0x10`; an array is the next (older) array at
+`+0x00`, `lg` at `+0x08` and `1 << lg` slots of 16 bytes from `+0x10`: a 32-bit thread id (0 = empty) and the
+element. The function asks `tbb.dll` for the thread id (an export that calls `GetCurrentThreadId`), hashes it as
+`id * 0x9E3779B97F4A7C15 >> (64 - lg)` and probes each array linearly from the root until an empty slot. Found in
+the root, it sets `*exists` and returns the element; found in an older array, it also inserts the id into the
+current root; missing, it creates the element (vtable slot 0), raises the count, pushes a bigger root once the
+count passes half the root and inserts. Only a thread inserts its own id, and only after a probe of that array
+missed, so an id is in an array at most once. The function has 131 call sites.
+
+On MEIOU and Taxes it is a top self-time function of the main thread (2.6 % of an early-year profile, before
+`variable_read`), behind two callers:
+
+- `0x93D750` returns a country's cached modifiers (`this + 8`). It first looks up the thread's "country being
+  calculated" (a global `combinable`), and only when that is not this object does it read the modifiers' state:
+  1 (calculating, on another thread) gives a static fallback and a log line, any other state `this + 8`. The
+  module reads the state first and returns `this + 8` without the lookup when it is not 1, the game's answer
+  whatever the lookup would find. With state 1 it does the lookup itself, through `0xDF320`'s entry (so through
+  the fast path below), and returns `this + 8` when the thread's element is these modifiers; only the fallback
+  case runs the game's function, so no call pays for the hook. The lookup's one side effect, creating the
+  thread's element on its first call, does not show: that object's elements are read only by its two lookups
+  (here and in the recalculation `0x93D130`), and it is never cleared.
+- `0xD7C9A0` and `0xD7CE90` read the per-thread trigger depth (another global `combinable`) on every variable
+  read; `variable_read` reads it the same way. Here the lookup's answer is needed, so the module makes the lookup
+  itself cheaper: an innermost hook of `0xDF320` answers a hit in the root array with the same hash and probe, the
+  thread id read from the TEB (`gs:[0x48]`, which is what `GetCurrentThreadId` returns), and only while the root is
+  still the array it probed. An empty object, a miss and an id found only in an older array run the game's
+  function, which also does the re-insertion. The module keeps nothing of any object, so a clear, a destroyed
+  object or an address used again cannot leave it stale.
+
+Both hooks are innermost (Anvil 1.28.0): other plugins' hooks of these functions still see every call. `"verify"`
+runs the game's functions for every call and compares their results with what the module would have answered;
+`ets_lookup.tsv` gets the counters every 5 s and at exit. `"on"` counts nothing, because the paths take a few
+nanoseconds and a shared counter would cost more than they save. `ets_lookup_core.hpp` and its test hold the probe.
+
 ### knowledge_index (simulation, prototype)
 
 The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
