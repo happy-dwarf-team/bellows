@@ -258,6 +258,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "variable_index"
+name = "Script variable index"
+description = "Prototype: finds a province's script variables through an index, not the game's hash table walk. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "ets_lookup"
 name = "Per-thread slot lookup"
 description = "Prototype: finds a thread's slot without calling tbb.dll; reads country modifiers without it. Same values."

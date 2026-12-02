@@ -180,6 +180,9 @@ struct Bellows : anvil::Plugin {
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
+            // prototype, off by default: redirects eleven calls of 0x1FD1A0 (0xD7C330, 0xD7C3B0, 0xD7C450, 0xD7CE90
+            // and seven variable effects) and hooks the entry of 0x417110; variable_read's own lookups go through it.
+            Feature("variable_index", sb::InstallVariableIndex, &cfg::variable_index_check),
             // prototype, off by default: innermost hooks of 0xDF320 and 0x93D750.
             Feature("ets_lookup", sb::InstallEtsLookup, &cfg::ets_lookup_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
@@ -304,6 +307,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
+            sb::NoteVariableIndexSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
             if (!ended) sb::ReportTextLexer();  // its counters so far, a save read
