@@ -51,9 +51,6 @@ second start. Updating from 1.x or from EU4 Startup Boost:
 
 ## Limitations
 
-- **The AI can play out differently** when it chooses between two options with exactly the same
-  score; both are normal games. In multiplayer the host's AI decides for every player
-  ([details](docs/measurements.md#ai-ties-and-multiplayer)).
 - **The map redraws less often at speed 5** while you do nothing: about 16 instead of 22 times a
   second. A key press or click still gets a frame at once (`frame_pacing`).
 - **Online-service messages can arrive up to 500 ms later** in single player at speed 5
