@@ -250,6 +250,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "ets_lookup"
+name = "Per-thread slot lookup"
+description = "Prototype: finds a thread's slot without calling tbb.dll; reads country modifiers without it. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "knowledge_index"
 name = "Knowledge refresh index"
 description = "Prototype: the daily knowledge refresh reads cores, claims and culture from indexes, not every province."

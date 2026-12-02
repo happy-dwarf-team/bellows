@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the README's order
-    assert(declared.size() == 35 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 36 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default, and M&T 3.0 by its Workshop item, which sets
@@ -137,7 +137,7 @@ int main() {
     const std::set<std::string> since2 = {"conquer_scan",   "diplo_scan",          "loc_index",
                                           "fixed_read",     "relation_month",      "province_flag_index",
                                           "variable_read",  "knowledge_index", "text_lexer",
-                                          "variable_write"};
+                                          "variable_write", "ets_lookup"};
     assert(checks.size() == 19 + since2.size());
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
