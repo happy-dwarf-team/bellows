@@ -94,7 +94,8 @@ must not throw.
 `symbols.lock`). `plugin_load_available` is that host as the pinned Anvil
 release, with every module of plugin.toml and every Diagnostics profile turned
 on: it fails when any of them is `off` or `FAILED` after the load, when the
-log says `module off`, `needs Anvil` or any warning, or when plugin.toml asks
+load logs `module off`, `needs Anvil` or any warning (the warm-up threads'
+lines about the machine's EU4 folders do not count), or when plugin.toml asks
 for a newer Anvil than the pin. A new module needs nothing added to it.
 
 `test_metascript_subst` can also check the module and its reference against

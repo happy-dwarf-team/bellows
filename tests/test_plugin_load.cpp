@@ -13,7 +13,8 @@
 // to its own module, a profile's to Diagnostics.
 // "available" is the pinned SDK's host with every module of plugin.toml turned on (open_warmup, ram_prefetch
 // and metascript_subst too) and every Diagnostics profile chosen: it fails when any of them is not running after
-// the load ("off", "FAILED", a "module off" or "needs Anvil" line, any warning), whatever the reason. It needs
+// the load ("off", "FAILED", a "module off" or "needs Anvil" line, any warning the load logs on its own thread),
+// whatever the reason. It needs
 // no expected line kept by hand, so a module that a new SDK pin turns off cannot pass with CI green.
 //   test_plugin_load <bellows.dll> <plugin folder> ok|refuse|old|modules|nolisting|checks0..checks4|available
 #include <anvil/anvil_benchmark.h>
@@ -54,7 +55,12 @@ std::mutex g_mutex;
 std::vector<Change> g_changes;  // handle = index + 1
 std::map<const void*, std::string> g_owners;  // module handles (and the plugin's own) -> module id
 std::vector<std::string> g_log;
-std::vector<std::string> g_warnings;  // the lines logged as a warning or an error
+// The lines anvil_plugin_load logged on its own thread, and those of them logged as a warning or an error.
+// open_warmup's and ram_prefetch's starter threads log what they find in the machine's EU4 folders (no
+// dlc_load.json on a CI runner): that is not whether the module loaded.
+DWORD g_loadThread = 0;
+std::vector<std::string> g_loadLog;
+std::vector<std::string> g_warnings;
 std::string g_scenario;
 std::wstring g_pluginDir, g_dataDir;
 AnvilEventCallback g_ready = nullptr;
@@ -86,7 +92,10 @@ AnvilResult Request(AnvilPlugin* self, const std::string& what, void** next, Anv
 void Log(AnvilPlugin*, AnvilLogLevel level, const char* message) {
     std::lock_guard lock(g_mutex);
     g_log.emplace_back(message);
-    if (level >= ANVIL_LOG_WARNING) g_warnings.emplace_back(message);
+    if (GetCurrentThreadId() == g_loadThread) {
+        g_loadLog.emplace_back(message);
+        if (level >= ANVIL_LOG_WARNING) g_warnings.emplace_back(message);
+    }
     std::printf("log: %s\n", message);
 }
 
@@ -461,7 +470,7 @@ int CheckAvailable(const fs::path& manifest) {
     std::lock_guard lock(g_mutex);
     std::vector<std::string> problems;
     std::vector<std::pair<std::string, std::string>> entries;
-    for (const auto& line : g_log) {
+    for (const auto& line : g_loadLog) {
         if (!line.starts_with("modules: ")) continue;
         entries.clear();
         for (std::size_t start = 9; start < line.size();) {
@@ -484,7 +493,7 @@ int CheckAvailable(const fs::path& manifest) {
     }
     // Diagnostics has no entry of its own: its profiles show it, and it logs that it is on.
     bool diagnostics = false;
-    for (const auto& line : g_log) {
+    for (const auto& line : g_loadLog) {
         if (line.starts_with("diagnostics on")) diagnostics = true;
         if (line.find("module off") != std::string::npos || line.find("needs Anvil") != std::string::npos) {
             problems.push_back("logged: " + line);
@@ -575,6 +584,7 @@ int main(int argc, char** argv) {
         GetProcAddress(dll, "anvil_plugin_load"));
     assert(load != nullptr);
     g_owners[&host] = "bellows";
+    g_loadThread = GetCurrentThreadId();
     g_loading = true;
     assert(load(&host, reinterpret_cast<AnvilPlugin*>(&host)) == ANVIL_OK);  // a failed module never fails the load
     g_loading = false;
