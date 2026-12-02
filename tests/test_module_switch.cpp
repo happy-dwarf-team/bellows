@@ -127,7 +127,7 @@ int main() {
     };
     expect("default", nullptr, base, baseValues);
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags.
-    expect("mt3", "2630437525", with({"province_flag_index", "variable_read"}), baseValues);
+    expect("mt3", "2630437525", with({"province_flag_index", "variable_read", "ets_lookup"}), baseValues);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
         const toml::table& p = *node.as_table();
