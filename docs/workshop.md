@@ -39,10 +39,10 @@ no list, and every player who uses the list gets the prompt for it. So:
   first release puts the plugin folder there through the workflow.
 - Client mode (`pdx-ws publish --mode client`, through the Steam client) is for
   texts only (title, description, tags). Bellows' texts go through the workflow
-  run by hand, so it needs no client-mode publish. Until this repository's
-  `workshop.toml` sets `client_content = false`
-  ([paradox-workshop-publish#80](https://github.com/happy-dwarf-team/paradox-workshop-publish/issues/80)),
-  a client-mode publish uploads the local `workshop/` folder as well: do not run it.
+  run by hand, so it needs no client-mode publish. `workshop.toml` sets
+  `client_content = false`, so a client-mode publish sends only the texts, never
+  the local `workshop/` folder, and `pdx-ws init` refuses a copy with an `anvil/`
+  folder (pdx-ws 1.1.0 or newer; an older one refuses the key).
 - Releases are immutable: once published, a release's assets and tag cannot
   change, so the zip the workflow uploads is the one the list approved. A release
   with a wrong asset is fixed by a new version, never by replacing the asset.
