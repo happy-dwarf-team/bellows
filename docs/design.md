@@ -37,8 +37,8 @@ code only.
 | `loc_index` | Start-up: a localisation key defined again finds its entry in the table's load-order array through an index instead of a walk from the start | Europa Expanded: Renewed 62.4 → 40.9 s |
 | `range_witness` | Simulation: answers the country range check from the province that was in range last time (§6a) | year 1720: 27.6 → 20.6 s |
 | `modifier_merge` | Simulation: adds large modifier lists with an index instead of a scan per entry (§6a) | year 1720: 20.64 → 19.45 s |
-| `port_table` | Simulation, on by default since 1.4: the country's nearest-port table from one list of its ports (§6a) | measured with the three below, README |
-| `province_modifier_view` | Simulation, on by default since 1.4: reads one value of a province's modifiers without copying the list (§6a) | measured with `port_table`, `army_search_memo` and `pops_pacing`, README |
+| `port_table` | Simulation, on by default since 1.4: the country's nearest-port table from one list of its ports (§6a) | measured with the three below, [measurements](measurements.md#a-year-at-speed-5) |
+| `province_modifier_view` | Simulation, on by default since 1.4: reads one value of a province's modifiers without copying the list (§6a) | measured with `port_table`, `army_search_memo` and `pops_pacing`, [measurements](measurements.md#a-year-at-speed-5) |
 | `never_throttle` | Simulation, off by default: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
@@ -135,7 +135,7 @@ format change.
   between two leaders with the same pips (28 March 1640), repeatable per
   configuration. A separate arena for Bellows' allocations would not bring the
   vanilla choice back (mimalloc `startup` changes the heap on purpose), so the
-  behaviour is documented instead (README, "AI ties and multiplayer", which
+  behaviour is documented instead ([measurements](measurements.md#ai-ties-and-multiplayer), which
   also has a divergence on a 1444 save that these ties do not explain). In MP
   the host's AI decides and its commands go to every player: in the lab's MP
   test (host with 0.17.0 defaults, client without Bellows, 233 days) the
@@ -765,7 +765,7 @@ save and 0.80 µs on the 1821 autosave, the view 0.11 µs and 0.07 µs. With abo
 0.4 s and 1.0 s less a game year (by the module's clocks, over all threads;
 some calls may run on the AI pool's threads). The SIMULATION series of 7 November
 2026 measured it only together with `port_table`, `army_search_memo` and
-`pops_pacing` (README, "A year at speed 5").
+`pops_pacing` ([measurements](measurements.md#a-year-at-speed-5)).
 
 Without the copy the hot path allocates less, which changes the heap layout the way
 mimalloc and `range_witness` do, and AI ties broken by address (#79, section 4) can
@@ -773,8 +773,7 @@ then go another way in single player, every answer still being correct. A
 determinism pair on 0.18.0 with `-randomlog`, with and without the module (two runs
 each, without the lab's tie-break plugin), had the same random draws and commands on
 all 67 days it compared. That save shows no address tie in that window, and later series
-found the AI's order differing between runs of one setup anyway (README, "AI ties and
-multiplayer"), so the pair says less about this than was asked of it when the condition
+found the AI's order differing between runs of one setup anyway ([measurements](measurements.md#ai-ties-and-multiplayer)), so the pair says less about this than was asked of it when the condition
 was written here.
 
 ### army_search_memo (simulation)
@@ -1668,7 +1667,7 @@ read during a load is fresh enough for that load. The write directory stays with
 
 Lab ("verify" of `verifypath_listing`, every answer compared): 0 differences in 648,000 answers on the 1821
 save (about 102,000 after the ready event), 92,000 on a vanilla save, and 661,000 in a session that loaded the
-1719 save and played on. Interleaved "Continue": 8.55 s without it, 6.79 s with it (README, "Loading a
+1719 save and played on. Interleaved "Continue": 8.55 s without it, 6.79 s with it (measurements.md, "Loading a
 save"), `setup.log`, `error.log`, `system.log` and `game.log` the same apart from times and counts.
 
 ### loc_index (start-up)
@@ -1812,7 +1811,7 @@ in `anvil.log`: `listing_lookup stat` and `listing_lookup openRead`.
 
 GOG: `0x19E4AFD` and `0x19E1CF2` on 1.37.5.2 and 1.37.5.0.
 
-Lab (series `vfs1`, 10 November 2026, README "PhysFS lookups from listings"): Anbennar 22.08 → 18.86 s to
+Lab (series `vfs1`, 10 November 2026, measurements.md "PhysFS lookups from listings"): Anbennar 22.08 → 18.86 s to
 `Running application` (medians of 5, ranges apart), base game 11.65 → 11.58 s (noise). Per Anbennar start the stat
 block saw about 200,000 calls and answered 46,000 "exists" and 25,000 "not found"; the openRead block saw 146,000
 and answered 28,000 "not found" (the game's own opens of the other 118,000, ZIP members among them). `"verify"`: 71,720

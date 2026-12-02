@@ -29,7 +29,7 @@ game behaviour when enabled is still a `feat`; say so in the description.
 Breaking changes (a setting renamed or removed, a value that means something
 else, a higher Anvil requirement) take `!` and a `BREAKING CHANGE:` paragraph;
 before 1.0.0 they bump the minor version, from 1.0.0 the major. What counts is
-the list in the README, [Compatibility](README.md#compatibility): the module ids,
+the list in [Compatibility](docs/usage.md#compatibility): the module ids,
 `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_*` and
 `save_compress_threads` with their ranges and values, `profile` and the ids of its profiles, and the Anvil requirement. The diagnostics
 (`zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile`,
