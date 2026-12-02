@@ -1340,6 +1340,31 @@ runs the game's functions for every call and compares their results with what th
 `ets_lookup.tsv` gets the counters every 5 s and at exit. `"on"` counts nothing, because the paths take a few
 nanoseconds and a shared counter would cost more than they save. `ets_lookup_core.hpp` and its test hold the probe.
 
+### country_flag_scan (simulation, prototype)
+
+`0xC49DC0` is the country flag test (`has_country_flag`). It reads the scope's tag at `+0x44`, or at `+0x2C` when
+the byte at `+0x4B` is 0. A tag whose top byte is 0 is not a country: the function logs a script error and
+answers false. Otherwise it asks the trigger for the flag id through its vtable `+0x80`, takes the country at
+index `(int16)(tag >> 32)` of the country database's list (`+0x118`), and searches two vectors of 16-bit ids,
+`+0x280..+0x288`, then `+0x300..+0x308`, one id per compare, first to last; the first match answers true, and
+the end of both answers false. Flags accumulate over a game: on a late Anbennar save (1623) countries hold a
+median of 24 flags and up to 79, and a test that finds nothing reads all of them. 7 of the function's 9 self
+samples in that save's profile were in that loop.
+
+The module replaces the function for a valid tag (an innermost hook, Anvil 1.28.0, so other plugins' hooks of
+it still see every call). The flag id: the getter of every flag test the game builds is `0xC49790`, which returns
+the id at `+0x68` with no side effect when the trigger has no scope-suffix name (`+0x80 == 0`), and otherwise
+builds the name and looks it up under a lock. The module reads `+0x68` in the first case and calls the getter
+through the vtable in every other, as the game does. The search: a vector shorter than 8 ids is read one id at a
+time, as the game reads it, so short lists cost what they did; from 8 ids on, one SSE2 compare tests 8 ids, and
+the last block overlaps the one before it instead of reading past the end. The answer is the same bool. An
+invalid tag, a null database, list or country run the game's function.
+
+`"verify"` runs the game's function for every call and compares its answer with the module's for the calls the
+module would answer from `+0x68` (a dynamic name is resolved only once, by the game). `country_flag_scan.tsv`
+gets the counters every 5 s and at exit. `"on"` counts nothing. `country_flag_scan_core.hpp` and its test hold
+the search.
+
 ### knowledge_index (simulation, prototype)
 
 The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a

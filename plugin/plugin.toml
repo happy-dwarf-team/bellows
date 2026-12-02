@@ -274,6 +274,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "country_flag_scan"
+name = "Country flag search"
+description = "Prototype: searches a country's flags 8 at a time once it has many (late games, big mods). Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
