@@ -87,19 +87,22 @@ int main() {
     assert(declared.size() == 36 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
-    // The settings profile (Anvil ADR 0015): Default, which sets nothing, and one profile per mod by
-    // its Workshop item. A mod's profile turns on exactly the modules and prototype values that
-    // passed the lab's check on that mod; each is off by default, so the profile changes it, and
-    // none is a lab tool (Diagnostics) or a module still waiting for its own checks.
+    // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
+    // profile, and one profile per mod by its Workshop item. A profile does not inherit, so each
+    // lists its whole set: exactly the modules and prototype values that passed the lab's check on
+    // that mod set. Each is off by default, so the profile changes it, and none is a lab tool
+    // (Diagnostics) or a module still waiting for its own checks.
     assert(settings["profile"]["type"].value<std::string>() == "profile");
     const toml::table& profiles = *schema["profile"].as_table();
-    assert(profiles.size() == 3);
-    const toml::table& base = *profiles["default"].as_table();
-    assert(!base.contains("match") && !base.contains("modules") && !base.contains("values"));
+    assert(profiles.size() == 6);
     const auto expect = [&](const char* id, const char* workshop, const std::set<std::string>& on,
                             const std::set<std::string>& values) {
         const toml::table& p = *profiles[id].as_table();
-        assert(p["match"].as_array()->size() == 1 && p["match"][0]["workshop_id"].value<std::string>() == workshop);
+        if (workshop) {
+            assert(p["match"].as_array()->size() == 1 && p["match"][0]["workshop_id"].value<std::string>() == workshop);
+        } else {
+            assert(!p.contains("match"));
+        }
         std::set<std::string> gotOn, gotValues;
         for (const auto& [module, node] : *p["modules"].as_table()) {
             const std::string m(module.str());
@@ -115,15 +118,26 @@ int main() {
         assert(gotOn == on && gotValues == values);
         assert(!gotOn.contains("diagnostics") && !gotOn.contains("variable_write"));
     };
-    // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod).
-    expect("mt3", "2630437525",
-           {"text_lexer", "fixed_read", "conquer_scan", "province_flag_index", "variable_read", "knowledge_index"},
-           {"modifier_merge_dense"});
+    const std::set<std::string> base = {"text_lexer", "fixed_read", "conquer_scan", "diplo_scan", "relation_month",
+                                        "knowledge_index"};
+    const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
+    const auto with = [&](std::set<std::string> extra) {
+        extra.insert(base.begin(), base.end());
+        return extra;
+    };
+    expect("default", nullptr, base, baseValues);
+    // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags.
+    expect("mt3", "2630437525", with({"province_flag_index", "variable_read"}), baseValues);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
-    // Anbennar (its descriptor's version is "1", so the Workshop id alone).
-    expect("anbennar", "1385440355", {"text_lexer", "conquer_scan", "diplo_scan", "relation_month", "knowledge_index"},
-           {"border_distance_pairs", "modifier_merge_dense"});
-    assert(!profiles["anbennar"]["match"][0].as_table()->contains("version"));
+    // Anbennar (version "1") and Ante Bellum (no version): the Workshop id alone, Default's set.
+    expect("anbennar", "1385440355", base, baseValues);
+    expect("ante_bellum", "1908400374", base, baseValues);
+    // Europa Expanded: Renewed and Imperium Universalis (Dev): their redefined localisation keys.
+    expect("eer", "3827826400", with({"loc_index"}), baseValues);
+    expect("iu", "3232744521", with({"loc_index"}), baseValues);
+    for (const char* id : {"anbennar", "ante_bellum", "eer", "iu"}) {
+        assert(!profiles[id]["match"][0].as_table()->contains("version"));
+    }
     for (const auto& [id, node] : profiles) {
         const toml::table& p = *node.as_table();
         assert(p["description"].value<std::string>().value().size() <= 110);

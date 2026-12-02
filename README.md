@@ -503,18 +503,22 @@ save_compress_threads = true
 `default`; Anvil Manager and the overlay show which one it chose and why. You can also pick a
 profile yourself, or `custom` for your own choices. Under a profile, its modules and values apply
 and your own module lists and values are kept aside; changing any option or module switches to
-Custom, starting from that profile. Bellows has three profiles:
+Custom, starting from that profile. Bellows has six profiles:
 
-| Profile | For | Sets |
+| Profile | For | Turns on, besides the modules that are on by default |
 | --- | --- | --- |
-| `default` | the base game and any mod without a profile of its own | Bellows' defaults |
-| `mt3` | Meiou and Taxes 3.0 (Workshop 2630437525, version 3.x) | also turns on `text_lexer`, `fixed_read`, `conquer_scan`, `province_flag_index`, `variable_read` and `knowledge_index`, and `modifier_merge_dense` |
-| `anbennar` | Anbennar (Workshop 1385440355) | also turns on `text_lexer`, `conquer_scan`, `diplo_scan`, `relation_month` and `knowledge_index`, and `border_distance_pairs` and `modifier_merge_dense` |
+| `default` | the base game and any mod without a profile of its own | `text_lexer`, `fixed_read`, `conquer_scan`, `diplo_scan`, `relation_month`, `knowledge_index`; `border_distance_pairs`, `modifier_merge_dense` |
+| `mt3` | Meiou and Taxes 3.0 (Workshop 2630437525, version 3.x) | Default's, plus `province_flag_index` and `variable_read` |
+| `anbennar` | Anbennar (Workshop 1385440355) | Default's |
+| `ante_bellum` | Ante Bellum (Workshop 1908400374) | Default's |
+| `eer` | Europa Expanded: Renewed (Workshop 3827826400) | Default's, plus `loc_index` |
+| `iu` | Imperium Universalis (Dev) (Workshop 3232744521) | Default's, plus `loc_index` |
 
-Each module and value a profile turns on was checked on that mod in the lab: every call compared with the
-game's own code over a save load and a year at speed 5, with no difference, and the year was not slower.
-On the lab's machine the M&T 3.0 profile made that year about a fifth shorter and Anbennar's about 6 %
-shorter than `default`.
+Each module and value a profile turns on was checked on that mod set in the lab: every call compared with
+the game's own code over a save load and months of play at speed 5, with no difference, and the same
+play was not slower. In normal play each module still compares a sample of its calls with the game's own
+code and goes back to the game's code for good after a difference. The modules the profiles leave off
+either change what the game writes, are the player's choice, or have not been checked enough yet.
 
 A player who changed a module or a setting before profiles existed gets Automatic as well: to
 keep those choices, choose Custom.
@@ -558,7 +562,7 @@ From 3.0 on, every 3.x release keeps these as they are, so a
 - the id of every module (`bellows.<module>` in `anvil.toml`);
 - `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_interval_ms`,
   `frame_pacing_input` and `save_compress_threads`, with their ranges and values;
-- `profile` and the ids of its profiles (`default`, `mt3`, `anbennar`);
+- `profile` and the ids of its profiles (`default`, `mt3`, `anbennar`, `ante_bellum`, `eer`, `iu`);
 - the oldest Anvil Bellows needs (Anvil 1.28).
 
 A release that renames or removes one of these, gives a value another
