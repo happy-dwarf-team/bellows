@@ -250,6 +250,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "is_number"
+name = "Number test"
+description = "Prototype: tells whether an exported value is a number without building a regular expression. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "variable_read"
 name = "Script variable read"
 description = "Prototype: reads a script variable for a scope without the game's two heap allocations per read. Same values."

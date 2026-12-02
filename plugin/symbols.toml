@@ -4065,3 +4065,36 @@ note = "0x93D130: the constructor 0x939EF0(object, country) right after modifier
 build."eu4-1.37.5-steam-win64" = { rva = 0x93D15B }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x93C38B }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x93C38B }
+
+# --- is_number (prototype, off by default) --------------------------------------------------
+
+[symbol.is_number_match]
+memory = "code"
+signature = "bool (const void* text)"
+values.capacity_offset = { at = 0x160, size = 1, is = 0x18 }
+values.inline_capacity = { at = 0x161, size = 1, is = 0x10 }
+note = "0x6A8C90 (called from 0x6A9230 and 0x6A9810, export_to_variable's country and province values): builds an std::regex of is_number_pattern (ECMAScript, through 0x6DA5B0) and answers regex_match over the text (the inline buffer while the capacity at +0x18 is below 16, else the pointer at +0) up to its first NUL; the whole function"
+
+[symbol.is_number_match.build."eu4-1.37.5-steam-win64"]
+rva = 0x6A8C90
+sha256 = "27D63F3C98E84EBB76DAB2AF25023AF483A87124CD3B7D0A49542F2F00B803C7"
+size = 1436
+
+[symbol.is_number_match.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x6A8760
+sha256 = "718D5CC8AF05F004F3FD137306DD5AFC6D68F24F7CE0A51F9B6E11DD0743FCBE"
+size = 1436
+
+[symbol.is_number_match.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x6A8760
+sha256 = "718D5CC8AF05F004F3FD137306DD5AFC6D68F24F7CE0A51F9B6E11DD0743FCBE"
+size = 1436
+
+[symbol.is_number_pattern]
+sha256 = "D8CD02DA2BEAA16ED4B82AAC9EA1199E61B21681A349758E0E6F5822EAD9FE59"
+size = 20
+memory = "read"
+note = "the 20 characters of 0x6A8C90's pattern, \\-?[0-9]+(\\.[0-9]*)? (0x6A8C90 + 0x14B passes its end, 0x6DA5B0 + 0x2D its start)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1CA8FD0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1C91CC0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1C91CC0 }
