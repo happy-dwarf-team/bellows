@@ -60,6 +60,19 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.release-please.outputs.tag_name }}
     steps:
+      # The attestation names this run's commit (github.sha), while the zip is built
+      # from, and the tag will point to, the commit release-please released. When two
+      # pushes come close together they differ (etch#286), and Anvil's team's list
+      # could never list the version. Stop before attesting: the draft keeps no assets.
+      - name: Check the released commit
+        env:
+          RELEASED_SHA: ${{ needs.release-please.outputs.sha }}
+        run: |
+          if [ "$RELEASED_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::release-please released $RELEASED_SHA for $TAG, but this run started from $GITHUB_SHA: its attestation would name the wrong commit. Do not publish this draft; a re-run starts from the same commit."
+            exit 1
+          fi
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bellows-${{ github.sha }}
@@ -71,6 +84,38 @@ jobs:
           mv "bellows-${GITHUB_SHA}.zip" bellows-windows-x64.zip
           sha256sum bellows-windows-x64.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
+
+      # Anvil's team's list refuses a release zip whose plugin.toml names another id,
+      # version or repository, or with more than <id>/ (and SHA256SUMS.txt) at its top.
+      # Failing here keeps such a release from being attested.
+      - name: Check the plugin manifest
+        working-directory: dist
+        run: |
+          python3 - bellows-windows-x64.zip <<'EOF'
+          import os, sys, tomllib, zipfile
+
+          expected_repository = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
+          expected_version = os.environ["TAG"].removeprefix("v")
+          errors = []
+          for path in sys.argv[1:]:
+              plugin = os.path.basename(path).removesuffix("-windows-x64.zip")
+              with zipfile.ZipFile(path) as z:
+                  names = z.namelist()
+                  top = {n.split("/", 1)[0] + ("/" if "/" in n else "") for n in names}
+                  if top - {"SHA256SUMS.txt"} != {plugin + "/"}:
+                      errors.append(f"{path} holds {sorted(top)} at its top, not {plugin}/")
+                      continue
+                  if f"{plugin}/plugin.toml" not in names:
+                      errors.append(f"{path} has no {plugin}/plugin.toml")
+                      continue
+                  manifest = tomllib.loads(z.read(f"{plugin}/plugin.toml").decode("utf-8"))
+              for key, want in (("id", plugin), ("version", expected_version), ("repository", expected_repository)):
+                  if manifest.get(key) != want:
+                      errors.append(f"{path}: plugin.toml has {key} = {manifest.get(key)!r}, not {want!r}")
+          for error in errors:
+              print(f"::error::{error}")
+          sys.exit(1 if errors else 0)
+          EOF
 
       # Signed build provenance: `gh attestation verify bellows-windows-x64.zip -R happy-dwarf-team/bellows`.
       # GitHub offers attestations to public repositories on every plan.

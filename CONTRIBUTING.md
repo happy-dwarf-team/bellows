@@ -56,6 +56,14 @@ publish the draft on GitHub: that makes the release public, rebuilds
 anvil.happydwarf.dev and happydwarf.dev (`website.yml`) and, when it is turned
 on, publishes the Steam Workshop mod (see [docs/workshop.md](docs/workshop.md)).
 
+Before it attests the zip, the release workflow stops when release-please
+released another commit than the one the run started from (two pushes close
+together), and when the zip's `plugin.toml` has another `id`, `version` or
+`repository` than the plugin folder, the tag and this repository: Anvil's team's
+list could not list such a release. Releases are immutable (a repository
+setting): once published, a release's assets and tag cannot change, so a broken
+release is fixed by a new version.
+
 Do not edit `version.txt`, the manifest or descriptor `version` or `CHANGELOG.md` by hand;
 CMake refuses to configure when `version.txt` and `plugin/plugin.toml`
 disagree. To force a version, put `Release-As: x.y.z` in a commit body.
