@@ -507,12 +507,12 @@ Custom, starting from that profile. Bellows has six profiles:
 
 | Profile | For | Turns on, besides the modules that are on by default |
 | --- | --- | --- |
-| `default` | the base game and any mod without a profile of its own | `text_lexer`, `fixed_read`, `conquer_scan`, `diplo_scan`, `relation_month`, `knowledge_index`; `border_distance_pairs`, `modifier_merge_dense` |
+| `default` | the base game and any mod without a profile of its own | `text_lexer`, `fixed_read`, `conquer_scan`, `diplo_scan`, `relation_month`, `knowledge_index`, `loc_index`, `variable_write`; `border_distance_pairs`, `modifier_merge_dense` |
 | `mt3` | Meiou and Taxes 3.0 (Workshop 2630437525, version 3.x) | Default's, plus `province_flag_index` and `variable_read` |
 | `anbennar` | Anbennar (Workshop 1385440355) | Default's |
 | `ante_bellum` | Ante Bellum (Workshop 1908400374) | Default's |
-| `eer` | Europa Expanded: Renewed (Workshop 3827826400) | Default's, plus `loc_index` |
-| `iu` | Imperium Universalis (Dev) (Workshop 3232744521) | Default's, plus `loc_index` |
+| `eer` | Europa Expanded: Renewed (Workshop 3827826400) | Default's |
+| `iu` | Imperium Universalis (Dev) (Workshop 3232744521) | Default's |
 
 Each module and value a profile turns on was checked on that mod set in the lab: every call compared with
 the game's own code over a save load and months of play at speed 5, with no difference, and the same

@@ -116,10 +116,10 @@ int main() {
             gotValues.insert(s);
         }
         assert(gotOn == on && gotValues == values);
-        assert(!gotOn.contains("diagnostics") && !gotOn.contains("variable_write"));
+        assert(!gotOn.contains("diagnostics"));
     };
     const std::set<std::string> base = {"text_lexer", "fixed_read", "conquer_scan", "diplo_scan", "relation_month",
-                                        "knowledge_index"};
+                                        "knowledge_index", "loc_index", "variable_write"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
         extra.insert(base.begin(), base.end());
@@ -132,9 +132,9 @@ int main() {
     // Anbennar (version "1") and Ante Bellum (no version): the Workshop id alone, Default's set.
     expect("anbennar", "1385440355", base, baseValues);
     expect("ante_bellum", "1908400374", base, baseValues);
-    // Europa Expanded: Renewed and Imperium Universalis (Dev): their redefined localisation keys.
-    expect("eer", "3827826400", with({"loc_index"}), baseValues);
-    expect("iu", "3232744521", with({"loc_index"}), baseValues);
+    // Europa Expanded: Renewed and Imperium Universalis (Dev): Default's set as well.
+    expect("eer", "3827826400", base, baseValues);
+    expect("iu", "3232744521", base, baseValues);
     for (const char* id : {"anbennar", "ante_bellum", "eer", "iu"}) {
         assert(!profiles[id]["match"][0].as_table()->contains("version"));
     }

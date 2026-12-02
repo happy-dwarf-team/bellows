@@ -570,7 +570,7 @@ off = ["off"]
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default plus the
@@ -579,7 +579,7 @@ values = { border_distance_pairs = true, modifier_merge_dense = true }
 label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables and province flags."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, loc_index = true, variable_write = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 
 # Anbennar (Workshop 1385440355, whose descriptor says version "1", so the Workshop id alone is
@@ -588,7 +588,7 @@ values = { border_distance_pairs = true, modifier_merge_dense = true }
 label = "Anbennar"
 description = "For Anbennar: the same modules as Default, checked on this mod."
 match = [{ workshop_id = "1385440355" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 
 # Ante Bellum (Workshop 1908400374, whose descriptor has no version). As Anbennar.
@@ -596,21 +596,21 @@ values = { border_distance_pairs = true, modifier_merge_dense = true }
 label = "Ante Bellum"
 description = "For Ante Bellum: the same modules as Default, checked on this mod."
 match = [{ workshop_id = "1908400374" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 
 # Europa Expanded: Renewed (Workshop 3827826400) and Imperium Universalis (Dev) (Workshop
-# 3232744521), the two lab mods that redefine many localisation keys: Default plus `loc_index`.
+# 3232744521), the two lab mods that redefine many localisation keys. The same set as Default, checked on each.
 [profile.eer]
 label = "Europa Expanded: Renewed"
-description = "For Europa Expanded: Renewed: Default plus the index for its redefined localisation."
+description = "For Europa Expanded: Renewed: the same modules as Default, checked on this mod."
 match = [{ workshop_id = "3827826400" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 
 [profile.iu]
 label = "Imperium Universalis (Dev)"
-description = "For Imperium Universalis (Dev): Default plus the index for its redefined localisation."
+description = "For Imperium Universalis (Dev): the same modules as Default, checked on this mod."
 match = [{ workshop_id = "3232744521" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
