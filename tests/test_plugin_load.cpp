@@ -89,6 +89,9 @@ const wchar_t* DataDir(AnvilPlugin*) { return g_dataDir.c_str(); }
 AnvilResult HookFunction(AnvilPlugin* self, AnvilSymbol fn, void*, void** next, AnvilChange** out) {
     return Request(self, "hook_function " + std::to_string(fn), next, out);
 }
+AnvilResult HookFunctionInnermost(AnvilPlugin* self, AnvilSymbol fn, void*, void** next, AnvilChange** out) {
+    return Request(self, "hook_function_innermost " + std::to_string(fn), next, out);
+}
 AnvilResult MidHook(AnvilPlugin* self, AnvilSymbol site, AnvilCpuCallback, void*, AnvilChange** out) {
     return Request(self, "mid_hook " + std::to_string(site), nullptr, out);
 }
@@ -453,6 +456,7 @@ int main(int argc, char** argv) {
     host.subscribe = Subscribe;
     host.publish = Publish;
     host.module = Module;
+    host.hook_function_innermost = HookFunctionInnermost;  // the whole AnvilHost of the pinned SDK (Anvil 1.28.0)
 
     HMODULE dll = LoadLibraryW(fs::absolute(argv[1]).wstring().c_str());
     assert(dll != nullptr);
@@ -535,7 +539,7 @@ int main(int argc, char** argv) {
     // Diagnostics on: the profiles chosen in its settings run, and attr_cache's check makes it "verify".
     const std::string diag = modules ? "off" : "on";
     const std::string rest = ", metascript_subst=off, metascript_blocks=on, attr_cache=" + std::string(modules ? "on" : "verify") +
-                             ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=off, loc_index=on, range_profile=" + diag +
+                             ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=on, loc_index=on, range_profile=" + diag +
                              ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag +
                              ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, province_flag_index=on, variable_read=on, knowledge_index=on, save_compress=on, "
                              "transfer_skip=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
@@ -570,7 +574,11 @@ int main(int argc, char** argv) {
             assert(!Live("hook_function " + std::to_string(s)));
         }
         assert(!Live("swap_pointer " + std::to_string(SYM_ZIP_IO_READ_SLOT)));
-    } else if (g_scenario != "refuse") {
+    }
+    // text_lexer starts on a host whose AnvilHost ends with hook_function_innermost (Anvil 1.28.0).
+    assert(!Logged("text_lexer: needs Anvil 1.28.0 or newer (innermost hooks); module off"));
+    assert(Live("hook_function_innermost " + std::to_string(SYM_TEXT_LEXER_GET_TOK)));
+    if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));
         assert(Logged("modules: mimalloc=startup, open_warmup=off, ram_prefetch=off, verifypath_listing=on, "
@@ -622,7 +630,7 @@ int main(int argc, char** argv) {
         for (auto s : {SYM_ARMY_SEARCH, SYM_SCORE_MOVE, SYM_MONTHLY_TICK, SYM_COUNTRY_MONTH, SYM_RANGE_MIN_DISTANCE}) {
             assert(OwnedBy("hook_function " + std::to_string(s), "diagnostics"));
         }
-    } else {
+    } else if (!modules) {
         // HeapAlloc refused: the three heap imports mimalloc already had are removed. The
         // second trigger_intern site refused: the first one is removed. The rest stays.
         assert(Logged("modules: mimalloc=FAILED, open_warmup=off, ram_prefetch=off, verifypath_listing=on, "
