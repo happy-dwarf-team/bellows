@@ -566,7 +566,9 @@ off = ["off"]
 # profile turns on passed its check on that mod set in the lab (every call compared with the game's
 # own code over a save load and months of play: 0 differences), and the set did not make that
 # play slower. Each still checks a sample of its calls in normal play and goes back to the game's
-# own code for good after a difference.
+# own code for good after a difference. A mod gets a profile of its own only when a module or value
+# should differ from Default for it: Default covers every other mod (the lab checked it on
+# Anbennar, Ante Bellum, Europa Expanded: Renewed and Imperium Universalis as well).
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
@@ -582,35 +584,3 @@ match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
 modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, loc_index = true, variable_write = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 
-# Anbennar (Workshop 1385440355, whose descriptor says version "1", so the Workshop id alone is
-# the key; its submods have ids of their own). The same set as Default, checked on Anbennar.
-[profile.anbennar]
-label = "Anbennar"
-description = "For Anbennar: the same modules as Default, checked on this mod."
-match = [{ workshop_id = "1385440355" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
-values = { border_distance_pairs = true, modifier_merge_dense = true }
-
-# Ante Bellum (Workshop 1908400374, whose descriptor has no version). As Anbennar.
-[profile.ante_bellum]
-label = "Ante Bellum"
-description = "For Ante Bellum: the same modules as Default, checked on this mod."
-match = [{ workshop_id = "1908400374" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
-values = { border_distance_pairs = true, modifier_merge_dense = true }
-
-# Europa Expanded: Renewed (Workshop 3827826400) and Imperium Universalis (Dev) (Workshop
-# 3232744521), the two lab mods that redefine many localisation keys. The same set as Default, checked on each.
-[profile.eer]
-label = "Europa Expanded: Renewed"
-description = "For Europa Expanded: Renewed: the same modules as Default, checked on this mod."
-match = [{ workshop_id = "3827826400" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
-values = { border_distance_pairs = true, modifier_merge_dense = true }
-
-[profile.iu]
-label = "Imperium Universalis (Dev)"
-description = "For Imperium Universalis (Dev): the same modules as Default, checked on this mod."
-match = [{ workshop_id = "3232744521" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true }
-values = { border_distance_pairs = true, modifier_merge_dense = true }
