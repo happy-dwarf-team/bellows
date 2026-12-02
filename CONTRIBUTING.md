@@ -82,7 +82,12 @@ The build uses the Anvil SDK's CMake package: `anvil_add_plugin` reads
 (`settings.gen.hpp`, `cfg::<name>`), and lays out `build/plugin/bellows/`.
 The package is the SDK archive of the Anvil release `SB_ANVIL_VERSION`,
 checked against `SB_ANVIL_SDK_SHA256` (`CMakeLists.txt`); move to a newer
-release on purpose, in its own pull request. `-DAnvilPlugin_DIR=<sdk>/cmake`
+release on purpose, in its own pull request. The Evidence of a pull request
+that changes the pin (or plugin.toml's `anvil` requirement) says "all modules
+available" and quotes the output of
+`ctest --test-dir build -C Release -R plugin_load_available -V`: the module
+table and its last line. A green CI alone does not show it: a module that
+turns itself off still lets the other tests pass. `-DAnvilPlugin_DIR=<sdk>/cmake`
 builds against an unpacked SDK archive instead, or against an SDK installed
 from a local Anvil checkout (`cmake --install <anvil build> --component sdk`).
 
@@ -94,7 +99,12 @@ must not throw.
 
 `ctest` also loads `bellows.dll` against a stand-in host
 (`tests/test_plugin_load.cpp`) and runs `anvil check plugin` (the schemas and
-`symbols.lock`).
+`symbols.lock`). `plugin_load_available` is that host as the pinned Anvil
+release, with every module of plugin.toml and every Diagnostics profile turned
+on: it fails when any of them is `off` or `FAILED` after the load, when the
+load logs `module off`, `needs Anvil` or any warning (the warm-up threads'
+lines about the machine's EU4 folders do not count), or when plugin.toml asks
+for a newer Anvil than the pin. A new module needs nothing added to it.
 
 `test_metascript_subst` can also check the module and its reference against
 the game's own answers: a corpus the lab writes by running the game's
