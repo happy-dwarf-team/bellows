@@ -46,6 +46,7 @@ code only.
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
+| `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
@@ -1124,6 +1125,37 @@ The first version of the module (bellows#277 before the copies) kept the game's 
 sites. It was exact (0 differences in about 157 million checked calls) but not faster: a left-out row still took
 the jump to the module, the accessor, the list getter and the game's index store and size call, so it removed five
 of a row's eight calls and added about as much, and the first loop's exits removed only the callee's call.
+
+### modifier_reset_once (simulation, prototype)
+
+**What the game does.** `0x327DC0`, a country's modifier recalculation, resets the modifier object at
+`country + 0x28C8`: the destructor `0x93AE10` (it frees the object's heap blocks) and the constructor `0x939EF0` (a
+0x6DF8-byte object, an 0x287-entry value array and about a dozen more heap blocks, names through the localisation).
+Then it runs the country's faction update `0x37B300` (only while no leading faction is set), the modifier function
+`0x1ABA90` of each advisor that asks for it, and the emperor's princes modifier `0x7055A0`, and calls `0x93D130`
+(its only caller, `0x328062`). `0x93D130` starts by resetting the same object again (`0x93D150`, `0x93D15B`) and then
+adds every contribution. Calls that leave `0x327DC0` before `0x93D130` reset the object once.
+
+**Why the second reset can go.** In the direct call graph of the three functions between the two resets nothing
+addresses the object (no operand in `country + 0x28C0 … + 0x96C0`) or calls the object's own functions, with one
+exception: when the leading faction changes, `0x37B300` calls `0x327DC0` for the same country, and that nested
+recalculation resets and fills the object. Calls through vtables in between (trigger evaluations, the advisors'
+and the static modifiers' slots) are not followed by that reading; the check covers them.
+
+**How.** Three call redirects. After the first reset's constructor (`0x327F96`) the thread remembers the object. At
+the second reset's destructor (`0x93D150`) the mark is consumed: if it names this object, the destructor and the
+following constructor (`0x93D15B`) are left out; otherwise (a nested recalculation used the mark, or none was set)
+both run. The object then keeps the heap blocks of its first reset instead of new ones with the same contents.
+
+**Check.** At the first reset the module copies the object (all 0x6DF8 bytes, the value array's pointer included)
+and its value array; at the second reset it compares both. `verify` copies and compares every time and always runs
+the game's reset; `on` compares every 64th and runs the game's reset for good after a difference. The counters
+(second resets, left out, run after another reset, comparisons, differences) go to `modifier_reset_once.tsv` every
+5 s. Not compared: the contents of the small name blocks, which the object's own bytes point to.
+
+**Size.** On the base game the second reset ran about 4,600 times a year (16 % of the recalculations), at about
+25,000 instructions and two dozen heap calls each: well under 0.1 % of a year. It is in Bellows because the work
+is redundant, not for its share; the redirects cost a few ns per recalculation.
 
 ### province_flag_index (simulation, prototype)
 
