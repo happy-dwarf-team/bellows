@@ -5,8 +5,8 @@
 # (Anvil ADR 0013): a setting here only refines its module (`module`). Every module is installed
 # while the game starts, so a setting applies at the next start (restart = true), except
 # frame_pacing_interval_ms and frame_pacing_input, which change while the game runs.
-# The names and values of these settings keep their meaning in every 2.x release (docs/usage.md,
-# "Compatibility"), except those of the Diagnostics module: lab tools whose names, counters and
+# The names and values of these settings keep their meaning in every 3.x release (the plugin's page,
+# "What stays the same in every 3.x release"), except those of the Diagnostics module: lab tools whose names, counters and
 # output files may change in a minor release.
 
 [setting.mimalloc_scope]

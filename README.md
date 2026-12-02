@@ -46,8 +46,8 @@ Install it one of these ways ([guide](https://anvil.happydwarf.dev/docs/install-
   `<EU4>/anvil/plugins/` (checksum in `SHA256SUMS.txt`; delete the `bellows` folder to uninstall).
 
 The first start on a new mod set learns which files it needs, so the full gain comes from the
-second start. Updating from 1.x or from EU4 Startup Boost:
-[docs/usage.md](docs/usage.md#updating-from-older-versions).
+second start. Updating from an older version or from EU4 Startup Boost: see
+[Updating](https://anvil.happydwarf.dev/plugins/bellows/#updating-from-an-older-version).
 
 ## Limitations
 
@@ -59,7 +59,7 @@ second start. Updating from 1.x or from EU4 Startup Boost:
   (`ram_prefetch_budget_mb`).
 - **Files must not change while the game starts:** a file written into the game or mod folders
   during start-up may be missed until the next start
-  ([for mod authors](docs/usage.md#for-mod-authors)).
+  ([for mod authors](https://anvil.happydwarf.dev/plugins/bellows/#for-mod-authors)).
 
 ## Measured
 
@@ -81,17 +81,17 @@ default settings unless shown. Every run, the conditions and what was not measur
 | | `frame_pacing` on (default) | **48.42 s** |
 
 Your times will differ with your processor, mods and campaign. The **Benchmark** tab of Anvil
-Manager measures your own ([how](docs/measurements.md#measure-your-own)).
+Manager measures your own ([how](https://anvil.happydwarf.dev/plugins/bellows/#measure-your-own)).
 
 ## Help
 
-- **Something wrong?** See [Troubleshooting](docs/usage.md#troubleshooting). To check whether a
+- **Something wrong?** See [Troubleshooting](https://anvil.happydwarf.dev/plugins/bellows/#troubleshooting). To check whether a
   module causes it, turn it off under Bellows on the **Plugins** tab of Anvil Manager.
 - **Report a problem** in a
   [bug report](https://github.com/happy-dwarf-team/bellows/issues/new?template=bug_report.yml) with
   `anvil/anvil.log` of that start, or ask first in `#help-and-bugs` on the team's
   [Discord server](https://discord.happydwarf.dev/) with the Bellows tag.
-- **Every module and setting:** [docs/usage.md](docs/usage.md).
+- **Every module and setting:** [Modules](https://anvil.happydwarf.dev/plugins/bellows/#modules) and [Settings](https://anvil.happydwarf.dev/plugins/bellows/#settings) on the plugin's page.
 
 ## Building
 
