@@ -3772,3 +3772,344 @@ build."eu4-1.37.5-steam-win64" = { rva = 0xCFD70 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xCFDA0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0xCFDA0 }
 
+# --- variable_write (prototype, off by default) ------------------------------------------
+# 0xD7C500 writes a scope's script variables, one line each, in name order. The module hooks it and, for a text
+# writer on the memory file, builds the same block's bytes from the same pieces (indent, name, '=', value, newline)
+# and passes them to the file's data write once. The functions below are not hooked: they pin the pieces and the
+# layouts the module reads.
+
+[symbol.variable_write_members]
+memory = "code"
+signature = "void (void* vars, void* writer)"
+values.list_head_offset = { at = 0x59, size = 1, is = 0x18 }
+values.node_key_offset = { at = 0x73, size = 1, is = 0x10 }
+values.key_value_offset = { at = 0x77, size = 1, is = 0x20 }
+values.lexer_initialised = { at = 0x20A, rip_relative = 0x20F, type = "const unsigned char" }
+values.lexer_lookup = { at = 0x219, rip_relative = 0x21D, type = "const unsigned char* const" }
+values.lexer_used = { at = 0x21F, rip_relative = 0x224, type = "const int" }
+values.lookup_entry_size = { at = 0x229, size = 1, is = 0x20 }
+note = "0xD7C500: writes a scope's script variables (the map at +0x10 of a 0x50-byte object; its node list's head at +0x18, a node's name string at +0x10 and value at +0x30): copies each into a (string, fixed) pair, sorts them (pair operator<, stable) and writes each as indent, name, the '=' token (lexer lookup entry 1, or 0 with no used entries), the value (0x246BC0) and a newline; the whole function"
+
+[symbol.variable_write_members.build."eu4-1.37.5-steam-win64"]
+rva = 0xD7C500
+sha256 = "52CDABCF41A03230C7800DD5B1E8947B5D8F286319826023809A9F7B18AF8778"
+size = 749
+
+[symbol.variable_write_members.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD7ACB0
+sha256 = "6333C7D4805987170055BCAE0487FA8D0B873EACF4C7D17404B186D8950DB30F"
+size = 749
+
+[symbol.variable_write_members.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD7ACB0
+sha256 = "6333C7D4805987170055BCAE0487FA8D0B873EACF4C7D17404B186D8950DB30F"
+size = 749
+
+[symbol.variable_write_indent]
+memory = "code"
+values.writer_binary_offset = { at = 0x17, size = 1, is = 0x18 }
+values.writer_level_offset = { at = 0x21, size = 1, is = 0x8 }
+values.tab_string = { at = 0x3D, rip_relative = 0x41, type = "const unsigned char" }
+values.tab_guard = { at = 0x45, rip_relative = 0x49, type = "const int" }
+values.max_indent = { at = 0x80, size = 4, is = 0x1FF }
+note = "0x1708560: a text writer's indent: nothing for a binary writer or level <= 0, else min(level, 0x1FF) copies of the first byte of the static tab string (its thread-safe init guard) as one token through 0x1708870. Not hooked; the whole function"
+
+[symbol.variable_write_indent.build."eu4-1.37.5-steam-win64"]
+rva = 0x1708560
+sha256 = "1681B63E2A25F261CAC771ABCDE57B9B5C38E55AA1C10028710B54D81546DDAF"
+size = 487
+
+[symbol.variable_write_indent.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F2180
+sha256 = "897F263D33F8A0A63C3DABAB947F5C52BD20EE2AECD79425534A6829F2256E91"
+size = 487
+
+[symbol.variable_write_indent.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F2180
+sha256 = "897F263D33F8A0A63C3DABAB947F5C52BD20EE2AECD79425534A6829F2256E91"
+size = 487
+
+[symbol.variable_write_newline]
+memory = "code"
+values.newline_guard = { at = 0x1F, rip_relative = 0x23, type = "const int" }
+values.newline_text = { at = 0x41, rip_relative = 0x45, type = "const char" }
+note = "0x17084A0: a writer's newline: the static newline token (its init guard; text at +4 from lexer lookup entry 0x10) through 0x1708870. Not hooked; the whole function"
+
+[symbol.variable_write_newline.build."eu4-1.37.5-steam-win64"]
+rva = 0x17084A0
+sha256 = "3A096A54EA42AC096AC12EB8236E20879941AC66068EB3AE336A588FDC316948"
+size = 180
+
+[symbol.variable_write_newline.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F20C0
+sha256 = "DDA95DC0757DB9C06DDD04B4DF7B3B4D9F7BA1CB84919A106375986683D82EB5"
+size = 180
+
+[symbol.variable_write_newline.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F20C0
+sha256 = "DDA95DC0757DB9C06DDD04B4DF7B3B4D9F7BA1CB84919A106375986683D82EB5"
+size = 180
+
+[symbol.variable_write_text]
+memory = "code"
+values.writer_file_offset = { at = 0x13, size = 1, is = 0x10 }
+values.file_text_slot = { at = 0x8D, size = 1, is = 0x38 }
+note = "0x1708EE0: a writer's string write: binary, a length-prefixed write through the file's +0x50; text, the file's +0x38 (string write). Not hooked; the whole function"
+
+[symbol.variable_write_text.build."eu4-1.37.5-steam-win64"]
+rva = 0x1708EE0
+sha256 = "CB32D1CDB6F5F3758FB521074CFA3A306C9859B89C544A4FBFA80F7AA5CD26BE"
+size = 153
+
+[symbol.variable_write_text.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F2B00
+sha256 = "CB32D1CDB6F5F3758FB521074CFA3A306C9859B89C544A4FBFA80F7AA5CD26BE"
+size = 153
+
+[symbol.variable_write_text.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F2B00
+sha256 = "CB32D1CDB6F5F3758FB521074CFA3A306C9859B89C544A4FBFA80F7AA5CD26BE"
+size = 153
+
+[symbol.variable_write_token]
+memory = "code"
+note = "0x1708870: a writer's token write, to the end of its text branch: type 0x167 formats a number, any other type goes to the file's +0x38 with the token's text (+4). Not hooked; the first 0x32D bytes"
+
+[symbol.variable_write_token.build."eu4-1.37.5-steam-win64"]
+rva = 0x1708870
+sha256 = "1D32F33D4F5E4FA0A3600B1C71E9BBA2FC3B9BB8C571F1F62F1CD7A15327FE8B"
+size = 813
+
+[symbol.variable_write_token.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F2490
+sha256 = "3EF3AB567ABAC54137A7D4D86FCB06F4BC434C7AD01826D1B8BC7F34E15D2213"
+size = 813
+
+[symbol.variable_write_token.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F2490
+sha256 = "3EF3AB567ABAC54137A7D4D86FCB06F4BC434C7AD01826D1B8BC7F34E15D2213"
+size = 813
+
+[symbol.variable_write_fixed]
+memory = "code"
+note = "0x246BC0: a writer's fixed-point value: q = v / 1000, r = v - 1000q, '-' first for -1000 < v < 0, snprintf of %d.%03d as one token through 0x1708870. Not hooked; the module writes the same text; the whole function"
+
+[symbol.variable_write_fixed.build."eu4-1.37.5-steam-win64"]
+rva = 0x246BC0
+sha256 = "3258279AA02B41873DEF2F7EFE2DFF5FA73F1E68F907DCCB8748AD7B140AF145"
+size = 140
+
+[symbol.variable_write_fixed.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x246B90
+sha256 = "8C5BDF7DFCECC41111C513487AFB56154D9DEABCF26040BBF708CCA8F316A8F6"
+size = 140
+
+[symbol.variable_write_fixed.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x246B90
+sha256 = "8C5BDF7DFCECC41111C513487AFB56154D9DEABCF26040BBF708CCA8F316A8F6"
+size = 140
+
+[symbol.variable_write_file_string]
+memory = "code"
+values.file_type_offset = { at = 0x2F, size = 1, is = 0x10 }
+note = "0x171F0A0: the memory file's string write (vtable + 0x38): strlen, then 0x171F290; with type 2 a string stream that writes only without a buffer. Not hooked; the whole function"
+
+[symbol.variable_write_file_string.build."eu4-1.37.5-steam-win64"]
+rva = 0x171F0A0
+sha256 = "62FBFB0D282CADAA9B4B3B572E8300807D6DA67A5C3C2ECA620E82FC4CE983E2"
+size = 422
+
+[symbol.variable_write_file_string.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1708D20
+sha256 = "C7820539C9D1D8BB7EDB2BD711AE35A0CF87204B16EE83D9FA040D113A1D8382"
+size = 422
+
+[symbol.variable_write_file_string.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1708D20
+sha256 = "C7820539C9D1D8BB7EDB2BD711AE35A0CF87204B16EE83D9FA040D113A1D8382"
+size = 422
+
+[symbol.variable_write_file_data]
+memory = "code"
+signature = "void (void* file, const void* data, uint64_t size)"
+values.file_blob_offset = { at = 0xF, size = 1, is = 0x38 }
+values.file_capacity_offset = { at = 0x17, size = 1, is = 0x50 }
+values.file_position_offset = { at = 0x23, size = 1, is = 0x4C }
+values.file_buffer_offset = { at = 0x3F, size = 1, is = 0x40 }
+values.file_size_offset = { at = 0x81, size = 1, is = 0x48 }
+note = "0x171F290: the memory file's data write (vtable + 0x50): at the position, below the capacity into the buffer, above it into the blob (a vector, overwritten, then appended); without a blob, a write past the capacity is dropped and marks the file bad; the whole function"
+
+[symbol.variable_write_file_data.build."eu4-1.37.5-steam-win64"]
+rva = 0x171F290
+sha256 = "1A11F811A9F09E56055062849FC5A1F212BFB246713648290546258F01B95FA7"
+size = 347
+
+[symbol.variable_write_file_data.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1708F10
+sha256 = "1A11F811A9F09E56055062849FC5A1F212BFB246713648290546258F01B95FA7"
+size = 347
+
+[symbol.variable_write_file_data.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1708F10
+sha256 = "1A11F811A9F09E56055062849FC5A1F212BFB246713648290546258F01B95FA7"
+size = 347
+
+[symbol.variable_write_string_slot]
+memory = "read"
+note = "memory file vtable (0x1DC0358) + 0x38: the string write; the module takes the vtable from it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1DC0390, points_to = 0x171F0A0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1DA6CA8, points_to = 0x1708D20 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1DA6CA8, points_to = 0x1708D20 }
+
+# --- ets_lookup (prototype, off by default) ----------------------------------------------
+# tbb's per-thread slot lookup and the country-modifier read that calls it first. The bytes cover the lookup's hit
+# path (thread id, hash, probe of the root and the older arrays, the found and the created branch up to its insert)
+# and the read's lookup and state checks; the wildcards are the call into tbb.dll and the combinable's address.
+
+[symbol.ets_table_lookup]
+sha256 = "CEAFA4385C944E6E03F25894800116A2283ECE5F59BABB8E93FB47AC53E9FDBC"
+size = 261
+any = [25, 26, 27, 28]
+memory = "code"
+signature = "void* (void* ets, bool* exists)"
+values.hash_multiplier = { at = 0x23, size = 8, is = "0x9E3779B97F4A7C15" }
+note = "0xDF320: tbb ets_base's table lookup, the calling thread's element: the thread id from tbb.dll (GetCurrentThreadId), hash id * multiplier >> (64 - lg), linear probe of each array from the root (+0x08; array: +0x00 next, +0x08 lg, +0x10 slots of 16 bytes: id, element), *exists = 1 when found; an id found in an older array is inserted into the root too; when missing, create_local (vtable + 0), count (+0x10) + 1, a bigger root past half full, insert; up to the found branch's return (ets_lookup_core.hpp)"
+build."eu4-1.37.5-steam-win64" = { rva = 0xDF320 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xDF350 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xDF350 }
+
+[symbol.country_modifiers_read]
+memory = "code"
+any = [43, 44, 45, 46]
+signature = "void* (void* cached)"
+values.modifiers_offset = { at = 0x32, size = 1, is = 0x8 }
+values.calculating_state = { at = 0x3E, size = 1, is = 0x1 }
+values.calculating_country = { at = 0x26, rip_relative = 0x2A, type = "unsigned char" }
+note = "0x93D750: a country's cached modifiers (this + 8): looks up the thread's country being calculated (0xDF320 on the combinable calculating_country; its element holds the modifiers being calculated) and returns this + 8 when they are these or when the modifiers' state (dword at this + 8) is not 1; state 1 with another object logs and returns a static fallback; up to the state check"
+
+[symbol.country_modifiers_read.build."eu4-1.37.5-steam-win64"]
+rva = 0x93D750
+sha256 = "A8D117F698D587732F3F73F4CF5794D98521B3C0771E473CA14F3FC6B38219A7"
+size = 69
+
+[symbol.country_modifiers_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x93C980
+sha256 = "4855285EADB7FAC2EF52C4164E67AFAD651BCFF40BE0CE8CF2E99C7E90FAA0D0"
+size = 69
+
+[symbol.country_modifiers_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x93C980
+sha256 = "4855285EADB7FAC2EF52C4164E67AFAD651BCFF40BE0CE8CF2E99C7E90FAA0D0"
+size = 69
+
+
+# --- province_view_leak (off by default) ------------------------------------------------------------
+# The province view's modifier list 0x13483B0 (view, modifiers, statics, triggered, with_box) fills three lists
+# and, with with_box, the view's "modifiers" box with one item (a list item that owns a window) per modifier.
+# The province view's update 0x13468D0 calls it every update with with_box = false, only to compare the lists.
+# Every item but two is built only when the box exists; the two below (core cost, hostile attrition) are built
+# and constructed with their window either way and handed only to the box's append (slot 0x260), so without a box nothing ever
+# deletes them or their window. The module deletes those items after 0x13483B0 returns, through the item's own
+# deleting destructor (vtable slot 0), as the box's clear-and-delete 0x163D790 does for the items it holds.
+
+[symbol.province_view_modifiers]
+sha256 = "C9C94EB8601386E0B08F86DA8AE6E2081869682994A0EBA47E81735D245F3C80"
+size = 36
+memory = "code"
+signature = "void (void* view, void* modifiers, void* statics, void* triggered, bool with_box)"
+note = "0x13483B0: the province view's modifier lists and, with with_box, its modifiers box; the view's update 0x13468D0 calls it with with_box = false"
+build."eu4-1.37.5-steam-win64" = { rva = 0x13483B0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1342510 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1342510 }
+
+[symbol.province_view_item_call_a]
+sha256 = "EA66419EA3E41584C8A0771AD8113A3956810C11B9207D7CB07C4629561A3ED6"
+size = 8
+memory = "code"
+note = "in 0x13483B0, the core cost item: the constructor call 0x1342950 (item, idler, text, tooltip, sprite) and the store of the item in rbx"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1348FB4 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1343114 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1343114 }
+
+[symbol.province_view_item_add_a]
+sha256 = "38322DA23191A6C93009CEF9128D70635290756A3EDE9A5D04AA87144C96ACB3"
+size = 23
+memory = "code"
+note = "in 0x13483B0, after province_view_item_call_a: if the box (r15) exists, the box's append(item = rbx, true) through its slot 0x260; rbx is not read again"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1348FF8 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1343158 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1343158 }
+
+[symbol.province_view_item_call_b]
+sha256 = "5458AF0372750A9077428824B08C7B14B0C286B34018C90C20633377E9D61272"
+size = 8
+memory = "code"
+note = "in 0x13483B0, the hostile attrition item: the constructor call 0x1342950 and the store of the item in rbx"
+build."eu4-1.37.5-steam-win64" = { rva = 0x13493B6 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1343516 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1343516 }
+
+[symbol.province_view_item_add_b]
+sha256 = "38322DA23191A6C93009CEF9128D70635290756A3EDE9A5D04AA87144C96ACB3"
+size = 23
+memory = "code"
+note = "in 0x13483B0, after province_view_item_call_b: the same append of rbx when the box exists"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1349488 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x13435E8 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x13435E8 }
+
+[symbol.province_view_item_vtable]
+memory = "read"
+note = "the vtable 0x1342950 stores in its items; slot 0 is their deleting destructor 0x1342BE0 (strings, the list item base, which destroys the window through its slot 0x130, then frees the 0xC0 bytes when flags & 1)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1D795C8, points_to = 0x1342BE0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1D61DB0, points_to = 0x133CD40 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1D61DB0, points_to = 0x133CD40 }
+
+[symbol.list_box_add]
+sha256 = "8E10D93CF160AE242A9C8E2DB64C794458E992120C29A4AD72BFF40F4E260476"
+size = 33
+memory = "code"
+signature = "void (void* box, void* item, bool update)"
+note = "0x163D9E0, slot 0x260 of the overlapping elements box: appends one item to its list (+0xF0, slot 0x20) and, with update, lays the box out again"
+build."eu4-1.37.5-steam-win64" = { rva = 0x163D9E0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1634490 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1634490 }
+
+# --- modifier_reset_once (off by default) ---------------------------------------------------
+
+[symbol.modifier_first_reset_call]
+memory = "code"
+note = "0x327DC0 (a country's modifier recalculation): the constructor 0x939EF0(object, country) right after the destructor 0x93AE10, the first reset of the modifier object at country + 0x28C8"
+
+[symbol.modifier_first_reset_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x327F96
+sha256 = "5544DA243C0154DB813D0E7046D1876A9A6D6A2E1AB71682B3EC1429EFDA927C"
+size = 5
+
+[symbol.modifier_first_reset_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x327F26
+sha256 = "876BAB884B0EB4200EE8A975B57E191A1FB727F10A78D77C5812CFD679FB7E52"
+size = 5
+
+[symbol.modifier_first_reset_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x327F26
+sha256 = "876BAB884B0EB4200EE8A975B57E191A1FB727F10A78D77C5812CFD679FB7E52"
+size = 5
+
+[symbol.modifier_second_reset_destroy_call]
+sha256 = "D67C7CD15AC390388DFC833413B5E1B16E3C987BD91D5F002C75F316206674F2"
+size = 5
+memory = "code"
+note = "0x93D130 (one caller: 0x327DC0 at 0x328062): the destructor 0x93AE10 of the same object, the start of its second reset"
+build."eu4-1.37.5-steam-win64" = { rva = 0x93D150 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x93C380 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x93C380 }
+
+[symbol.modifier_second_reset_construct_call]
+sha256 = "9D5438C435FFD499D6027DFF335F3C1A00FBF5E6CD41D94AA0AB10273DBAB384"
+size = 5
+memory = "code"
+note = "0x93D130: the constructor 0x939EF0(object, country) right after modifier_second_reset_destroy_call"
+build."eu4-1.37.5-steam-win64" = { rva = 0x93D15B }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x93C38B }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x93C38B }

@@ -37,8 +37,8 @@ code only.
 | `loc_index` | Start-up: a localisation key defined again finds its entry in the table's load-order array through an index instead of a walk from the start | Europa Expanded: Renewed 62.4 → 40.9 s |
 | `range_witness` | Simulation: answers the country range check from the province that was in range last time (§6a) | year 1720: 27.6 → 20.6 s |
 | `modifier_merge` | Simulation: adds large modifier lists with an index instead of a scan per entry (§6a) | year 1720: 20.64 → 19.45 s |
-| `port_table` | Simulation, on by default since 1.4: the country's nearest-port table from one list of its ports (§6a) | measured with the three below, README |
-| `province_modifier_view` | Simulation, on by default since 1.4: reads one value of a province's modifiers without copying the list (§6a) | measured with `port_table`, `army_search_memo` and `pops_pacing`, README |
+| `port_table` | Simulation, on by default since 1.4: the country's nearest-port table from one list of its ports (§6a) | measured with the three below, [measurements](measurements.md#a-year-at-speed-5) |
+| `province_modifier_view` | Simulation, on by default since 1.4: reads one value of a province's modifiers without copying the list (§6a) | measured with `port_table`, `army_search_memo` and `pops_pacing`, [measurements](measurements.md#a-year-at-speed-5) |
 | `never_throttle` | Simulation, off by default: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
@@ -46,7 +46,9 @@ code only.
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
+| `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
+| `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
 
@@ -133,7 +135,7 @@ format change.
   between two leaders with the same pips (28 March 1640), repeatable per
   configuration. A separate arena for Bellows' allocations would not bring the
   vanilla choice back (mimalloc `startup` changes the heap on purpose), so the
-  behaviour is documented instead (README, "AI ties and multiplayer", which
+  behaviour is documented instead ([measurements](measurements.md#ai-ties-and-multiplayer), which
   also has a divergence on a 1444 save that these ties do not explain). In MP
   the host's AI decides and its commands go to every player: in the lab's MP
   test (host with 0.17.0 defaults, client without Bellows, 233 days) the
@@ -784,7 +786,7 @@ save and 0.80 µs on the 1821 autosave, the view 0.11 µs and 0.07 µs. With abo
 0.4 s and 1.0 s less a game year (by the module's clocks, over all threads;
 some calls may run on the AI pool's threads). The SIMULATION series of 7 November
 2026 measured it only together with `port_table`, `army_search_memo` and
-`pops_pacing` (README, "A year at speed 5").
+`pops_pacing` ([measurements](measurements.md#a-year-at-speed-5)).
 
 Without the copy the hot path allocates less, which changes the heap layout the way
 mimalloc and `range_witness` do, and AI ties broken by address (#79, section 4) can
@@ -792,8 +794,7 @@ then go another way in single player, every answer still being correct. A
 determinism pair on 0.18.0 with `-randomlog`, with and without the module (two runs
 each, without the lab's tie-break plugin), had the same random draws and commands on
 all 67 days it compared. That save shows no address tie in that window, and later series
-found the AI's order differing between runs of one setup anyway (README, "AI ties and
-multiplayer"), so the pair says less about this than was asked of it when the condition
+found the AI's order differing between runs of one setup anyway ([measurements](measurements.md#ai-ties-and-multiplayer)), so the pair says less about this than was asked of it when the condition
 was written here.
 
 ### army_search_memo (simulation)
@@ -1145,6 +1146,37 @@ sites. It was exact (0 differences in about 157 million checked calls) but not f
 the jump to the module, the accessor, the list getter and the game's index store and size call, so it removed five
 of a row's eight calls and added about as much, and the first loop's exits removed only the callee's call.
 
+### modifier_reset_once (simulation, prototype)
+
+**What the game does.** `0x327DC0`, a country's modifier recalculation, resets the modifier object at
+`country + 0x28C8`: the destructor `0x93AE10` (it frees the object's heap blocks) and the constructor `0x939EF0` (a
+0x6DF8-byte object, an 0x287-entry value array and about a dozen more heap blocks, names through the localisation).
+Then it runs the country's faction update `0x37B300` (only while no leading faction is set), the modifier function
+`0x1ABA90` of each advisor that asks for it, and the emperor's princes modifier `0x7055A0`, and calls `0x93D130`
+(its only caller, `0x328062`). `0x93D130` starts by resetting the same object again (`0x93D150`, `0x93D15B`) and then
+adds every contribution. Calls that leave `0x327DC0` before `0x93D130` reset the object once.
+
+**Why the second reset can go.** In the direct call graph of the three functions between the two resets nothing
+addresses the object (no operand in `country + 0x28C0 … + 0x96C0`) or calls the object's own functions, with one
+exception: when the leading faction changes, `0x37B300` calls `0x327DC0` for the same country, and that nested
+recalculation resets and fills the object. Calls through vtables in between (trigger evaluations, the advisors'
+and the static modifiers' slots) are not followed by that reading; the check covers them.
+
+**How.** Three call redirects. After the first reset's constructor (`0x327F96`) the thread remembers the object. At
+the second reset's destructor (`0x93D150`) the mark is consumed: if it names this object, the destructor and the
+following constructor (`0x93D15B`) are left out; otherwise (a nested recalculation used the mark, or none was set)
+both run. The object then keeps the heap blocks of its first reset instead of new ones with the same contents.
+
+**Check.** At the first reset the module copies the object (all 0x6DF8 bytes, the value array's pointer included)
+and its value array; at the second reset it compares both. `verify` copies and compares every time and always runs
+the game's reset; `on` compares every 64th and runs the game's reset for good after a difference. The counters
+(second resets, left out, run after another reset, comparisons, differences) go to `modifier_reset_once.tsv` every
+5 s. Not compared: the contents of the small name blocks, which the object's own bytes point to.
+
+**Size.** On the base game the second reset ran about 4,600 times a year (16 % of the recalculations), at about
+25,000 instructions and two dozen heap calls each: well under 0.1 % of a year. It is in Bellows because the work
+is redundant, not for its share; the redirects cost a few ns per recalculation.
+
 ### province_flag_index (simulation, prototype)
 
 `every_province` (the effect, `0x6367A0`) and `any_province` (the trigger, `0xC1F860`) walk the game state's
@@ -1265,6 +1297,43 @@ never turned itself off. The three off runs and one bypassed run end in the same
 `campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
 as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
 
+### ets_lookup (simulation, prototype)
+
+`0xDF320` is tbb's lookup of the calling thread's element in an `enumerable_thread_specific` (what a `combinable`
+holds). The object keeps a root array at `+0x08` and a count at `+0x10`; an array is the next (older) array at
+`+0x00`, `lg` at `+0x08` and `1 << lg` slots of 16 bytes from `+0x10`: a 32-bit thread id (0 = empty) and the
+element. The function asks `tbb.dll` for the thread id (an export that calls `GetCurrentThreadId`), hashes it as
+`id * 0x9E3779B97F4A7C15 >> (64 - lg)` and probes each array linearly from the root until an empty slot. Found in
+the root, it sets `*exists` and returns the element; found in an older array, it also inserts the id into the
+current root; missing, it creates the element (vtable slot 0), raises the count, pushes a bigger root once the
+count passes half the root and inserts. Only a thread inserts its own id, and only after a probe of that array
+missed, so an id is in an array at most once. The function has 131 call sites.
+
+On MEIOU and Taxes it is a top self-time function of the main thread (2.6 % of an early-year profile, before
+`variable_read`), behind two callers:
+
+- `0x93D750` returns a country's cached modifiers (`this + 8`). It first looks up the thread's "country being
+  calculated" (a global `combinable`), and only when that is not this object does it read the modifiers' state:
+  1 (calculating, on another thread) gives a static fallback and a log line, any other state `this + 8`. The
+  module reads the state first and returns `this + 8` without the lookup when it is not 1, the game's answer
+  whatever the lookup would find. With state 1 it does the lookup itself, through `0xDF320`'s entry (so through
+  the fast path below), and returns `this + 8` when the thread's element is these modifiers; only the fallback
+  case runs the game's function, so no call pays for the hook. The lookup's one side effect, creating the
+  thread's element on its first call, does not show: that object's elements are read only by its two lookups
+  (here and in the recalculation `0x93D130`), and it is never cleared.
+- `0xD7C9A0` and `0xD7CE90` read the per-thread trigger depth (another global `combinable`) on every variable
+  read; `variable_read` reads it the same way. Here the lookup's answer is needed, so the module makes the lookup
+  itself cheaper: an innermost hook of `0xDF320` answers a hit in the root array with the same hash and probe, the
+  thread id read from the TEB (`gs:[0x48]`, which is what `GetCurrentThreadId` returns), and only while the root is
+  still the array it probed. An empty object, a miss and an id found only in an older array run the game's
+  function, which also does the re-insertion. The module keeps nothing of any object, so a clear, a destroyed
+  object or an address used again cannot leave it stale.
+
+Both hooks are innermost (Anvil 1.28.0): other plugins' hooks of these functions still see every call. `"verify"`
+runs the game's functions for every call and compares their results with what the module would have answered;
+`ets_lookup.tsv` gets the counters every 5 s and at exit. `"on"` counts nothing, because the paths take a few
+nanoseconds and a shared counter would cost more than they save. `ets_lookup_core.hpp` and its test hold the probe.
+
 ### knowledge_index (simulation, prototype)
 
 The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
@@ -1361,6 +1430,32 @@ and the reverse row with a copy on which it did the two writes, and every 8th ti
 `"on"` does this for every 256th refresh; after a difference in the bits every walk is the game's, after one
 in a pair update every pair update, and after one in the filter the loop. `knowledge_index.tsv` every 5 s; `knowledge_index_core.hpp` and its test hold
 what does not touch the game.
+
+### province_view_leak (interface)
+
+The province view's modifier list `0x13483B0` (view, modifiers, statics, triggered, with_box) fills three lists and,
+with `with_box`, the view's `modifiers` box (`vtable[0xE8]("modifiers")` of the view's window) with one item per
+modifier, each owning a window. The view's update `0x13468D0` calls it with `with_box = false` on every update, only to
+compare the lists with the shown ones. Every item is built only when the box exists, except two: the items of the
+constructor `0x1342950` called at `0x1348FB4` (core cost) and `0x13493B6` (hostile attrition) are built either way
+(`operator new(0xC0)`) and handed only to the box's append (box vtable `0x1DA4910`, slot 0x260 = `0x163D9E0`) when the
+box is not null. Without a box the pointer stays in a register until the next item overwrites it: nobody holds the
+item, nobody deletes it, and its window stays in the interface manager's registry and under the root render node,
+which the renderer walks every frame.
+
+The module redirects the two constructor calls (`call rel32`) to note each item built inside `0x13483B0` on the calling
+thread, hooks the append `0x163D9E0` to see which of them a box took, and, when `0x13483B0` returns, deletes each one no
+box took through its deleting destructor (vtable `0x1D795C8`, slot 0 = `0x1342BE0` with flags 1): the item's strings,
+then the list item base `0x152E030`, which destroys the window through its slot 0x130. That is the path the box's
+clear-and-delete (slot 0x278 = `0x163D790`) takes for the items it holds. When the function has returned, no register
+or variable of the game holds the item, and no list does (no box took it), so nothing can reach it after the delete.
+An item whose vtable is not the class's, or a ninth item in one call, is left alone and counted (`skips`).
+
+The check (`province_view_leak_check`) deletes nothing: it keeps up to 256 dropped items with a copy of their 0xC0 bytes
+and every 64 calls compares each with its copy under an exception guard; a difference (the game changed or freed an
+item nobody should hold) is a mismatch. `province_view_leak.tsv` every 5 s: calls, items deleted (or kept), items a box
+took, items left, checks and mismatches. The module changes no game state the simulation reads: the items belong to
+the interface, and the repeatability pair with the view open for 60 days compares days, random draws and commands.
 
 ### save_compress (saving)
 
@@ -1466,6 +1561,44 @@ its log "File transfer and reset in gamesetup done", and it started the game.
 Not tested: a client receiving a save written with `save_compress_threads`,
 ironman and cloud saves.
 
+### variable_write (saving, prototype)
+
+`0xD7C500` writes one scope's script variables into a save (the map described under `variable_read`). It walks
+the map's node list (head at `+0x18` of the 0x50-byte object; a node's next at `+0`, name at `+0x10`, value at
+`+0x30`), copies each name and value into a 40-byte (`std::string`, fixed) pair in a growing array, sorts the
+array stably with the pair's `operator<` (insertion sort up to 32 entries, a merge sort with a temporary buffer
+above), and writes each line in five calls: the indent (`0x1708560`: `min(level, 0x1FF)` copies of the static tab
+string's first byte, after a 512-byte `memset`), the name, the lexer's `=` token (lookup entry 1, or 0 when no
+entry is in use), the value (`0x246BC0`: `snprintf` of `"%d.%03d"` of `v / 1000` and `|v % 1000|`, with a `-`
+first for `-1000 < v < 0`) and the static newline token (`0x17084A0`). In text mode each piece is the file's
+string write (vtable `+0x38`: `strlen`, then the data write `0x171F290`). On the save's memory file the data write
+copies at the file's position, below the capacity into the arena buffer and above it into the overflow blob (a
+`vector<char>`, grown by insertion), so one write of a block's bytes leaves the same file as the game's many
+writes. The pairs' copies are freed at the end.
+
+The module hooks `0xD7C500`. For a text writer (`+0x18` clear) whose file (`+0x10`) has the memory file's
+vtable, is not of type 2 (a string stream) and has its blob (without one a write past the buffer is dropped),
+once the lexer and both static tokens are set up (their thread-safe guards neither 0 nor -1), it reads the pieces
+on every call, collects 24-byte entries (an eight-byte big-endian prefix of the name, the game's name pointer, its
+`strlen`, the value), sorts them with the game's order (prefix, then `memcmp` past it, then length, then value;
+entries that compare equal write equal lines, so `std::sort` gives the game's bytes), formats the block into a
+thread-local buffer and passes it to `0x171F290` once. Anything else, and a failed allocation of its own, runs the
+game's function. `"verify"` runs the game's function, reads the block's bytes back from the buffer and the blob
+and compares them with the module's; the save keeps the game's bytes. `"on"` does the same for every 1024th
+block and, after a difference, leaves every block to the game. `variable_write.tsv` every 5 s: blocks, variables,
+bytes, the module's time, the game's time on checked blocks, blocks left to the game, checks and mismatches.
+
+The symbols pin the pieces the module reproduces: `0xD7C500` (with the lexer's addresses and the layouts),
+`0x1708560`, `0x17084A0`, `0x1708EE0`, the text branch of `0x1708870`, `0x246BC0`, the memory file's string and
+data writes and its vtable slot.
+
+Offline: `test_variable_write` compares the formatter with the game's `snprintf` way over every value in
+[-2^21, 2^21], the int32 edges and a million random values, and the sorted blocks with `std::stable_sort` of
+`pair<std::string, int>` (names with bytes above 0x7F, prefixes of each other, 1–40 bytes, blocks of 0 to 4,705).
+With `BELLOWS_VARIABLE_WRITE_CORPUS` it also compares the module with the bytes the game's own `0xD7C500` wrote
+under the lab's emulator (`scripts/variable_write_corpus.py`): synthetic blocks with several indents and token
+texts, and every 40th block of a MEIOU and Taxes save of 1361 in a shuffled list order.
+
 ### transfer_skip (loading)
 
 On by default since 1.1.0. Starting a game from a save (the game setup's load,
@@ -1555,7 +1688,7 @@ read during a load is fresh enough for that load. The write directory stays with
 
 Lab ("verify" of `verifypath_listing`, every answer compared): 0 differences in 648,000 answers on the 1821
 save (about 102,000 after the ready event), 92,000 on a vanilla save, and 661,000 in a session that loaded the
-1719 save and played on. Interleaved "Continue": 8.55 s without it, 6.79 s with it (README, "Loading a
+1719 save and played on. Interleaved "Continue": 8.55 s without it, 6.79 s with it (measurements.md, "Loading a
 save"), `setup.log`, `error.log`, `system.log` and `game.log` the same apart from times and counts.
 
 ### loc_index (start-up)
@@ -1699,7 +1832,7 @@ in `anvil.log`: `listing_lookup stat` and `listing_lookup openRead`.
 
 GOG: `0x19E4AFD` and `0x19E1CF2` on 1.37.5.2 and 1.37.5.0.
 
-Lab (series `vfs1`, 10 November 2026, README "PhysFS lookups from listings"): Anbennar 22.08 → 18.86 s to
+Lab (series `vfs1`, 10 November 2026, measurements.md "PhysFS lookups from listings"): Anbennar 22.08 → 18.86 s to
 `Running application` (medians of 5, ranges apart), base game 11.65 → 11.58 s (noise). Per Anbennar start the stat
 block saw about 200,000 calls and answered 46,000 "exists" and 25,000 "not found"; the openRead block saw 146,000
 and answered 28,000 "not found" (the game's own opens of the other 118,000, ZIP members among them). `"verify"`: 71,720

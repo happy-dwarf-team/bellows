@@ -1,7 +1,7 @@
 // One switch per feature (Bellows 2.0, Anvil ADR 0013): what a module runs as, from the core's switch
 // and the Diagnostics module; and plugin.toml's [[modules]] against plugin/settings.toml (against the
 // ids src/plugin.cpp asks for: tests/test_plugin_load.cpp): every module in
-// a group of the README's order, short names and descriptions, every setting a module's, the checks and
+// a group of docs/usage.md's order, short names and descriptions, every setting a module's, the checks and
 // profiles in Diagnostics, and each mode setting of 1.x retired into its module.
 #include "module_switch.hpp"
 
@@ -83,18 +83,53 @@ int main() {
         assert(Words(name) <= 4 && description.size() <= 110);
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
-    assert(groups == order);  // each group once, in the README's order
-    assert(declared.size() == 34 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(groups == order);  // each group once, in docs/usage.md's order
+    assert(declared.size() == 38 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
-    // The settings profile (Anvil ADR 0015): Default, and M&T 3.0 by its Workshop item, which sets
-    // nothing of its own yet. A profile names only declared modules and settings.
+    // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
+    // profile, and M&T 3.0 by its Workshop item, the one mod for which a module differs. A profile
+    // does not inherit, so each lists its whole set: exactly the modules and prototype values that
+    // passed the lab's check. Each is off by default, so the profile changes it, and none is a lab tool
+    // (Diagnostics) or a module still waiting for its own checks.
     assert(settings["profile"]["type"].value<std::string>() == "profile");
     const toml::table& profiles = *schema["profile"].as_table();
-    assert(profiles.contains("default") && !profiles["default"].as_table()->contains("match"));
-    const toml::table& mt3 = *profiles["mt3"].as_table();
-    assert(mt3["match"][0]["workshop_id"].value<std::string>() == "2630437525");
-    assert(!mt3.contains("modules") && !mt3.contains("values"));
+    assert(profiles.size() == 2);
+    const auto expect = [&](const char* id, const char* workshop, const std::set<std::string>& on,
+                            const std::set<std::string>& values) {
+        const toml::table& p = *profiles[id].as_table();
+        if (workshop) {
+            assert(p["match"].as_array()->size() == 1 && p["match"][0]["workshop_id"].value<std::string>() == workshop);
+        } else {
+            assert(!p.contains("match"));
+        }
+        std::set<std::string> gotOn, gotValues;
+        for (const auto& [module, node] : *p["modules"].as_table()) {
+            const std::string m(module.str());
+            assert(node.value<bool>() == true && declared.at(m) == false);
+            gotOn.insert(m);
+        }
+        for (const auto& [setting, node] : *p["values"].as_table()) {
+            const std::string s(setting.str());
+            assert(node.value<bool>() == true && settings[s]["default"].value<bool>() == false);
+            assert(settings[s]["module"].value<std::string>() != "diagnostics");
+            gotValues.insert(s);
+        }
+        assert(gotOn == on && gotValues == values);
+        assert(!gotOn.contains("diagnostics"));
+    };
+    const std::set<std::string> base = {"text_lexer", "fixed_read", "conquer_scan", "diplo_scan", "relation_month",
+                                        "knowledge_index", "loc_index", "variable_write", "province_view_leak",
+                                        "modifier_reset_once"};
+    const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
+    const auto with = [&](std::set<std::string> extra) {
+        extra.insert(base.begin(), base.end());
+        return extra;
+    };
+    expect("default", nullptr, base, baseValues);
+    // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags.
+    expect("mt3", "2630437525", with({"province_flag_index", "variable_read", "ets_lookup"}), baseValues);
+    assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
         const toml::table& p = *node.as_table();
         assert(p["description"].value<std::string>().value().size() <= 110);
@@ -136,7 +171,9 @@ int main() {
     // The features that had a "verify" mode in 1.x, and the modules new since 2.0 (each has a check).
     const std::set<std::string> since2 = {"conquer_scan",   "diplo_scan",          "loc_index",
                                           "fixed_read",     "relation_month",      "province_flag_index",
-                                          "variable_read",  "knowledge_index", "text_lexer"};
+                                          "variable_read",  "knowledge_index", "text_lexer",
+                                          "variable_write", "ets_lookup", "province_view_leak",
+                                          "modifier_reset_once"};
     assert(checks.size() == 19 + since2.size());
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 

@@ -61,6 +61,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"frame_pacing report", sb::ReportFramePacing},
         {"pops_pacing report", sb::ReportPopsPacing},
         {"never_throttle report", sb::ReportNeverThrottle},
+        {"province_view_leak report", sb::ReportProvinceViewLeak},
         {"modifier_merge report", sb::ReportModifierMerge},
         {"port_table report", sb::ReportPortTable},
         {"province_modifier_view report", sb::ReportProvinceModifierView},
@@ -69,6 +70,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"transfer_skip report", sb::ReportTransferSkip},
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
+        {"ets_lookup report", sb::ReportEtsLookup},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -157,6 +159,8 @@ struct Bellows : anvil::Plugin {
             Feature("frame_pacing", sb::InstallFramePacing),
             Feature("pops_pacing", sb::InstallPopsPacing, &cfg::pops_pacing_check),
             Feature("never_throttle", sb::InstallNeverThrottle),
+            // hooks the entries of 0x13483B0 and 0x163D9E0 and redirects two calls in 0x13483B0.
+            Feature("province_view_leak", sb::InstallProvinceViewLeak, &cfg::province_view_leak_check),
             Feature("modifier_merge", sb::InstallModifierMerge, &cfg::modifier_merge_check),
             // hooks the entry of 0x350B80; monthly_probe's hook on it chains.
             Feature("port_table", sb::InstallPortTable, &cfg::port_table_check),
@@ -170,15 +174,21 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: runs both relation loops of 0x2F36C0 in its own copies
             // (block replacements at 0x2F3F20 and 0x2F40B4).
             Feature("relation_month", sb::InstallRelationMonth, &cfg::relation_month_check),
+            // prototype, off by default: redirects the reset calls at 0x327F96, 0x93D150 and 0x93D15B.
+            Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
             // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x7371F0 and 0x737390.
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
+            // prototype, off by default: innermost hooks of 0xDF320 and 0x93D750.
+            Feature("ets_lookup", sb::InstallEtsLookup, &cfg::ets_lookup_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
+            // prototype, off by default: hooks the entry of 0xD7C500.
+            Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
             // hooks the entry of 0x170F620 for the whole session.
             Feature("fixed_read", sb::InstallFixedRead, &cfg::fixed_read_check),

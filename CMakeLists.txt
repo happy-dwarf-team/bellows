@@ -105,6 +105,7 @@ set(SB_SOURCES
     src/modules/frame_pacing.cpp
     src/modules/pops_pacing.cpp
     src/modules/never_throttle.cpp
+    src/modules/province_view_leak.cpp
     src/modules/modifier_merge.cpp
     src/modules/port_table.cpp
     src/modules/trade_downstream.cpp
@@ -117,9 +118,12 @@ set(SB_SOURCES
     src/modules/conquer_scan.cpp
     src/modules/diplo_scan.cpp
     src/modules/relation_month.cpp
+    src/modules/modifier_reset_once.cpp
     src/modules/province_flag_index.cpp
     src/modules/variable_read.cpp
+    src/modules/ets_lookup.cpp
     src/modules/knowledge_index.cpp
+    src/modules/variable_write.cpp
     src/modules/save_compress.cpp
     src/modules/save_compress_parallel.cpp
     src/modules/transfer_skip.cpp
@@ -180,7 +184,7 @@ if(SB_BUILD_TESTS)
         # /UNDEBUG: the tests use assert(), which Release would compile out.
         target_compile_options(sb_test_support PUBLIC /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
-    foreach(test file_write module_switch trigger_intern token_dict_cache text_lexer metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile day_kind province_loop army_search score_probe monthly_probe modifier_merge modifier_lookup port_table trade_downstream border_pairs province_modifier_view army_search_memo naval_bases serial_loop diplo_scan relation_month knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read rough_travel)
+    foreach(test file_write module_switch trigger_intern token_dict_cache text_lexer metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile day_kind province_loop army_search score_probe monthly_probe modifier_merge modifier_lookup port_table trade_downstream border_pairs province_modifier_view army_search_memo modifier_reset_once naval_bases serial_loop diplo_scan relation_month knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read variable_write rough_travel ets_lookup)
         add_executable(test_${test} tests/test_${test}.cpp)
         target_link_libraries(test_${test} PRIVATE sb_test_support)
         add_test(NAME ${test} COMMAND test_${test})
@@ -221,7 +225,11 @@ if(SB_BUILD_TESTS)
     if(MSVC)
         target_compile_options(test_plugin_load PRIVATE /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
-    foreach(scenario ok refuse old modules nolisting checks0 checks1 checks2 checks3 checks4)
+    # The stand-in host reports the pinned Anvil release as its version (with -DAnvilPlugin_DIR, whatever SDK
+    # that is, still under this name). plugin_load_available turns every module on and fails when any of
+    # them does not start against that host: a new pin, or a module needing more than it gives.
+    target_compile_definitions(test_plugin_load PRIVATE SB_ANVIL_VERSION="${SB_ANVIL_VERSION}")
+    foreach(scenario ok refuse old modules nolisting checks0 checks1 checks2 checks3 checks4 available)
         add_test(NAME plugin_load_${scenario}
             COMMAND test_plugin_load $<TARGET_FILE:bellows> ${CMAKE_BINARY_DIR}/plugin/bellows ${scenario})
     endforeach()

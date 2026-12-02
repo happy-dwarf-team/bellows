@@ -11,7 +11,12 @@
 // "checks0".."checks4" a different set of the features' checks is on, and each feature must run as "verify"
 // exactly when its own check is. Each change records the handle that requested it: a feature's changes belong
 // to its own module, a profile's to Diagnostics.
-//   test_plugin_load <bellows.dll> <plugin folder> ok|refuse|old|modules|nolisting|checks0..checks4
+// "available" is the pinned SDK's host with every module of plugin.toml turned on (open_warmup, ram_prefetch
+// and metascript_subst too) and every Diagnostics profile chosen: it fails when any of them is not running after
+// the load ("off", "FAILED", a "module off" or "needs Anvil" line, any warning the load logs on its own thread),
+// whatever the reason. It needs
+// no expected line kept by hand, so a module that a new SDK pin turns off cannot pass with CI green.
+//   test_plugin_load <bellows.dll> <plugin folder> ok|refuse|old|modules|nolisting|checks0..checks4|available
 #include <anvil/anvil_benchmark.h>
 #include <anvil/anvil_game.h>
 #include <anvil/anvil_plugin.h>
@@ -22,6 +27,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -49,6 +55,12 @@ std::mutex g_mutex;
 std::vector<Change> g_changes;  // handle = index + 1
 std::map<const void*, std::string> g_owners;  // module handles (and the plugin's own) -> module id
 std::vector<std::string> g_log;
+// The lines anvil_plugin_load logged on its own thread, and those of them logged as a warning or an error.
+// open_warmup's and ram_prefetch's starter threads log what they find in the machine's EU4 folders (no
+// dlc_load.json on a CI runner): that is not whether the module loaded.
+DWORD g_loadThread = 0;
+std::vector<std::string> g_loadLog;
+std::vector<std::string> g_warnings;
 std::string g_scenario;
 std::wstring g_pluginDir, g_dataDir;
 AnvilEventCallback g_ready = nullptr;
@@ -77,9 +89,13 @@ AnvilResult Request(AnvilPlugin* self, const std::string& what, void** next, Anv
     return ANVIL_OK;
 }
 
-void Log(AnvilPlugin*, AnvilLogLevel, const char* message) {
+void Log(AnvilPlugin*, AnvilLogLevel level, const char* message) {
     std::lock_guard lock(g_mutex);
     g_log.emplace_back(message);
+    if (GetCurrentThreadId() == g_loadThread) {
+        g_loadLog.emplace_back(message);
+        if (level >= ANVIL_LOG_WARNING) g_warnings.emplace_back(message);
+    }
     std::printf("log: %s\n", message);
 }
 
@@ -88,6 +104,9 @@ const wchar_t* DataDir(AnvilPlugin*) { return g_dataDir.c_str(); }
 
 AnvilResult HookFunction(AnvilPlugin* self, AnvilSymbol fn, void*, void** next, AnvilChange** out) {
     return Request(self, "hook_function " + std::to_string(fn), next, out);
+}
+AnvilResult HookFunctionInnermost(AnvilPlugin* self, AnvilSymbol fn, void*, void** next, AnvilChange** out) {
+    return Request(self, "hook_function_innermost " + std::to_string(fn), next, out);
 }
 AnvilResult MidHook(AnvilPlugin* self, AnvilSymbol site, AnvilCpuCallback, void*, AnvilChange** out) {
     return Request(self, "mid_hook " + std::to_string(site), nullptr, out);
@@ -151,11 +170,14 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"conquer_scan", CFG_CONQUER_SCAN_CHECK},
     {"diplo_scan", CFG_DIPLO_SCAN_CHECK},
     {"relation_month", CFG_RELATION_MONTH_CHECK},
+    {"modifier_reset_once", CFG_MODIFIER_RESET_ONCE_CHECK},
     {"province_flag_index", CFG_PROVINCE_FLAG_INDEX_CHECK},
     {"variable_read", CFG_VARIABLE_READ_CHECK},
+    {"province_view_leak", CFG_PROVINCE_VIEW_LEAK_CHECK},
     {"knowledge_index", CFG_KNOWLEDGE_INDEX_CHECK},
     {"save_compress", CFG_SAVE_COMPRESS_CHECK},
     {"transfer_skip", CFG_TRANSFER_SKIP_CHECK},
+    {"variable_write", CFG_VARIABLE_WRITE_CHECK},
     {"history_add", CFG_HISTORY_ADD_CHECK},
     {"fixed_read", CFG_FIXED_READ_CHECK},
     {"checksum_defer", CFG_CHECKSUM_DEFER_CHECK},
@@ -167,6 +189,22 @@ int SettingBool(AnvilPlugin*, AnvilSetting setting) {
     if (const int bit = ChecksBit(); bit >= 0) {
         for (std::size_t i = 0; i < std::size(kChecks); ++i) {
             if (kChecks[i].second == setting) return CheckOn(i, bit) ? 1 : 0;
+        }
+    }
+    // "available": every profile chosen (no ready event follows, so token_dict_profile's report never runs), no check.
+    if (g_scenario == "available") {
+        switch (setting) {
+        case CFG_ZIP_PROFILE:
+        case CFG_TOKEN_DICT_PROFILE:
+        case CFG_RANGE_PROFILE:
+        case CFG_TICK_PROFILE:
+        case CFG_ARMY_SEARCH_PROFILE:
+        case CFG_SCORE_PROBE:
+        case CFG_MONTHLY_PROBE:
+        case CFG_PROVINCE_LOOP_PROBE:
+        case CFG_ALLOC_PROBE:
+        case CFG_STAT_PROBE: return 1;
+        default: return 0;
         }
     }
     switch (setting) {
@@ -188,7 +226,10 @@ int SettingBool(AnvilPlugin*, AnvilSetting setting) {
 int64_t SettingInt(AnvilPlugin*, AnvilSetting setting) { return setting == CFG_RAM_PREFETCH_BUDGET_MB ? 1024 : 0; }
 double SettingFloat(AnvilPlugin*, AnvilSetting) { return 0.0; }
 const char* SettingString(AnvilPlugin*, AnvilSetting) { return ""; }
-AnvilResult SubscribeSetting(AnvilPlugin*, AnvilSetting, AnvilSettingCallback, void*) { return ANVIL_ERROR_WRONG_KIND; }
+// Anvil accepts frame_pacing's subscriptions; "available" fails on the warning a refusal logs.
+AnvilResult SubscribeSetting(AnvilPlugin*, AnvilSetting, AnvilSettingCallback, void*) {
+    return g_scenario == "available" ? ANVIL_OK : ANVIL_ERROR_WRONG_KIND;
+}
 // --- the stand-in module() of Anvil 1.22 and later ----------------------------
 std::vector<std::string> g_moduleCalls;
 std::set<std::string> g_manifestModules;  // the ids of plugin.toml's [[modules]], as Anvil knows them
@@ -215,6 +256,11 @@ AnvilResult Module(AnvilPlugin*, const char* module, AnvilPlugin** out) {
     // Anvil answers ANVIL_ERROR_NOT_DECLARED for an id plugin.toml does not declare: a typo in a
     // Feature("...") of src/plugin.cpp would leave that feature off at every start.
     if (!g_manifestModules.contains(id)) return ANVIL_ERROR_NOT_DECLARED;
+    if (g_scenario == "available") {  // the player turned every module on
+        *out = reinterpret_cast<AnvilPlugin*>(&g_moduleHandles[g_moduleCalls.size() % sizeof(g_moduleHandles)]);
+        g_owners[*out] = id;
+        return ANVIL_OK;
+    }
     // open_warmup's and ram_prefetch's threads would read the game folder.
     if (id == "open_warmup" || id == "ram_prefetch" || id == "metascript_subst") return ANVIL_ERROR_DISABLED;
     if (g_scenario == "modules" && (id == "exists_index" || id == "never_throttle" || id == "diagnostics" ||
@@ -400,6 +446,85 @@ bool OwnedBy(const std::string& what, const std::string& module) {
     return false;
 }
 
+// "1.28.0" as {1, 28, 0}; whatever follows the patch number (a pre-release) is ignored.
+std::array<int, 3> Version(const std::string& text) {
+    std::array<int, 3> out{};
+    std::sscanf(text.c_str(), "%d.%d.%d", &out[0], &out[1], &out[2]);
+    return out;
+}
+
+// The version in plugin.toml's `anvil = ">=x.y.z"`, or "" when the line has another form.
+std::string AnvilRequirement(const fs::path& manifest) {
+    std::ifstream in(manifest);
+    for (std::string line; std::getline(in, line);) {
+        if (line.starts_with("[")) break;  // the top-level keys come first
+        if (line.starts_with("anvil = \">=")) {
+            const std::size_t end = line.find('"', 11);
+            if (end != std::string::npos) return line.substr(11, end - 11);
+        }
+    }
+    return "";
+}
+
+// "available": every module of plugin.toml, and every profile of Diagnostics, runs after the load. Prints the
+// module line as a table, then each problem; returns the exit code.
+int CheckAvailable(const fs::path& manifest) {
+    std::lock_guard lock(g_mutex);
+    std::vector<std::string> problems;
+    std::vector<std::pair<std::string, std::string>> entries;
+    for (const auto& line : g_loadLog) {
+        if (!line.starts_with("modules: ")) continue;
+        entries.clear();
+        for (std::size_t start = 9; start < line.size();) {
+            std::size_t end = line.find(", ", start);
+            if (end == std::string::npos) end = line.size();
+            const std::string entry = line.substr(start, end - start);
+            const std::size_t eq = entry.find('=');
+            entries.emplace_back(entry.substr(0, eq), eq == std::string::npos ? "" : entry.substr(eq + 1));
+            start = end + 2;
+        }
+    }
+    std::printf("\nhost: Anvil %s, AnvilHost of the pinned SDK (%zu bytes), every module turned on\n", SB_ANVIL_VERSION,
+                sizeof(AnvilHost));
+    if (entries.empty()) problems.push_back("no \"modules:\" line in the log");
+    std::set<std::string> listed;
+    for (const auto& [module, mode] : entries) {
+        std::printf("  %-24s %s\n", module.c_str(), mode.c_str());
+        listed.insert(module);
+        if (mode == "off" || mode == "FAILED" || mode.empty()) problems.push_back(module + "=" + mode);
+    }
+    // Diagnostics has no entry of its own: its profiles show it, and it logs that it is on.
+    bool diagnostics = false;
+    for (const auto& line : g_loadLog) {
+        if (line.starts_with("diagnostics on")) diagnostics = true;
+        if (line.find("module off") != std::string::npos || line.find("needs Anvil") != std::string::npos) {
+            problems.push_back("logged: " + line);
+        }
+    }
+    std::printf("  %-24s %s\n", "diagnostics", diagnostics ? "on" : "off");
+    if (!diagnostics) problems.push_back("diagnostics=off");
+    for (const auto& id : g_manifestModules) {
+        if (id != "diagnostics" && !listed.contains(id)) problems.push_back(id + ": not in the \"modules:\" line");
+    }
+    for (const auto& line : g_warnings) problems.push_back("warning: " + line);
+    // Anvil refuses the whole plugin when plugin.toml asks for more than the host is.
+    const std::string required = AnvilRequirement(manifest);
+    if (required.empty()) {
+        problems.push_back("plugin.toml: no anvil = \">=x.y.z\" requirement");
+    } else if (Version(required) > Version(SB_ANVIL_VERSION)) {
+        problems.push_back("plugin.toml needs Anvil " + required + ", the pinned SDK is " + SB_ANVIL_VERSION);
+    }
+    if (!problems.empty()) {
+        std::printf("NOT ALL MODULES AVAILABLE against Anvil %s:\n", SB_ANVIL_VERSION);
+        for (const auto& p : problems) std::printf("  %s\n", p.c_str());
+        return 1;
+    }
+    std::printf("all modules available: %zu of plugin.toml (%zu entries in the module line), Anvil %s; plugin.toml "
+                "needs >=%s\n",
+                g_manifestModules.size(), entries.size(), SB_ANVIL_VERSION, required.c_str());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -423,7 +548,7 @@ int main(int argc, char** argv) {
     AnvilHost host{};
     host.size = sizeof(host);
     host.api_version = ANVIL_API_VERSION;
-    host.anvil_version = "1.0.0";
+    host.anvil_version = SB_ANVIL_VERSION;
     host.game = &game;
     host.log = Log;
     host.plugin_dir = PluginDir;
@@ -453,6 +578,7 @@ int main(int argc, char** argv) {
     host.subscribe = Subscribe;
     host.publish = Publish;
     host.module = Module;
+    host.hook_function_innermost = HookFunctionInnermost;  // the whole AnvilHost of the pinned SDK (Anvil 1.28.0)
 
     HMODULE dll = LoadLibraryW(fs::absolute(argv[1]).wstring().c_str());
     assert(dll != nullptr);
@@ -460,6 +586,7 @@ int main(int argc, char** argv) {
         GetProcAddress(dll, "anvil_plugin_load"));
     assert(load != nullptr);
     g_owners[&host] = "bellows";
+    g_loadThread = GetCurrentThreadId();
     g_loading = true;
     assert(load(&host, reinterpret_cast<AnvilPlugin*>(&host)) == ANVIL_OK);  // a failed module never fails the load
     g_loading = false;
@@ -467,6 +594,14 @@ int main(int argc, char** argv) {
     // config.toml is named in the log only when it is there, and left as it is.
     assert(Logged("anvil/data/bellows/config.toml (Bellows 0.7.0 and earlier) is no longer read") == (g_scenario == "ok"));
     assert(fs::exists(data / "config.toml") == (g_scenario == "ok") && !fs::exists(data / "settings.toml"));
+
+    if (g_scenario == "available") {
+        const int code = CheckAvailable(fs::absolute(argv[2]) / "plugin.toml");
+        std::fflush(stdout);
+        fs::remove_all(data);
+        // open_warmup's and ram_prefetch's threads may still run: leave without waiting for them.
+        TerminateProcess(GetCurrentProcess(), code);
+    }
 
     if (g_scenario == "nolisting") {
         // listing_lookup depends on verifypath_listing: with that module off it is off as well, not "FAILED",
@@ -535,10 +670,10 @@ int main(int argc, char** argv) {
     // Diagnostics on: the profiles chosen in its settings run, and attr_cache's check makes it "verify".
     const std::string diag = modules ? "off" : "on";
     const std::string rest = ", metascript_subst=off, metascript_blocks=on, attr_cache=" + std::string(modules ? "on" : "verify") +
-                             ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=off, loc_index=on, range_profile=" + diag +
-                             ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag +
-                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, province_flag_index=on, variable_read=on, knowledge_index=on, save_compress=on, "
-                             "transfer_skip=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
+                             ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=on, loc_index=on, range_profile=" + diag +
+                             ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag + ", province_view_leak=on" +
+                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, modifier_reset_once=on, province_flag_index=on, variable_read=on, ets_lookup=on, knowledge_index=on, save_compress=on, "
+                             "transfer_skip=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", stat_probe=" + diag +
@@ -546,8 +681,8 @@ int main(int argc, char** argv) {
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (34), each once.
-        assert(g_manifestModules.size() == 34 && g_moduleCalls.size() == 34);
+        // The code asks for exactly plugin.toml's modules (37), each once.
+        assert(g_manifestModules.size() == 38 && g_moduleCalls.size() == 38);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));
@@ -570,7 +705,14 @@ int main(int argc, char** argv) {
             assert(!Live("hook_function " + std::to_string(s)));
         }
         assert(!Live("swap_pointer " + std::to_string(SYM_ZIP_IO_READ_SLOT)));
-    } else if (g_scenario != "refuse") {
+    }
+    // text_lexer starts on a host whose AnvilHost ends with hook_function_innermost (Anvil 1.28.0).
+    assert(!Logged("text_lexer: needs Anvil 1.28.0 or newer (innermost hooks); module off"));
+    assert(Live("hook_function_innermost " + std::to_string(SYM_TEXT_LEXER_GET_TOK)));
+    // ets_lookup: innermost hooks of the slot lookup and of the country-modifier read.
+    assert(Live("hook_function_innermost " + std::to_string(SYM_ETS_TABLE_LOOKUP)));
+    assert(Live("hook_function_innermost " + std::to_string(SYM_COUNTRY_MODIFIERS_READ)));
+    if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));
         assert(Logged("modules: mimalloc=startup, open_warmup=off, ram_prefetch=off, verifypath_listing=on, "
@@ -622,7 +764,7 @@ int main(int argc, char** argv) {
         for (auto s : {SYM_ARMY_SEARCH, SYM_SCORE_MOVE, SYM_MONTHLY_TICK, SYM_COUNTRY_MONTH, SYM_RANGE_MIN_DISTANCE}) {
             assert(OwnedBy("hook_function " + std::to_string(s), "diagnostics"));
         }
-    } else {
+    } else if (!modules) {
         // HeapAlloc refused: the three heap imports mimalloc already had are removed. The
         // second trigger_intern site refused: the first one is removed. The rest stays.
         assert(Logged("modules: mimalloc=FAILED, open_warmup=off, ram_prefetch=off, verifypath_listing=on, "

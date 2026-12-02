@@ -32,7 +32,7 @@ Every release:
    and on a late-game save (1821) with `mismatches 0`. A module that replaces a game
    computation turns default on only after its check sessions and a timed series
    (CONTRIBUTING.md, measurement rules).
-6. **Claims.** A number the release adds to the README, the Workshop description or the
+6. **Claims.** A number the release adds to the README or `docs/measurements.md`, the Workshop description or the
    plugin page comes from a measurement with the method written next to it.
 
 At least every third release, and before 1.0, the gate also covers what a single release
@@ -72,7 +72,7 @@ after 2.1.0.
 
 The pair runs with `-seed`, which also runs the AI's daily work on one thread, so it shows
 that the default modules change no draw. It does not show that a player's game without
-`-seed` comes out the same (README, "AI ties and multiplayer").
+`-seed` comes out the same ([measurements](measurements.md#ai-ties-and-multiplayer)).
 
 ## Budgets
 
@@ -88,8 +88,8 @@ Measured on Bellows 0.18.0 with default settings, EU4 1.37.5 (Steam), the lab pl
 | Memory held by `ram_prefetch` during start-up | `ram_prefetch_budget_mb` (1024 MB) | peak 1023 of 1024 MB | `ram_prefetch: … peak not yet taken …` |
 | Process commit after the ready collect | not set | 3733 / 3808 / 3863 MiB | `commit … -> … MiB` |
 | Answers compared with the game's | 0 mismatches | 0 | every module's counters |
-| Start-up against Anvil + anvil-game without Bellows | not slower | 12.76 s against 40.80 s (0.19.0 on Anvil 1.8.0, README) | Benchmark tab or lab series |
-| A game year at speed 5 with the default simulation modules, as a set | not slower than the previous release's defaults or the game without Bellows | 1720: 16.86 s against 19.41 s (1.3 defaults) and 27.27 s (without Bellows); 1821: 21.09 / 24.94 / 34.05 s (medians, README, "A year at speed 5") | SIMULATION series |
+| Start-up against Anvil + anvil-game without Bellows | not slower | 12.76 s against 40.80 s (0.19.0 on Anvil 1.8.0, README and [measurements](measurements.md#start-up-with-10-mods)) | Benchmark tab or lab series |
+| A game year at speed 5 with the default simulation modules, as a set | not slower than the previous release's defaults or the game without Bellows | 1720: 16.86 s against 19.41 s (1.3 defaults) and 27.27 s (without Bellows); 1821: 21.09 / 24.94 / 34.05 s (medians, [measurements](measurements.md#a-year-at-speed-5)) | SIMULATION series |
 
 Not measured yet, so without a budget: the process commit without Bellows at the same
 point (the commit above is the whole game's), the cost of the `.tsv` writers of the
@@ -99,7 +99,7 @@ with Bellows.
 The year budget holds for the default set as a whole, since 1.4: a release that changes
 which simulation modules are on by default measures the new set against the previous
 defaults and the game without Bellows, not each module on its own. A module's own effect
-on the year is a separate claim, measured when the README makes it.
+on the year is a separate claim, measured when the README or `docs/measurements.md` makes it.
 
 A release that goes over a budget says so in its pull request, with the measurement and
 why; the budget changes in this file in the same pull request, or the change waits.

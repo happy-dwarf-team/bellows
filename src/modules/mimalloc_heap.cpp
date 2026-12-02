@@ -9,9 +9,13 @@
 // Installed at the executable entry point (Anvil "early" phase): after the
 // executable's TLS callbacks, before its C runtime starts. Blocks allocated
 // before the switch are not owned by mimalloc and keep going to kernel32
-// (counted as `misses`). Each mimalloc block carries a 16-byte header with the
-// requested size so HeapSize/_msize stays exact (the UCRT's _recalloc zeroes
-// from _msize). Calls for other heaps or with unsupported flags go to
+// (counted as `misses`). HeapSize/_msize stays exact (the UCRT's _recalloc
+// zeroes from _msize) without a header: a block always has room after the
+// requested bytes (the slack, mimalloc's usable size minus the request), and
+// the slack's last bytes hold its length (see Mark). A size that fills its
+// mimalloc bin exactly asks for one byte more. The 16-byte header this
+// replaces cost 16 bytes on each of the 5-23 M blocks the game keeps from its
+// start-up (lab: 79-348 MiB per mod set). Calls for other heaps or with unsupported flags go to
 // kernel32. Mode::On: active for the whole process lifetime, including gameplay.
 // Mode::Startup: from the game-ready event on, new blocks come from the
 // Windows heap; frees and sizes still go to the block's owner, and a realloc
@@ -44,8 +48,11 @@
 
 namespace {
 
-constexpr std::size_t kHeader = 16;
-constexpr std::size_t kMagic = 0x6D6C6C6F63653475ull;
+// The smallest request: mimalloc's 8-byte bin would return 8-byte aligned blocks, and HeapAlloc's are
+// 16-byte aligned (MEMORY_ALLOCATION_ALIGNMENT); its bins of 16 bytes and more keep that (MI_ALIGN2W).
+constexpr std::size_t kMinRequest = 16;
+// The flag of a slack of 128 bytes or more, stored as 8 bytes: it sets the last byte's top bit.
+constexpr std::uint64_t kLongSlack = std::uint64_t{1} << 63;
 // Blocks of this size and more stay in the Windows heap (see the top of the file).
 constexpr std::size_t kLargeBlock = std::size_t{1} << 20;
 
@@ -68,27 +75,52 @@ inline bool Switched() noexcept { return g_startupOnly && sb::ReadyReached(); }
 constexpr LONG64 kCollectAfterBytes = 64ll << 20;
 volatile LONG64 g_freedSinceCollect = 0;
 
-inline void CountFreed(std::size_t bytes) noexcept {
-    if (Switched()) InterlockedExchangeAdd64(&g_freedSinceCollect, static_cast<LONG64>(bytes));
+// Counts an owned block about to be freed (its usable size, read only after the switch).
+inline void CountFreed(const void* block) noexcept {
+    if (Switched()) InterlockedExchangeAdd64(&g_freedSinceCollect, static_cast<LONG64>(mi_usable_size(block)));
 }
-
-struct Header {
-    std::size_t size;
-    std::size_t magic;
-};
-static_assert(sizeof(Header) == kHeader, "header must keep 16-byte alignment");
 
 inline bool Owned(const void* pointer) noexcept { return pointer != nullptr && mi_is_in_heap_region(pointer); }
 
-inline void* Wrap(void* base, std::size_t size) noexcept {
-    auto* header = static_cast<Header*>(base);
-    header->size = size;
-    header->magic = kMagic;
-    return static_cast<unsigned char*>(base) + kHeader;
+// What to ask mimalloc for `size` bytes: one byte more, so that every block has a slack of at least
+// one byte. Bins are monotone, so a size below its bin's end takes the same bin with one byte more,
+// and a size that fills its bin takes the next one; no mi_good_size call on the hot path. Sizes
+// here are below kLargeBlock, so `size + 1` cannot wrap.
+inline std::size_t Request(std::size_t size) noexcept {
+    return size < kMinRequest ? kMinRequest : size + 1;
 }
 
-inline Header* HeaderOf(const void* pointer) noexcept {
-    return reinterpret_cast<Header*>(const_cast<unsigned char*>(static_cast<const unsigned char*>(pointer)) - kHeader);
+// Writes the slack's length into its last bytes: one byte (1-127) when it is shorter than 128 bytes,
+// else 8 bytes with kLongSlack set (a slack that long has room for them). The game's bytes before
+// `size` are never touched.
+inline void* Mark(void* block, std::size_t size) noexcept {
+    auto* bytes = static_cast<unsigned char*>(block);
+    const std::size_t usable = mi_usable_size(block);
+    const std::size_t slack = usable - size;  // >= 1 (Request)
+    if (slack < 0x80) {
+        bytes[usable - 1] = static_cast<unsigned char>(slack);
+    } else {
+        const std::uint64_t value = static_cast<std::uint64_t>(slack) | kLongSlack;
+        std::memcpy(bytes + usable - sizeof(value), &value, sizeof(value));
+    }
+    return block;
+}
+
+// The requested size of an owned block, from Mark's bytes; false when they do not describe a slack of
+// that block (something wrote past the requested size).
+inline bool SizeOf(const void* block, std::size_t usable, std::size_t* size) noexcept {
+    const auto* bytes = static_cast<const unsigned char*>(block);
+    std::size_t slack = bytes[usable - 1];
+    if (slack >= 0x80) {
+        std::uint64_t value = 0;
+        if (usable < sizeof(value)) return false;
+        std::memcpy(&value, bytes + usable - sizeof(value), sizeof(value));
+        slack = static_cast<std::size_t>(value & ~kLongSlack);
+        if (slack < 0x80) return false;
+    }
+    if (slack == 0 || slack > usable) return false;
+    *size = usable - slack;
+    return true;
 }
 
 }  // namespace
@@ -98,13 +130,14 @@ extern "C" {
 // blocks mimalloc does not own (sent to kernel32), large blocks included;
 // skips = calls for another heap or with unsupported flags; extra = large
 // blocks allocated in or moved to the Windows heap before the switch;
-// mismatches = owned blocks with a corrupt header.
+// mismatches = owned blocks whose slack bytes do not hold a slack (taken as
+// the block's usable size).
 __declspec(dllexport) sb::Stats EU4SB_MimallocStats = SB_STATS_INIT;
 }
 
 extern "C" LPVOID WINAPI SB_HeapAlloc(HANDLE heap, DWORD flags, SIZE_T size) {
     if (Switched()) return g_realAlloc(heap, flags, size);
-    if (heap != g_processHeap || (flags & ~static_cast<DWORD>(HEAP_ZERO_MEMORY)) != 0 || size > (SIZE_MAX - kHeader)) {
+    if (heap != g_processHeap || (flags & ~static_cast<DWORD>(HEAP_ZERO_MEMORY)) != 0) {
         sb::Increment(&EU4SB_MimallocStats.skips);
         return g_realAlloc(heap, flags, size);
     }
@@ -112,74 +145,67 @@ extern "C" LPVOID WINAPI SB_HeapAlloc(HANDLE heap, DWORD flags, SIZE_T size) {
         sb::Increment(&EU4SB_MimallocStats.duplicateKeys);
         return g_realAlloc(heap, flags, size);
     }
-    void* base = (flags & HEAP_ZERO_MEMORY) ? mi_zalloc(size + kHeader) : mi_malloc(size + kHeader);
-    if (base == nullptr) {
+    const std::size_t request = Request(size);
+    void* block = (flags & HEAP_ZERO_MEMORY) ? mi_zalloc(request) : mi_malloc(request);
+    if (block == nullptr) {
         SetLastError(ERROR_NOT_ENOUGH_MEMORY);
         return nullptr;
     }
-    return Wrap(base, size);
+    return Mark(block, size);
 }
 
 extern "C" BOOL WINAPI SB_HeapFree(HANDLE heap, DWORD flags, LPVOID pointer) {
     if (pointer != nullptr && heap == g_processHeap && Owned(pointer)) {
-        Header* header = HeaderOf(pointer);
-        if (header->magic == kMagic) {
-            header->magic = 0;
-            CountFreed(header->size + kHeader);
-            mi_free(header);
-            return TRUE;
-        }
-        sb::Increment(&EU4SB_MimallocStats.mismatches);
-    } else if (pointer != nullptr && !Switched()) {
-        sb::Increment(&EU4SB_MimallocStats.misses);
+        CountFreed(pointer);
+        mi_free(pointer);
+        return TRUE;
     }
+    if (pointer != nullptr && !Switched()) sb::Increment(&EU4SB_MimallocStats.misses);
     return g_realFree(heap, flags, pointer);
 }
 
 extern "C" LPVOID WINAPI SB_HeapReAlloc(HANDLE heap, DWORD flags, LPVOID pointer, SIZE_T size) {
     if (pointer != nullptr && heap == g_processHeap && Owned(pointer) &&
-        (flags & ~static_cast<DWORD>(HEAP_ZERO_MEMORY)) == 0 && size <= (SIZE_MAX - kHeader)) {
-        Header* header = HeaderOf(pointer);
-        if (header->magic == kMagic) {
-            const std::size_t old = header->size;
-            const bool switched = Switched();
-            if (switched || size >= kLargeBlock) {
-                // Out of mimalloc: HEAP_ZERO_MEMORY zeroes the new block, the copy keeps the old bytes.
-                if (!switched) sb::Increment(&EU4SB_MimallocStats.duplicateKeys);
-                void* moved = g_realAlloc(heap, flags, size);
-                if (moved == nullptr) {
-                    SetLastError(ERROR_NOT_ENOUGH_MEMORY);
-                    return nullptr;  // like HeapReAlloc: the old block stays valid
-                }
-                std::memcpy(moved, pointer, old < size ? old : size);
-                header->magic = 0;
-                CountFreed(old + kHeader);
-                mi_free(header);
-                return moved;
-            }
-            void* base = mi_realloc(header, size + kHeader);
-            if (base == nullptr) {
+        (flags & ~static_cast<DWORD>(HEAP_ZERO_MEMORY)) == 0) {
+        const std::size_t usable = mi_usable_size(pointer);
+        std::size_t old = usable;
+        if (!SizeOf(pointer, usable, &old)) sb::Increment(&EU4SB_MimallocStats.mismatches);
+        const bool switched = Switched();
+        if (switched || size >= kLargeBlock) {
+            // Out of mimalloc: HEAP_ZERO_MEMORY zeroes the new block, the copy keeps the old bytes.
+            if (!switched) sb::Increment(&EU4SB_MimallocStats.duplicateKeys);
+            void* moved = g_realAlloc(heap, flags, size);
+            if (moved == nullptr) {
                 SetLastError(ERROR_NOT_ENOUGH_MEMORY);
                 return nullptr;  // like HeapReAlloc: the old block stays valid
             }
-            void* result = Wrap(base, size);
-            if ((flags & HEAP_ZERO_MEMORY) && size > old) {
-                std::memset(static_cast<unsigned char*>(result) + old, 0, size - old);
-            }
-            return result;
+            std::memcpy(moved, pointer, old < size ? old : size);
+            CountFreed(pointer);
+            mi_free(pointer);
+            return moved;
         }
-        sb::Increment(&EU4SB_MimallocStats.mismatches);
-    } else if (pointer != nullptr && !Switched()) {
-        sb::Increment(&EU4SB_MimallocStats.misses);
+        // In place (mi_realloc keeps a block whose usable size holds the request), the slack stays at least one
+        // byte: a usable size fills its own bin (mi_good_size(usable) == usable), so Request(usable) asks for more.
+        void* block = mi_realloc(pointer, Request(size));
+        if (block == nullptr) {
+            SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+            return nullptr;  // like HeapReAlloc: the old block stays valid
+        }
+        if ((flags & HEAP_ZERO_MEMORY) && size > old) {
+            std::memset(static_cast<unsigned char*>(block) + old, 0, size - old);
+        }
+        return Mark(block, size);
     }
+    if (pointer != nullptr && !Switched()) sb::Increment(&EU4SB_MimallocStats.misses);
     return g_realReAlloc(heap, flags, pointer, size);
 }
 
 extern "C" SIZE_T WINAPI SB_HeapSize(HANDLE heap, DWORD flags, LPCVOID pointer) {
     if (pointer != nullptr && heap == g_processHeap && Owned(pointer)) {
-        const Header* header = HeaderOf(pointer);
-        if (header->magic == kMagic) return header->size;
-        sb::Increment(&EU4SB_MimallocStats.mismatches);
+        const std::size_t usable = mi_usable_size(pointer);
+        std::size_t size = usable;
+        if (!SizeOf(pointer, usable, &size)) sb::Increment(&EU4SB_MimallocStats.mismatches);
+        return size;
     } else if (pointer != nullptr && !Switched()) {
         sb::Increment(&EU4SB_MimallocStats.misses);
     }

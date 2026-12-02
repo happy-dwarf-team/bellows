@@ -44,15 +44,6 @@ using LookupFn = void* (*)(const void*, const char*);
 using ReadQuotedFn = bool (*)(void*, void*);
 using SpaceFn = int (*)(int);
 
-// Anvil 1.28.0 appends hook_function_innermost after `module`; the SDK this plugin builds with ends at
-// `module`, so the field is read through this view while the host says it has it.
-struct HostWithInnermost {
-    AnvilHost base;
-    AnvilResult (*hook_function_innermost)(AnvilPlugin* self, AnvilSymbol fn, void* detour, void** next,
-                                           AnvilChange** out);
-};
-static_assert(offsetof(HostWithInnermost, hook_function_innermost) == sizeof(AnvilHost));
-
 GetTokFn g_next = nullptr;
 anvil::Change g_change;
 const void* g_streamVtable = nullptr;
@@ -289,15 +280,16 @@ int SB_TextLexer(void* raw) {
 
 namespace sb {
 
+// hook_function_innermost is the last field of the SDK's AnvilHost (Anvil 1.28.0): an older host's `size` stops
+// before it.
 bool TextLexerAvailable(anvil::Host& host) {
     const AnvilHost& c = host.c_api();
-    return c.size >= sizeof(HostWithInnermost) &&
-           reinterpret_cast<const HostWithInnermost&>(c).hook_function_innermost != nullptr;
+    return ANVIL_HOST_HAS(&c, hook_function_innermost) && c.hook_function_innermost != nullptr;
 }
 
 bool InstallTextLexer(anvil::Host& host, Mode mode) {
     if (mode == Mode::Off || !TextLexerAvailable(host)) return false;
-    const auto& extended = reinterpret_cast<const HostWithInnermost&>(host.c_api());
+    const AnvilHost& extended = host.c_api();
     try {
         g_threads = new std::vector<Thread*>();
         g_threads->reserve(64);

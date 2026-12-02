@@ -5,7 +5,7 @@
 # (Anvil ADR 0013): a setting here only refines its module (`module`). Every module is installed
 # while the game starts, so a setting applies at the next start (restart = true), except
 # frame_pacing_interval_ms and frame_pacing_input, which change while the game runs.
-# The names and values of these settings keep their meaning in every 2.x release (README,
+# The names and values of these settings keep their meaning in every 2.x release (docs/usage.md,
 # "Compatibility"), except those of the Diagnostics module: lab tools whose names, counters and
 # output files may change in a minor release.
 
@@ -293,6 +293,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.province_view_leak_check]
+type = "bool"
+default = false
+label = "Check: Province view icon leak"
+description = "Deletes nothing: keeps the dropped icons and counts any the game touches again. Leaks as without Bellows."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.checksum_defer_check]
 type = "bool"
 default = false
@@ -383,6 +392,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.modifier_reset_once_check]
+type = "bool"
+default = false
+label = "Check: Single modifier reset"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.province_flag_index_check]
 type = "bool"
 default = false
@@ -401,11 +419,29 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.ets_lookup_check]
+type = "bool"
+default = false
+label = "Check: Per-thread slot lookup"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.knowledge_index_check]
 type = "bool"
 default = false
 label = "Check: Knowledge refresh index"
 description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.variable_write_check]
+type = "bool"
+default = false
+label = "Check: Script variable save"
+description = "Writes each block as the game does and compares the bytes. Slower."
 module = "diagnostics"
 advanced = true
 restart = true
@@ -543,14 +579,27 @@ module = "transfer_skip"
 off = ["off"]
 
 # Settings profiles (Anvil ADR 0015). Automatic takes the first profile whose `match` an enabled
-# mod meets, else `default`. A profile sets only what it lists: the rest keeps its default.
+# mod meets, else `default`. A profile sets only what it lists: the rest keeps its default, and a
+# profile does not inherit from another, so each lists its whole set. Every module and value a
+# profile turns on passed its check on that mod set in the lab (every call compared with the game's
+# own code over a save load and months of play: 0 differences), and the set did not make that
+# play slower. Each still checks a sample of its calls in normal play and goes back to the game's
+# own code for good after a difference. A mod gets a profile of its own only when a module or value
+# should differ from Default for it: Default covers every other mod (the lab checked it on
+# Anbennar, Ante Bellum, Europa Expanded: Renewed and Imperium Universalis as well;
+# modifier_reset_once only on the base game, Anbennar and Meiou and Taxes 3.0).
 [profile.default]
 label = "Default"
-description = "Bellows' defaults, for the base game and any mod without a profile of its own."
+description = "For the base game and any mod without a profile of its own."
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true, modifier_reset_once = true }
+values = { border_distance_pairs = true, modifier_merge_dense = true }
 
-# Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"). It equals
-# Default until measurements on that mod show a module or value that suits it better.
+# Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default plus the
+# modules for its script variables and province flags.
 [profile.mt3]
 label = "M&T 3.0"
-description = "For Meiou and Taxes 3.0; today the same as Default."
+description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true }
+values = { border_distance_pairs = true, modifier_merge_dense = true }
+

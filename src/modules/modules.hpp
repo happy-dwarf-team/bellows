@@ -51,15 +51,20 @@ bool InstallRoughTravel(anvil::Host& host, Mode mode);  // from InstallArmySearc
 bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: the indexes are rebuilt
 bool InstallPopsPacing(anvil::Host& host, Mode mode);
 void NotePopsSession(bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallNeverThrottle(anvil::Host& host, Mode mode);
+bool InstallProvinceViewLeak(anvil::Host& host, Mode mode);
 void NoteNeverThrottleSession(bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallSaveCompress(anvil::Host& host, Mode mode);
 bool InstallTransferSkip(anvil::Host& host, Mode mode);
@@ -140,6 +145,7 @@ void ReportNavalBases();  // from ReportArmySearchMemo
 void ReportRoughTravel();  // from ReportArmySearchMemo
 void ReportPopsPacing();
 void ReportNeverThrottle();
+void ReportProvinceViewLeak();
 void ReportSaveCompress();
 void ReportTransferSkip();
 void ReportHistoryAdd();

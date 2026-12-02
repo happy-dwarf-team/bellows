@@ -23,31 +23,53 @@ checksum.
   release is still a draft). Steam keeps the mod's version when the files are
   unchanged and records no change note, but takes the new description.
 
+## The item's content comes only from a release
+
+Anvil's team's list approves a plugin folder only as it comes from an attested,
+immutable release zip
+([ADR 0016](https://github.com/happy-dwarf-team/anvil/blob/main/docs/adr/0016-team-reviewed-plugin-list.md)).
+A Workshop item whose `anvil/bellows/` differs from the release's has a hash on
+no list, and every player who uses the list gets the prompt for it. So:
+
+- The item's content (`anvil/bellows/` and `descriptor.mod`) changes only through
+  `workshop-publish.yml`: on a published release, or run by hand from `main` (the
+  job does not run on another branch). Never publish content from a local folder
+  or build, not even for an urgent fix: that is a new patch release.
+- A new item is created by `pdx-ws init` with placeholder content (below); the
+  first release puts the plugin folder there through the workflow.
+- Client mode (`pdx-ws publish --mode client`, through the Steam client) is for
+  texts only (title, description, tags). Bellows' texts go through the workflow
+  run by hand, so it needs no client-mode publish. `workshop.toml` sets
+  `client_content = false`, so a client-mode publish sends only the texts, never
+  the local `workshop/` folder, and `pdx-ws init` refuses a copy with an `anvil/`
+  folder (pdx-ws 1.1.0 or newer; an older one refuses the key).
+- Releases are immutable: once published, a release's assets and tag cannot
+  change, so the zip the workflow uploads is the one the list approved. A release
+  with a wrong asset is fixed by a new version, never by replacing the asset.
+
 ## Setting it up, once
 
 1. **Install `pdx-ws`** from its
    [releases](https://github.com/happy-dwarf-team/paradox-workshop-publish/releases)
    ([setup guide](https://github.com/happy-dwarf-team/paradox-workshop-publish/blob/main/docs/guide/setup.md)).
 2. **Create the Workshop item** on a computer with Steam running and logged in to
-   the account that owns EU4 and will own the item. Build the plugin package, put
-   its `bellows/` folder into the mod and check the plan first:
+   the account that owns EU4 and will own the item. Use placeholder content: the
+   `workshop/` folder of Git, `descriptor.mod` and `thumbnail.png`, with no
+   `anvil/` folder. Check the plan first:
 
    ```powershell
-   cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-   cmake --build build --config Release
-   cmake --install build --config Release --component plugin --prefix dist/package
    Remove-Item workshop/anvil -Recurse -Force -ErrorAction Ignore
-   New-Item -ItemType Directory workshop/anvil -Force | Out-Null
-   Copy-Item dist/package/bellows workshop/anvil/bellows -Recurse
    pdx-ws plan
    pdx-ws init
    ```
 
    `pdx-ws init` (client mode, through the Steam client) creates a **private**
    item with the descriptor's name and tags, the preview and the description,
-   uploads the mod and writes `remote_file_id` into `workshop/descriptor.mod`.
-   Commit that line through a pull request. Make the item public on Steam when it
-   is ready: publishing never changes its visibility.
+   uploads the placeholder and writes `remote_file_id` into
+   `workshop/descriptor.mod`. Commit that line through a pull request. The first
+   release's `workshop-publish.yml` run (or a run by hand from `main` with the
+   latest release) uploads the plugin folder. Make the item public on Steam after
+   that: publishing never changes its visibility.
 3. **Share the Steam session** with this repository. The session is kept once,
    as the organization secrets `STEAM_SESSION` and `STEAM_USERNAME`, for the
    Happy Dwarf Team repositories that publish to the Workshop (read the

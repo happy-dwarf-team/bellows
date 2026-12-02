@@ -29,7 +29,7 @@ game behaviour when enabled is still a `feat`; say so in the description.
 Breaking changes (a setting renamed or removed, a value that means something
 else, a higher Anvil requirement) take `!` and a `BREAKING CHANGE:` paragraph;
 before 1.0.0 they bump the minor version, from 1.0.0 the major. What counts is
-the list in the README, [Compatibility](README.md#compatibility): the module ids,
+the list in [Compatibility](docs/usage.md#compatibility): the module ids,
 `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_*` and
 `save_compress_threads` with their ranges and values, `profile` and the ids of its profiles, and the Anvil requirement. The diagnostics
 (`zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile`,
@@ -56,6 +56,14 @@ publish the draft on GitHub: that makes the release public, rebuilds
 anvil.happydwarf.dev and happydwarf.dev (`website.yml`) and, when it is turned
 on, publishes the Steam Workshop mod (see [docs/workshop.md](docs/workshop.md)).
 
+Before it attests the zip, the release workflow stops when release-please
+released another commit than the one the run started from (two pushes close
+together), and when the zip's `plugin.toml` has another `id`, `version` or
+`repository` than the plugin folder, the tag and this repository: Anvil's team's
+list could not list such a release. Releases are immutable (a repository
+setting): once published, a release's assets and tag cannot change, so a broken
+release is fixed by a new version.
+
 Do not edit `version.txt`, the manifest or descriptor `version` or `CHANGELOG.md` by hand;
 CMake refuses to configure when `version.txt` and `plugin/plugin.toml`
 disagree. To force a version, put `Release-As: x.y.z` in a commit body.
@@ -74,7 +82,12 @@ The build uses the Anvil SDK's CMake package: `anvil_add_plugin` reads
 (`settings.gen.hpp`, `cfg::<name>`), and lays out `build/plugin/bellows/`.
 The package is the SDK archive of the Anvil release `SB_ANVIL_VERSION`,
 checked against `SB_ANVIL_SDK_SHA256` (`CMakeLists.txt`); move to a newer
-release on purpose, in its own pull request. `-DAnvilPlugin_DIR=<sdk>/cmake`
+release on purpose, in its own pull request. The Evidence of a pull request
+that changes the pin (or plugin.toml's `anvil` requirement) says "all modules
+available" and quotes the output of
+`ctest --test-dir build -C Release -R plugin_load_available -V`: the module
+table and its last line. A green CI alone does not show it: a module that
+turns itself off still lets the other tests pass. `-DAnvilPlugin_DIR=<sdk>/cmake`
 builds against an unpacked SDK archive instead, or against an SDK installed
 from a local Anvil checkout (`cmake --install <anvil build> --component sdk`).
 
@@ -86,7 +99,12 @@ must not throw.
 
 `ctest` also loads `bellows.dll` against a stand-in host
 (`tests/test_plugin_load.cpp`) and runs `anvil check plugin` (the schemas and
-`symbols.lock`).
+`symbols.lock`). `plugin_load_available` is that host as the pinned Anvil
+release, with every module of plugin.toml and every Diagnostics profile turned
+on: it fails when any of them is `off` or `FAILED` after the load, when the
+load logs `module off`, `needs Anvil` or any warning (the warm-up threads'
+lines about the machine's EU4 folders do not count), or when plugin.toml asks
+for a newer Anvil than the pin. A new module needs nothing added to it.
 
 `test_metascript_subst` can also check the module and its reference against
 the game's own answers: a corpus the lab writes by running the game's
