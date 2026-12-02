@@ -566,9 +566,21 @@ off = ["off"]
 label = "Default"
 description = "Bellows' defaults, for the base game and any mod without a profile of its own."
 
-# Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"). It equals
-# Default until measurements on that mod show a module or value that suits it better.
+# Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"). Each module and
+# value below passed its check on this mod in the lab (every call compared with the game's own code
+# over a load and a year: 0 differences), and the set made a year at speed 5 shorter, not longer.
 [profile.mt3]
 label = "M&T 3.0"
-description = "For Meiou and Taxes 3.0; today the same as Default."
+description = "For Meiou and Taxes 3.0: adds the modules for its script variables, province flags and numbers."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, province_flag_index = true, variable_read = true, knowledge_index = true }
+values = { modifier_merge_dense = true }
+
+# Anbennar (Workshop 1385440355, whose descriptor says version "1", so the Workshop id alone is
+# the key; its submods have ids of their own). Checked and timed in the lab like mt3.
+[profile.anbennar]
+label = "Anbennar"
+description = "For Anbennar: adds the modules for its many countries' relations, diplomacy and save loads."
+match = [{ workshop_id = "1385440355" }]
+modules = { text_lexer = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true }
+values = { border_distance_pairs = true, modifier_merge_dense = true }
