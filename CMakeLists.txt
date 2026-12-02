@@ -222,7 +222,11 @@ if(SB_BUILD_TESTS)
     if(MSVC)
         target_compile_options(test_plugin_load PRIVATE /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
-    foreach(scenario ok refuse old modules nolisting checks0 checks1 checks2 checks3 checks4)
+    # The stand-in host reports the pinned Anvil release as its version (with -DAnvilPlugin_DIR, whatever SDK
+    # that is, still under this name). plugin_load_available turns every module on and fails when any of
+    # them does not start against that host: a new pin, or a module needing more than it gives.
+    target_compile_definitions(test_plugin_load PRIVATE SB_ANVIL_VERSION="${SB_ANVIL_VERSION}")
+    foreach(scenario ok refuse old modules nolisting checks0 checks1 checks2 checks3 checks4 available)
         add_test(NAME plugin_load_${scenario}
             COMMAND test_plugin_load $<TARGET_FILE:bellows> ${CMAKE_BINARY_DIR}/plugin/bellows ${scenario})
     endforeach()
