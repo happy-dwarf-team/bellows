@@ -179,6 +179,8 @@ struct Bellows : anvil::Plugin {
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
+            // prototype, off by default: hooks the entry of 0xD7C500.
+            Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
             // hooks the entry of 0x170F620 for the whole session.
             Feature("fixed_read", sb::InstallFixedRead, &cfg::fixed_read_check),

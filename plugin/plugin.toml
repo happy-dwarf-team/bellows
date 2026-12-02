@@ -265,6 +265,14 @@ group = "Saving"
 affects_gameplay = false
 
 [[modules]]
+id = "variable_write"
+name = "Script variable save"
+description = "Prototype: writes a save's script variable blocks in one piece each. The file is the game's, byte for byte."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "transfer_skip"
 name = "Skip transfer compression"
 description = "In single player, skips compressing a save for a multiplayer transfer nobody receives."

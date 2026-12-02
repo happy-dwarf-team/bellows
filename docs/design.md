@@ -1445,6 +1445,44 @@ its log "File transfer and reset in gamesetup done", and it started the game.
 Not tested: a client receiving a save written with `save_compress_threads`,
 ironman and cloud saves.
 
+### variable_write (saving, prototype)
+
+`0xD7C500` writes one scope's script variables into a save (the map described under `variable_read`). It walks
+the map's node list (head at `+0x18` of the 0x50-byte object; a node's next at `+0`, name at `+0x10`, value at
+`+0x30`), copies each name and value into a 40-byte (`std::string`, fixed) pair in a growing array, sorts the
+array stably with the pair's `operator<` (insertion sort up to 32 entries, a merge sort with a temporary buffer
+above), and writes each line in five calls: the indent (`0x1708560`: `min(level, 0x1FF)` copies of the static tab
+string's first byte, after a 512-byte `memset`), the name, the lexer's `=` token (lookup entry 1, or 0 when no
+entry is in use), the value (`0x246BC0`: `snprintf` of `"%d.%03d"` of `v / 1000` and `|v % 1000|`, with a `-`
+first for `-1000 < v < 0`) and the static newline token (`0x17084A0`). In text mode each piece is the file's
+string write (vtable `+0x38`: `strlen`, then the data write `0x171F290`). On the save's memory file the data write
+copies at the file's position, below the capacity into the arena buffer and above it into the overflow blob (a
+`vector<char>`, grown by insertion), so one write of a block's bytes leaves the same file as the game's many
+writes. The pairs' copies are freed at the end.
+
+The module hooks `0xD7C500`. For a text writer (`+0x18` clear) whose file (`+0x10`) has the memory file's
+vtable, is not of type 2 (a string stream) and has its blob (without one a write past the buffer is dropped),
+once the lexer and both static tokens are set up (their thread-safe guards neither 0 nor -1), it reads the pieces
+on every call, collects 24-byte entries (an eight-byte big-endian prefix of the name, the game's name pointer, its
+`strlen`, the value), sorts them with the game's order (prefix, then `memcmp` past it, then length, then value;
+entries that compare equal write equal lines, so `std::sort` gives the game's bytes), formats the block into a
+thread-local buffer and passes it to `0x171F290` once. Anything else, and a failed allocation of its own, runs the
+game's function. `"verify"` runs the game's function, reads the block's bytes back from the buffer and the blob
+and compares them with the module's; the save keeps the game's bytes. `"on"` does the same for every 1024th
+block and, after a difference, leaves every block to the game. `variable_write.tsv` every 5 s: blocks, variables,
+bytes, the module's time, the game's time on checked blocks, blocks left to the game, checks and mismatches.
+
+The symbols pin the pieces the module reproduces: `0xD7C500` (with the lexer's addresses and the layouts),
+`0x1708560`, `0x17084A0`, `0x1708EE0`, the text branch of `0x1708870`, `0x246BC0`, the memory file's string and
+data writes and its vtable slot.
+
+Offline: `test_variable_write` compares the formatter with the game's `snprintf` way over every value in
+[-2^21, 2^21], the int32 edges and a million random values, and the sorted blocks with `std::stable_sort` of
+`pair<std::string, int>` (names with bytes above 0x7F, prefixes of each other, 1–40 bytes, blocks of 0 to 4,705).
+With `BELLOWS_VARIABLE_WRITE_CORPUS` it also compares the module with the bytes the game's own `0xD7C500` wrote
+under the lab's emulator (`scripts/variable_write_corpus.py`): synthetic blocks with several indents and token
+texts, and every 40th block of a MEIOU and Taxes save of 1361 in a shuffled list order.
+
 ### transfer_skip (loading)
 
 On by default since 1.1.0. Starting a game from a save (the game setup's load,

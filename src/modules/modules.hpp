@@ -56,6 +56,7 @@ bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by d
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: the indexes are rebuilt
 bool InstallPopsPacing(anvil::Host& host, Mode mode);
 void NotePopsSession(bool multiplayer) noexcept;  // from anvil-game's session event
