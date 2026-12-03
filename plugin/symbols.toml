@@ -4220,3 +4220,40 @@ note = "the 20 characters of 0x6A8C90's pattern, \\-?[0-9]+(\\.[0-9]*)? (0x6A8C9
 build."eu4-1.37.5-steam-win64" = { rva = 0x1CA8FD0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x1C91CC0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x1C91CC0 }
+
+# --- parfor_probe (diagnostic) --------------------------------------------------------------
+# The game's parallel loops come from one template: the caller builds a work set on its stack (behaviour 2: the
+# caller takes items itself while it waits), starts it with 0x1798A0 (count items from `start`; the item function
+# and an optional end function are std::function objects) and waits in 0x179E90. The start allocates the shared
+# work data, queues hw - 1 tasks on the short-task pool whatever the count, and each task and the waiting caller
+# claim one index at a time (`lock xadd` on the next index) until the last; the caller's wait ends once the
+# finished count reaches the last index. The loop returns then: nothing waits for the tasks that found no index
+# left (the job list is released without a wait; 0x179DF0 waits only for behaviours 0 and 1).
+
+[symbol.workset_start]
+sha256 = "7EE933E3D8E4A005FB069BCDA983F34E3337B04347E9EB6019D7174208FD31B8"
+size = 116
+any = [66, 67, 68, 69]
+memory = "code"
+signature = "void (void* workset, int32_t unused, int32_t start, int32_t count, const void* item, const void* on_end)"
+values.behaviour_offset = { at = 88, size = 1, is = 0x20 }
+values.work_data_offset = { at = 115, size = 1, is = 0x10 }
+note = "the parallel loop's start: waits for and clears the work set's previous data, locks it, makes the shared work data (the task count is the machine's threads - 1 for behaviour 2, whatever the item count), copies the end and item functions into it and queues that many tasks; the first int argument is not used"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1798A0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1798D0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1798D0 }
+
+[symbol.workset_wait]
+sha256 = "68FBE3E551006ACF7835F5836D3D71319B974477492D2BF8B2A2B68209C514B5"
+size = 479
+any = [26, 27, 28, 29, 468, 469, 470, 471, 474, 475, 476, 477]
+memory = "code"
+signature = "void (void* workset)"
+values.function_impl_offset = { at = 42, size = 1, is = 0x38 }
+values.finished_count_offset = { at = 64, size = 1, is = 0x48 }
+values.last_index_offset = { at = 74, size = 4, is = 0xA8 }
+values.task_count_offset = { at = 310, size = 4, is = 0xB8 }
+note = "the waiting caller of a behaviour-2 loop (the whole function): locks the work set; until the finished count (a pointer at work data + 0x48) reaches the last index, claims and runs items as the tasks do, and once every index is claimed spins on that test without a pause; with an end function it also counts itself as a task"
+build."eu4-1.37.5-steam-win64" = { rva = 0x179E90 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x179EC0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x179EC0 }

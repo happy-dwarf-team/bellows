@@ -58,7 +58,7 @@ results per module and release.
 
 Diagnostics, off by default and meant for the lab (`zip_profile`,
 `token_dict_profile`, `range_profile`, `tick_profile`, `army_search_profile`,
-`score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`), are shipped as settings; their output files
+`score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`, `parfor_probe`), are shipped as settings; their output files
 and counters may change in any release. The lab's deeper tools (`file_trace`,
 deep API counters, heap sampling) are not shipped.
 
@@ -2122,6 +2122,31 @@ in `stat_probe.tsv`, and the import calls per phase and return address in
 `stat_probe_imports.tsv`. The stack walk for a stat's key runs before its
 timed call; an import call from the game itself is keyed by its return address
 without a walk.
+
+### parfor_probe (diagnostic)
+
+Off by default. The game's parallel loops come from one template: the caller
+builds a work set with behaviour 2 (it takes items itself while it waits),
+starts it with `0x1798A0` and waits in `0x179E90`. The start queues the
+machine's threads − 1 tasks whatever the item count, each with a few heap
+objects and a signal; the tasks and the waiting caller claim one index at a
+time, and the caller's wait ends when the finished count reaches the last
+index, spinning without a pause once every index is claimed. The probe hooks
+both entries and calls on. Per loop it records the count, the tasks queued,
+the start's time (dispatch) and the wait's time. For behaviour 2 without an
+end function it also hands the start its own item function, which keeps a
+copy of the game's and calls it with the same index and abort flag on the same
+thread, and times every item: the items the caller and the tasks ran, their
+times, the first item a task started (the wake-up) and the end of the last
+item, so the caller's final spin follows. A check at install calls a
+`std::function` of this build the way the game's code does (slots 0, 2 and 4,
+the callable at `+0x38`); if it differs, items are not timed. The wrapper adds
+tens of ns per item. Keys: the start's return address (one per loop body), the
+day kind and whether the caller is the daily tick's thread or a task (a loop
+inside an item); `parfor_probe_sites.tsv` and, per item-count class,
+`parfor_probe_sizes.tsv`, both with the days of each class, every 5 s.
+`slower_than_serial` counts the loops whose wall time was above the time of
+all their items together.
 
 ### attr_cache
 

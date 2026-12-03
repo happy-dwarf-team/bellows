@@ -208,6 +208,8 @@ struct Bellows : anvil::Plugin {
             // its heap import links sit inside mimalloc's (Diagnostics comes after mimalloc in plugin.toml).
             Profile("alloc_probe", sb::InstallAllocProbe, cfg::alloc_probe),
             Profile("stat_probe", sb::InstallStatProbe, cfg::stat_probe),
+            // hooks the entries of 0x1798A0 and 0x179E90 (the game's parallel loops) and only calls on.
+            Profile("parfor_probe", sb::InstallParforProbe, cfg::parfor_probe),
         };
         std::vector<const char*> names;
         for (const auto& m : modules) names.push_back(m.name);

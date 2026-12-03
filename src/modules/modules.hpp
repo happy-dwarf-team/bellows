@@ -81,6 +81,7 @@ bool InstallMonthlyProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallProvinceLoopProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallAllocProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallStatProbe(anvil::Host& host, Mode mode);  // diagnostic
+bool InstallParforProbe(anvil::Host& host, Mode mode);  // diagnostic
 // From anvil-game's session event: stat_probe's phase (a save loaded, or left). No-op when off.
 void NoteStatProbeSession(bool ended) noexcept;
 

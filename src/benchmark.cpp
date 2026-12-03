@@ -50,7 +50,7 @@ constexpr Counter kCounters[] = {
 // modifier_reset_once, is_number, country_flag_scan).
 constexpr const char* kDiagnostics[] = {"zip_profile",  "token_dict_profile", "range_profile", "tick_profile",
                                         "army_search_profile", "score_probe", "monthly_probe",
-                                        "province_loop_probe", "alloc_probe", "stat_probe", "conquer_scan",
+                                        "province_loop_probe", "alloc_probe", "stat_probe", "parfor_probe", "conquer_scan",
                                         "diplo_scan", "relation_month", "fixed_read", "province_flag_index",
                                         "variable_read", "knowledge_index", "text_lexer",
                                         "variable_write", "ets_lookup", "province_view_leak",
