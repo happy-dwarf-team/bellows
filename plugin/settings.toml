@@ -660,8 +660,8 @@ off = ["off"]
 # should differ from Default for it: Default covers every other mod (the lab checked it on
 # Anbennar, Ante Bellum, Europa Expanded: Renewed and Imperium Universalis as well;
 # modifier_reset_once only on the base game, Anbennar and Meiou and Taxes 3.0; save_compress_threads
-# in the game on the base game, and the saves of Anbennar, Ante Bellum and Meiou and Taxes 3.0 through
-# the game's own extract function in the lab's emulator).
+# in the game on the base game and Meiou and Taxes 3.0, and the saves of Anbennar and Ante Bellum
+# through the game's own extract function in the lab's emulator).
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."

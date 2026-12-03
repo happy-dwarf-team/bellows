@@ -1821,10 +1821,28 @@ its rename:
 The ranges do not overlap (the lab's verdict: faster by at least 19.8%). The
 games' whole time from load to 10 January 1721 varied more than the setting
 could change it (141–200 s off, 136–159 s on); the threads work only while a
-member is saved. Not tested: a client receiving a save written with
-`save_compress_threads`, cloud saves, and compressed saves of mods in the game
-(their members went through the game's extract function only in the emulator
-above).
+member is saved.
+
+In the game for the M&T 3.0 profile (3 December 2026, same machine and masks):
+the Meiou and Taxes 3.0 save of 1 January 1512 with `compress_autosave = yes`,
+observer at speed 5 to 10 January 1514 (autosaves of 1513 and 1514), `mt3`'s
+modules as Custom. One game with `save_compress_check`: both `gamestate`
+members (287.7 and 288.0 MB, 275 chunks, 7 threads) decoded to their input with
+the one-pass CRC equal to the combined one, the four small members compared
+with the game's function, 0 differences. Its last autosave loaded with Continue
+in a game without Anvil and ran from 1 January to 1 March 1514. Then four games
+each off and on, interleaved as above:
+
+| `save_compress_threads` | Games | Autosave, median | Range | `gamestate` member |
+| --- | ---: | ---: | --- | --- |
+| off | 4 | 4.666 s | 4.587–4.792 s | 2,445–2,535 ms |
+| on | 4 | **2.833 s** | 2.818–2.920 s | 662–698 ms, 7 threads |
+
+Faster by at least 37.6% (the lab's verdict); the time from load to 10 January
+1514 did not resolve (interval −7.4..+3.5%). Not tested: a client receiving a
+save written with `save_compress_threads`, cloud saves, and compressed saves of
+the other mods in the game (their members went through the game's extract
+function only in the emulator above).
 
 ### variable_write (saving, prototype)
 
