@@ -192,7 +192,8 @@ int main() {
                                           "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum",
                                           "parfor_pool", "govname_select", "favors_scan", "trade_power_skip", "save_inflate",
                                           "variable_op",
-                                          "same_federation", "building_modifier_share"};
+                                          "same_federation", "building_modifier_share",
+                                          "main_affinity"};
     assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
