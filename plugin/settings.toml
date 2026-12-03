@@ -529,6 +529,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.trade_power_skip_check]
+type = "bool"
+default = false
+label = "Check: Trade power reuse"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.ets_lookup_check]
 type = "bool"
 default = false
