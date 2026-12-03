@@ -2994,6 +2994,36 @@ rva = 0xC47F40
 sha256 = "8580D3BE3298E5D7A2B3390B4C4ABBF269478D627404A6660C2C6AA31E5CA201"
 size = 626
 
+[symbol.country_flag_test]
+memory = "code"
+signature = "bool (void* trigger, void* scope)"
+values.scope_tag_switch_offset = { at = 0x36, size = 1, is = 0x4B }
+values.scope_tag_offset = { at = 0x28, size = 4, is = 0x44 }
+values.scope_tag_alt_offset = { at = 0x30, size = 4, is = 0x2C }
+values.flag_getter_slot = { at = 0x328, size = 4, is = 0x80 }
+values.country_flag_db = { at = 0x347, rip_relative = 0x34B, type = "const unsigned char* const" }
+values.country_list_offset = { at = 0x34E, size = 4, is = 0x118 }
+values.flags_end_offset = { at = 0x359, size = 4, is = 0x288 }
+values.flags_offset = { at = 0x360, size = 4, is = 0x280 }
+values.second_flags_end_offset = { at = 0x382, size = 4, is = 0x308 }
+values.second_flags_offset = { at = 0x389, size = 4, is = 0x300 }
+note = "0xC49DC0: a country flag test. The scope's tag at +0x44 (+0x2C when the byte at +0x4B is 0); a tag with top byte 0 logs a script error and answers false. Otherwise the flag id from the trigger's vtable +0x80 (0xC49790) and a search of the country's 16-bit ids at +0x280..+0x288, then +0x300..+0x308, one at a time; true at the first match. Reads only; the whole function"
+
+[symbol.country_flag_test.build."eu4-1.37.5-steam-win64"]
+rva = 0xC49DC0
+sha256 = "714388F774562F9E2559FA328DECDB10FA884643A1BF610B0C9F719E0DBC381C"
+size = 959
+
+[symbol.country_flag_test.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC48570
+sha256 = "E0B473B7AA55D30753B47D396BD66C59330A39BC31E69666ABFF354FA8B4BF2E"
+size = 959
+
+[symbol.country_flag_test.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC48570
+sha256 = "E0B473B7AA55D30753B47D396BD66C59330A39BC31E69666ABFF354FA8B4BF2E"
+size = 959
+
 [symbol.flag_test_make]
 memory = "code"
 signature = "void* (void* out)"

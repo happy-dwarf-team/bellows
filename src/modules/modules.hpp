@@ -53,6 +53,8 @@ bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by def
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
+bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
