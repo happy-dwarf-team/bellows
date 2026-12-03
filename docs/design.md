@@ -52,6 +52,7 @@ code only.
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
+| `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
@@ -1554,6 +1555,48 @@ compares the vector it left with the module's list. `"on"` does that for all pro
 back to the game's code for good after a mismatch. `fleet_reach.tsv` gets the counters every 5 s and at exit.
 `fleet_reach_core.hpp` and its test hold the list, which the test checks against the game's loop written out step by
 step.
+
+### parfor_tasks (simulation, prototype)
+
+Off by default. The game's parallel loops come from one template: the caller
+builds a work set with behaviour 2 (it takes items itself while it waits),
+starts it with `0x1798A0` and waits in `0x179E90`. The start has `0x17A070`
+(called by nothing else) allocate the work data, which sets the task count to
+the machine's threads − 1 (TBB's hardware concurrency) whatever the item count, and then queues that many tasks: per task a
+few heap objects, a lock of the short-task queue and a signal, on the caller's
+thread before it runs an item, and later a worker's wake-up. The tasks and the
+waiting caller claim one index at a time with `lock xadd` on the next index
+until the last; the wait ends once the finished count reaches the last index,
+and nothing waits for a task that found no index left (the template releases
+the job list without a wait). The work data's task count is read only for a
+loop with an end function.
+
+The module hooks the start, which marks a loop of behaviour 2 with an item
+function and no end function on its thread, and `0x17A070`, which then lowers
+the count it set to `items − 1` (none for 0 or 1 items; never above the
+game's) in both places, the start's local and the work data. With `c` items
+at most `c − 1` tasks can ever run one while the caller claims too; the others
+only cost. Every index still runs exactly once: the claim protocol, the items,
+the abort flag and the wait are the game's. Which thread runs which index
+already varies from run to run (a late worker finds the indices taken), and
+the game's items may not draw random numbers (`0x1FD10C4` is set around the
+loop); a pool with fewer tasks gives one of the schedules the game already
+produces, the one a machine with `c` hardware threads always produces.
+
+It also patches the wait's jump back to the next round, once every index is
+claimed (`0x179F1E`), into `pause; jmp` in the padding that follows it: the
+exit test is the game's, each round still copies and releases the work data's
+shared pointer (two atomic operations on the control block that finishing
+tasks also touch), but a round now waits a `pause` first.
+
+The check hands the start the module's own item function (the probe's
+`std::function` check, `workset_function.hpp`), which counts each index's runs
+and calls the game's with the same index and flag on the same thread; after
+the wait every index must have run exactly once, unless an item aborted the
+loop. `"verify"` checks every loop, `"on"` every 64th; after a difference the
+module leaves the game's count alone for good and logs once.
+`parfor_tasks.tsv` every 5 s: loops, loops given fewer tasks, the game's and
+the queued task sums, loops checked, differences.
 
 ### knowledge_index (simulation, prototype)
 

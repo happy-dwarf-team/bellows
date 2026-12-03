@@ -322,6 +322,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "parfor_tasks"
+name = "Parallel loop tasks"
+description = "Prototype: a parallel loop queues no more tasks than it has items to share, and its wait pauses. Same results."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."

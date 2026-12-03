@@ -52,6 +52,7 @@ bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by def
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
 bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
