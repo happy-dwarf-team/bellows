@@ -60,6 +60,17 @@ description = "At speed 5, while you do nothing, draws the screen at most this o
 module = "frame_pacing"
 restart = true
 
+[setting.frame_pacing_hud_ms]
+type = "int"
+default = 0
+min = 0
+max = 1000
+step = 10
+label = "HUD refresh without a new day (ms)"
+description = "Paused or between days, refreshes alerts, top bar and outliner at most this often unless you act; 0: always."
+module = "frame_pacing"
+restart = true
+
 [setting.modifier_value_scan]
 type = "bool"
 default = false
@@ -344,7 +355,7 @@ restart = true
 type = "bool"
 default = false
 label = "Check: Frame pacing at speed 5"
-description = "Decides which frames at speed 5 the FPS setting would not draw and counts them, but draws every frame."
+description = "Counts the frames and HUD refreshes the FPS and HUD settings would skip, but skips nothing."
 module = "diagnostics"
 advanced = true
 restart = true

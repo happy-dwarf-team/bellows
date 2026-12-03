@@ -29,6 +29,13 @@
 // order with the same posted commands; none of the skipped functions posts one. Frames drawn from inside the
 // daily tick are never skipped. With Diagnostics' frame_pacing_check the module decides and counts the same
 // way but draws every frame.
+//
+// The HUD throttle (frame_pacing_hud_ms, 0 = off): in frames that bring no new game day (paused, between the days of
+// speeds 1-4, the frames drawn from inside the daily tick) the same four HUD refreshes run at most every
+// frame_pacing_hud_ms, and at once after a new day, with input waiting or seen in the last 400 ms, and in
+// multiplayer (frame_pacing_outer_core.hpp, sb::hud). Paused, alerts alone took about 4.8 ms of an 18 ms frame in
+// the lab. At speed 5 every frame of the main loop has a new day, so it changes nothing there. frame_pacing_check
+// counts what it would skip.
 #include "../settings.hpp"
 #include "../file_write.hpp"
 #include "frame_pacing_core.hpp"
@@ -104,6 +111,21 @@ constexpr const char* kOuterNames[kOuterCounts] = {
     "alerts_skipped", "topbar_skipped", "outliner_skipped", "membership_skipped"};
 volatile LONG64 g_outer[kOuterCounts] = {};
 
+// The HUD throttle. Main thread only, unless volatile.
+double g_hudMs = 0.0;       // set before the install; 0 = off
+bool g_hudOn = false;       // decides (with g_outerCountOnly: counts only)
+bool g_frameInput = false;  // input waits or came in the last grace, read at the start of each frame
+enum Hud { kAlerts, kTopbar, kOutliner, kMembership, kHuds };
+sb::hud::Gate g_hudGate[kHuds];
+enum HudCount { kHudChecks, kHudWouldSkip, kHudSkipped, kHudFirst, kHudNewDay, kHudInput, kHudMultiplayer,
+                kHudInterval, kHudAlertsSkipped, kHudTopbarSkipped, kHudOutlinerSkipped, kHudMembershipSkipped,
+                kHudCounts };
+constexpr const char* kHudNames[kHudCounts] = {
+    "hud_checks", "hud_would_skip", "hud_skipped", "hud_call_first", "hud_call_new_day", "hud_call_input",
+    "hud_call_multiplayer", "hud_call_interval", "hud_alerts_skipped", "hud_topbar_skipped", "hud_outliner_skipped",
+    "hud_membership_skipped"};
+volatile LONG64 g_hud[kHudCounts] = {};
+
 int IndexOf(const anvil::Cpu& cpu) noexcept {
     const auto index = sb::Read<std::int32_t>(reinterpret_cast<const void*>(cpu.rsi), g_speedOffset);
     return index >= 0 && index < kIndexes - 1 ? index : kIndexes - 1;
@@ -142,9 +164,28 @@ bool GameInForeground() noexcept {
     return pid == GetCurrentProcessId();
 }
 
+// Input waiting in a queue, and the time since the last input seen (ms). Session-wide (another application's input
+// counts too), but it also sees input the game took out of its queue during the last frame.
+struct InputNow {
+    bool waiting = false;
+    double sinceMs = 1e9;
+};
+InputNow ReadInput(double now) noexcept {
+    InputNow in;
+    in.waiting = InputWaiting() != sb::Waiting::Nothing;
+    if (in.waiting) g_lastInputSeenMs = now;
+    LASTINPUTINFO info{sizeof info, 0};
+    const double idleMs = GetLastInputInfo(&info) ? static_cast<double>(GetTickCount() - info.dwTime) : 0.0;
+    in.sinceMs = std::min(idleMs, now - g_lastInputSeenMs);
+    return in;
+}
+
+void NoteFrameInput(const InputNow& in) noexcept {
+    g_frameInput = in.waiting || in.sinceMs < sb::hud::kGraceMs;
+}
+
 // Once per frame of the main loop, at its start.
-void DecideOuterFrame() {
-    const double now = sb::TicksToMs(sb::Ticks());
+void DecideOuterFrame(double now, const InputNow& in) {
     sb::outer::Frame f;
     f.multiplayer = g_outerMultiplayer != 0;
     f.speed = g_outerSpeed;
@@ -152,13 +193,8 @@ void DecideOuterFrame() {
     f.dayInLastFrame = days != g_daysAtFrame;
     g_daysAtFrame = days;
     f.foreground = GameInForeground();
-    f.inputWaiting = InputWaiting() != sb::Waiting::Nothing;
-    if (f.inputWaiting) g_lastInputSeenMs = now;
-    // Session-wide (another application's input counts too), but the cadence needs the foreground anyway; it also
-    // sees input the game took out of its queue during the last frame.
-    LASTINPUTINFO info{sizeof info, 0};
-    const double idleMs = GetLastInputInfo(&info) ? static_cast<double>(GetTickCount() - info.dwTime) : 0.0;
-    f.sinceInputMs = std::min(idleMs, now - g_lastInputSeenMs);
+    f.inputWaiting = in.waiting;
+    f.sinceInputMs = in.sinceMs;
     const sb::outer::Reason r = sb::outer::Decide(f, now, g_outerFps, g_bucket);
     CountOuter(kFrames);
     switch (r) {
@@ -177,13 +213,19 @@ void DecideOuterFrame() {
 
 void OuterFrameDetour(void* app, bool outer) {
     if (!outer) {
-        // A frame from inside the daily tick: never skipped, and its render and HUD run as the game's.
+        // A frame from inside the daily tick: the outer cadence never skips it; the HUD throttle may.
+        if (g_hudOn) NoteFrameInput(ReadInput(sb::TicksToMs(sb::Ticks())));
         ++g_nestedDepth;
         g_frame(app, outer);
         --g_nestedDepth;
         return;
     }
-    if (g_outerDepth == 0 && g_nestedDepth == 0) DecideOuterFrame();
+    if (g_outerDepth == 0 && g_nestedDepth == 0) {
+        const double now = sb::TicksToMs(sb::Ticks());
+        const InputNow in = ReadInput(now);
+        if (g_hudOn) NoteFrameInput(in);
+        if (g_outerFps > 0.0) DecideOuterFrame(now, in);
+    }
     ++g_outerDepth;
     g_frame(app, outer);
     if (--g_outerDepth == 0) g_skipFrame = false;
@@ -201,20 +243,48 @@ bool Skipping(OuterCount which) noexcept {
     return true;
 }
 
+void CountHud(HudCount which) noexcept { InterlockedIncrement64(&g_hud[which]); }
+
+// The HUD throttle's decision for one refresh; true when it skips. A frame the outer cadence skips never gets here.
+bool HudSkipping(Hud which) noexcept {
+    if (!g_hudOn) return false;
+    sb::hud::Call c;
+    c.multiplayer = g_outerMultiplayer != 0;
+    c.input = g_frameInput;
+    c.days = g_outerDays;
+    c.nowMs = sb::TicksToMs(sb::Ticks());
+    CountHud(kHudChecks);
+    InterlockedExchange(&g_dirty, 1);
+    switch (g_hudGate[which].Due(c, g_hudMs)) {
+        case sb::hud::Reason::First: CountHud(kHudFirst); return false;
+        case sb::hud::Reason::NewDay: CountHud(kHudNewDay); return false;
+        case sb::hud::Reason::Input: CountHud(kHudInput); return false;
+        case sb::hud::Reason::Multiplayer: CountHud(kHudMultiplayer); return false;
+        case sb::hud::Reason::Interval: CountHud(kHudInterval); return false;
+        case sb::hud::Reason::Off: return false;
+        case sb::hud::Reason::Skip: break;
+    }
+    CountHud(kHudWouldSkip);
+    if (g_outerCountOnly) return false;
+    CountHud(kHudSkipped);
+    CountHud(static_cast<HudCount>(static_cast<int>(kHudAlertsSkipped) + static_cast<int>(which)));
+    return true;
+}
+
 void RenderDetour(void* idler) {
     if (!Skipping(kRenderSkipped)) g_inGameRender(idler);
 }
 void AlertsDetour(void* self) {
-    if (!Skipping(kAlertsSkipped)) g_alerts(self);
+    if (!Skipping(kAlertsSkipped) && !HudSkipping(kAlerts)) g_alerts(self);
 }
 void TopbarDetour(void* self) {
-    if (!Skipping(kTopbarSkipped)) g_topbar(self);
+    if (!Skipping(kTopbarSkipped) && !HudSkipping(kTopbar)) g_topbar(self);
 }
 void OutlinerDetour(void* self) {
-    if (!Skipping(kOutlinerSkipped)) g_outliner(self);
+    if (!Skipping(kOutlinerSkipped) && !HudSkipping(kOutliner)) g_outliner(self);
 }
 void MembershipDetour(void* idler) {
-    if (!Skipping(kMembershipSkipped)) g_membership(idler);
+    if (!Skipping(kMembershipSkipped) && !HudSkipping(kMembership)) g_membership(idler);
 }
 
 void WriteFile() {
@@ -234,9 +304,13 @@ void WriteFile() {
                 out << "calls_" << i << "\t" << g_calls[i] << "\n"
                     << "frames_" << i << "\t" << g_frames[i] << "\n";
             }
-            out << "outer_fps\t" << g_outerFps << "\n"
-                << "outer_mode\t" << (!g_outerOn ? "off" : g_outerCountOnly ? "count" : "on") << "\n";
+            const bool outerDecides = g_outerOn && g_outerFps > 0.0;
+            out << "outer_fps\t" << (outerDecides ? g_outerFps : 0.0) << "\n"
+                << "outer_mode\t" << (!outerDecides ? "off" : g_outerCountOnly ? "count" : "on") << "\n";
             for (int i = 0; i < kOuterCounts; ++i) out << kOuterNames[i] << "\t" << g_outer[i] << "\n";
+            out << "hud_ms\t" << (g_hudOn ? g_hudMs : 0.0) << "\n"
+                << "hud_mode\t" << (!g_hudOn ? "off" : g_outerCountOnly ? "count" : "on") << "\n";
+            for (int i = 0; i < kHudCounts; ++i) out << kHudNames[i] << "\t" << g_hud[i] << "\n";
             sb::ReplaceFileWith(path, out.str());
         }
     } catch (...) {
@@ -316,9 +390,11 @@ bool InstallFramePacing(anvil::Host& host, Mode mode) {
         InterlockedExchange(&g_dirty, 1);
     });
     undo.add(g_render);
-    if (g_outerFps > 0.0 || g_outerCountOnly) {
-        // Count-only with no FPS chosen decides as 15 FPS would.
-        if (!(g_outerFps > 0.0)) g_outerFps = 15.0;
+    if (g_outerFps > 0.0 || g_hudMs > 0.0 || g_outerCountOnly) {
+        // Count-only with no FPS or interval chosen decides as 15 FPS and 100 ms would.
+        if (g_outerCountOnly && !(g_outerFps > 0.0)) g_outerFps = 15.0;
+        if (g_outerCountOnly && !(g_hudMs > 0.0)) g_hudMs = 100.0;
+        g_hudOn = g_hudMs > 0.0;
         host.hook(g_frameHook, sym::outer_frame, &OuterFrameDetour);
         undo.add(g_frameHook);
         g_frame = g_frameHook.next_pointer();
@@ -361,10 +437,16 @@ bool InstallFramePacing(anvil::Host& host, Mode mode) {
     } else {
         Log(ANVIL_LOG_INFO, "frame_pacing: the game's own interval, counting only; counters in frame_pacing.tsv every 5 s");
     }
-    if (g_outerOn) {
+    if (g_outerOn && g_outerFps > 0.0) {
         Log(ANVIL_LOG_INFO, "frame_pacing: %s the screen and the HUD at about %.0f frames a second at speed 5 while "
                             "nobody touches the input (single player, game in the foreground)",
             g_outerCountOnly ? "counting what would draw" : "drawing", g_outerFps);
+    }
+    if (g_hudOn) {
+        Log(ANVIL_LOG_INFO, "frame_pacing: %s the alerts, the top bar, the outliner and the membership buttons at most "
+                            "every %.0f ms in frames without a new day (paused, speeds 1-4, inside the daily tick), "
+                            "at once on a new day or input",
+            g_outerCountOnly ? "counting what would skip refreshing" : "refreshing", g_hudMs);
     }
     return true;
 }
@@ -373,6 +455,8 @@ void SetFramePacingOuter(double fps, bool count_only) {
     g_outerFps = fps;
     g_outerCountOnly = count_only;
 }
+
+void SetFramePacingHud(double milliseconds) { g_hudMs = milliseconds; }
 
 void NoteFramePacingSession(bool multiplayer) noexcept { InterlockedExchange(&g_outerMultiplayer, multiplayer ? 1 : 0); }
 

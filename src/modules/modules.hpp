@@ -113,6 +113,8 @@ void ChangeFramePacing(std::int64_t milliseconds, bool draw_on_input);
 // Before InstallFramePacing: the outer cadence's frames a second (0 = off, not installed), and count-only
 // (Diagnostics' frame_pacing_check: decide and count, skip nothing).
 void SetFramePacingOuter(double fps, bool count_only);
+// Before InstallFramePacing: the HUD throttle's interval in frames without a new day (0 = off).
+void SetFramePacingHud(double milliseconds);
 void NoteFramePacingSession(bool multiplayer) noexcept;  // from anvil-game's session event
 // Before InstallVerifyPathListing: verifypath_session.
 void SetVerifyPathSession(bool on) noexcept;
