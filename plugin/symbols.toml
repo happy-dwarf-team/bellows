@@ -3042,6 +3042,36 @@ rva = 0xC47F40
 sha256 = "8580D3BE3298E5D7A2B3390B4C4ABBF269478D627404A6660C2C6AA31E5CA201"
 size = 626
 
+[symbol.country_flag_test]
+memory = "code"
+signature = "bool (void* trigger, void* scope)"
+values.scope_tag_switch_offset = { at = 0x36, size = 1, is = 0x4B }
+values.scope_tag_offset = { at = 0x28, size = 4, is = 0x44 }
+values.scope_tag_alt_offset = { at = 0x30, size = 4, is = 0x2C }
+values.flag_getter_slot = { at = 0x328, size = 4, is = 0x80 }
+values.country_flag_db = { at = 0x347, rip_relative = 0x34B, type = "const unsigned char* const" }
+values.country_list_offset = { at = 0x34E, size = 4, is = 0x118 }
+values.flags_end_offset = { at = 0x359, size = 4, is = 0x288 }
+values.flags_offset = { at = 0x360, size = 4, is = 0x280 }
+values.second_flags_end_offset = { at = 0x382, size = 4, is = 0x308 }
+values.second_flags_offset = { at = 0x389, size = 4, is = 0x300 }
+note = "0xC49DC0: a country flag test. The scope's tag at +0x44 (+0x2C when the byte at +0x4B is 0); a tag with top byte 0 logs a script error and answers false. Otherwise the flag id from the trigger's vtable +0x80 (0xC49790) and a search of the country's 16-bit ids at +0x280..+0x288, then +0x300..+0x308, one at a time; true at the first match. Reads only; the whole function"
+
+[symbol.country_flag_test.build."eu4-1.37.5-steam-win64"]
+rva = 0xC49DC0
+sha256 = "714388F774562F9E2559FA328DECDB10FA884643A1BF610B0C9F719E0DBC381C"
+size = 959
+
+[symbol.country_flag_test.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC48570
+sha256 = "E0B473B7AA55D30753B47D396BD66C59330A39BC31E69666ABFF354FA8B4BF2E"
+size = 959
+
+[symbol.country_flag_test.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC48570
+sha256 = "E0B473B7AA55D30753B47D396BD66C59330A39BC31E69666ABFF354FA8B4BF2E"
+size = 959
+
 [symbol.flag_test_make]
 memory = "code"
 signature = "void* (void* out)"
@@ -3193,6 +3223,50 @@ size = 155
 rva = 0x94820
 sha256 = "732468F0BBC2C8A2A290DAE2AC50FB9F92F4094EA3411139805B20A5C0F57D88"
 size = 155
+
+[symbol.random_province_list]
+memory = "code"
+signature = "void (void* effect, void* scope, void* list)"
+values.scope_stack_offset = { at = 0x2E, size = 1, is = 0x20 }
+values.list_offset = { at = 0x3F, size = 4, is = 0x1CD8 }
+values.list_count_offset = { at = 0x46, size = 4, is = 0x1CE4 }
+values.template_offset = { at = 0x66, size = 1, is = 0x28 }
+values.template_visible_offset = { at = 0x69, size = 4, is = 0x228 }
+values.province_id_offset = { at = 0x76, size = 1, is = 0x20 }
+values.scope_tag_stack_offset = { at = 0x7B, size = 1, is = 0x4C }
+values.scope_province_stack_offset = { at = 0x90, size = 1, is = 0x48 }
+values.children_offset = { at = 0x94, size = 1, is = 0x40 }
+values.child_count_offset = { at = 0x98, size = 1, is = 0x4C }
+values.evaluate_slot = { at = 0xAF, size = 1, is = 0x30 }
+values.array_count_offset = { at = 0xCA, size = 1, is = 0x14 }
+values.array_capacity_offset = { at = 0xD2, size = 1, is = 0x10 }
+values.array_data_offset = { at = 0x10C, size = 1, is = 0x08 }
+note = "0x63FBC0, random_province's list (slot 0x98 of its effect, called by 0x63F6A0): a scope from the caller's (0x6F7140), then for each entry of the province list whose template has bit 3 of +0x228: the scope's province (+0x28) and tag (+0x2C, \"---\"), the limit's children at +0x40 (count +0x4C) through vtable +0x30 until one is false, else the province id appended to the int array (data +8, capacity +0x10, count +0x14; when full, capacity max(2 x capacity, count + 1) from operator new through a thunk and int_array_set_data); the whole function"
+
+[symbol.random_province_list.build."eu4-1.37.5-steam-win64"]
+rva = 0x63FBC0
+sha256 = "E3F6FBA012E8024EEBD98310DC40C72D50E4C41C6CC4D5038BCE6129A2ECC692"
+size = 346
+
+[symbol.random_province_list.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x63F690
+sha256 = "143EA39E4A09D6A289FFB18345794F12337246EBE9468CDF416DF0AFE77C4A90"
+size = 346
+
+[symbol.random_province_list.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x63F690
+sha256 = "143EA39E4A09D6A289FFB18345794F12337246EBE9468CDF416DF0AFE77C4A90"
+size = 346
+
+[symbol.int_array_set_data]
+sha256 = "F607E4032C770A16312970166E8BEE97DC26035B325613F9F8B49CED89F55BB6"
+size = 96
+memory = "code"
+signature = "void (void* array, void* data, int32_t capacity)"
+note = "0xCF9F0: copies an int array's count of entries into new data, frees the old data through the array's vtable +0x10 and sets data (+8) and capacity (+0x10); 0x63FBC0 grows its list with it; the whole function"
+build."eu4-1.37.5-steam-win64" = { rva = 0xCF9F0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xCFA20 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xCFA20 }
 
 # --- variable_read (prototype, off by default) -------------------------------------------
 # A province's (+0x238) and a country's (+0x330) script variables: a 0x50-byte object, its vtable at +0 and an
@@ -4113,3 +4187,36 @@ note = "0x93D130: the constructor 0x939EF0(object, country) right after modifier
 build."eu4-1.37.5-steam-win64" = { rva = 0x93D15B }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x93C38B }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x93C38B }
+
+# --- is_number (prototype, off by default) --------------------------------------------------
+
+[symbol.is_number_match]
+memory = "code"
+signature = "bool (const void* text)"
+values.capacity_offset = { at = 0x160, size = 1, is = 0x18 }
+values.inline_capacity = { at = 0x161, size = 1, is = 0x10 }
+note = "0x6A8C90 (called from 0x6A9230 and 0x6A9810, export_to_variable's country and province values): builds an std::regex of is_number_pattern (ECMAScript, through 0x6DA5B0) and answers regex_match over the text (the inline buffer while the capacity at +0x18 is below 16, else the pointer at +0) up to its first NUL; the whole function"
+
+[symbol.is_number_match.build."eu4-1.37.5-steam-win64"]
+rva = 0x6A8C90
+sha256 = "27D63F3C98E84EBB76DAB2AF25023AF483A87124CD3B7D0A49542F2F00B803C7"
+size = 1436
+
+[symbol.is_number_match.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x6A8760
+sha256 = "718D5CC8AF05F004F3FD137306DD5AFC6D68F24F7CE0A51F9B6E11DD0743FCBE"
+size = 1436
+
+[symbol.is_number_match.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x6A8760
+sha256 = "718D5CC8AF05F004F3FD137306DD5AFC6D68F24F7CE0A51F9B6E11DD0743FCBE"
+size = 1436
+
+[symbol.is_number_pattern]
+sha256 = "D8CD02DA2BEAA16ED4B82AAC9EA1199E61B21681A349758E0E6F5822EAD9FE59"
+size = 20
+memory = "read"
+note = "the 20 characters of 0x6A8C90's pattern, \\-?[0-9]+(\\.[0-9]*)? (0x6A8C90 + 0x14B passes its end, 0x6DA5B0 + 0x2D its start)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1CA8FD0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1C91CC0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1C91CC0 }

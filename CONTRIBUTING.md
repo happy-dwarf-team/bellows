@@ -29,7 +29,8 @@ game behaviour when enabled is still a `feat`; say so in the description.
 Breaking changes (a setting renamed or removed, a value that means something
 else, a higher Anvil requirement) take `!` and a `BREAKING CHANGE:` paragraph;
 before 1.0.0 they bump the minor version, from 1.0.0 the major. What counts is
-the list in [Compatibility](docs/usage.md#compatibility): the module ids,
+the list the plugin's page promises players
+([What stays the same in every 3.x release](https://anvil.happydwarf.dev/plugins/bellows/#what-stays-the-same-in-every-3x-release)): the module ids,
 `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_*` and
 `save_compress_threads` with their ranges and values, `profile` and the ids of its profiles, and the Anvil requirement. The diagnostics
 (`zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile`,
@@ -131,6 +132,22 @@ lists and pixels.
 
 `test_rough_travel` does the same with `BELLOWS_ROUGH_TRAVEL_CORPUS`: the
 game's own values of `0x96C400` on generated pixel pairs and map widths.
+
+## Diagnostics
+
+The `diagnostics` module (off by default) holds the lab's tools. With it off,
+none of their code runs. Each tool is a setting of the module, off until chosen;
+its description in [`plugin/settings.toml`](plugin/settings.toml) says what it
+records:
+
+- ten profiles and probes: `zip_profile`, `token_dict_profile`, `range_profile`,
+  `tick_profile`, `army_search_profile`, `score_probe`, `monthly_probe`,
+  `province_loop_probe`, `alloc_probe` and `stat_probe`;
+- under Advanced, `<module>_check` ("Check: <name>") for every module except
+  `mimalloc`, `open_warmup`, `verifypath_session`, `frame_pacing` and
+  `never_throttle`. A check runs while Diagnostics and its module are on: the
+  module also runs the game's own code, counts differences and gets slower.
+  `"verify"` in the design notes and the measurement record means this check.
 
 ## Game addresses
 

@@ -250,6 +250,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "is_number"
+name = "Number test"
+description = "Prototype: tells whether an exported value is a number without building a regular expression. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "variable_read"
 name = "Script variable read"
 description = "Prototype: reads a script variable for a scope without the game's two heap allocations per read. Same values."
@@ -261,6 +269,14 @@ default = false
 id = "ets_lookup"
 name = "Per-thread slot lookup"
 description = "Prototype: finds a thread's slot without calling tbb.dll; reads country modifiers without it. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "country_flag_scan"
+name = "Country flag search"
+description = "Prototype: searches a country's flags 8 at a time once it has many (late games, big mods). Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false

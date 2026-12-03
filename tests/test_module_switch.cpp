@@ -1,7 +1,7 @@
 // One switch per feature (Bellows 2.0, Anvil ADR 0013): what a module runs as, from the core's switch
 // and the Diagnostics module; and plugin.toml's [[modules]] against plugin/settings.toml (against the
 // ids src/plugin.cpp asks for: tests/test_plugin_load.cpp): every module in
-// a group of docs/usage.md's order, short names and descriptions, every setting a module's, the checks and
+// a group of the plugin page's order (Modules), short names and descriptions, every setting a module's, the checks and
 // profiles in Diagnostics, and each mode setting of 1.x retired into its module.
 #include "module_switch.hpp"
 
@@ -83,8 +83,8 @@ int main() {
         assert(Words(name) <= 4 && description.size() <= 110);
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
-    assert(groups == order);  // each group once, in docs/usage.md's order
-    assert(declared.size() == 38 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(groups == order);  // each group once, in the plugin page's order
+    assert(declared.size() == 40 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -126,9 +126,12 @@ int main() {
         extra.insert(base.begin(), base.end());
         return extra;
     };
-    expect("default", nullptr, base, baseValues);
+    // Default also compresses saves on several threads (checked on the base game's compressed autosaves).
+    std::set<std::string> defaultValues = baseValues;
+    defaultValues.insert("save_compress_threads");
+    expect("default", nullptr, base, defaultValues);
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags.
-    expect("mt3", "2630437525", with({"province_flag_index", "variable_read", "ets_lookup"}), baseValues);
+    expect("mt3", "2630437525", with({"province_flag_index", "variable_read", "ets_lookup", "is_number"}), baseValues);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
         const toml::table& p = *node.as_table();
@@ -173,7 +176,8 @@ int main() {
                                           "fixed_read",     "relation_month",      "province_flag_index",
                                           "variable_read",  "knowledge_index", "text_lexer",
                                           "variable_write", "ets_lookup", "province_view_leak",
-                                          "modifier_reset_once"};
+                                          "modifier_reset_once", "is_number",
+                                          "country_flag_scan"};
     assert(checks.size() == 19 + since2.size());
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
