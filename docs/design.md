@@ -49,6 +49,7 @@ code only.
 | `month_loops` | Simulation, prototype, off by default: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
+| `trigger_switch_cache` | Simulation, prototype, off by default: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
@@ -1257,6 +1258,45 @@ module would have kept) go to `reform_validate.tsv` every 5 s.
 **Size.** Lab profiles (main-thread samples, late saves): `0x7B2940` is about 2.7 % of the main thread on
 Anbennar, 0.9 % on Ante Bellum and 0.5 % on Meiou and Taxes, about a quarter of it in `0x7A5AE0`. The saving is
 the `potential` part of that quarter.
+
+### trigger_switch_cache (simulation, prototype)
+
+**What the game does.** `0x69EF60` runs a `trigger_switch` effect. The effect holds one trigger object (`+0x38`,
+made when the script was read by the game's trigger factory `0xB8BA90` from the `on_trigger` key), its cases as
+0x208-byte tokens (`+0x40` to `+0x48`) and one effect per case (`+0x58`). For each case in order the function
+assigns the case's token to the trigger object (slot `+0x38`), validates it (slot `+0x68`) and evaluates it with
+the effect's scope (slot `+0x30`); the first case that answers true runs its effect (slot `+0x78`) and the walk
+ends. So every execution parses every case it passes again: key lookups, string copies and heap calls, which are
+most of the function's time in the lab's profiles.
+
+**What the module does.** The effect's reader `0x69EDF0` is hooked to note, per effect, the trigger key the game
+passes to its factory (the reader's current key at `+0x440` when the read key is `on_trigger`, `0x3325`). At an
+execution on the game's main thread, for an effect with a noted key, the module makes one trigger object per case
+with the same factory and key, and parses it with the game's two slots: case k's object gets the cases 0..k in
+order, the sequence the game's shared object goes through on its way to case k in one execution, so an assignment
+that leaves part of the object as an earlier case set it leaves it the same way. It then evaluates the kept objects
+in order with the game's scope and runs the first matching case's effect with the game's scope and flags. The
+objects are kept per effect while the effect's trigger pointer, case array and effect array are the ones they were
+made from, and are freed by the main thread at its first execution after a session change (an assignment may have
+resolved a name, such as a tag, against the old session). Executions on other threads, effects read before the
+module was in place and effects whose objects the factory could not make run the game's function.
+
+**What can differ.** The answer differs only if an assignment depends on game state that changes within a session
+(an object parsed once would then answer otherwise than one parsed at the execution), or if a case's evaluation has
+side effects that the kept object would see differently. The shared object's contents after the call differ (the
+game's object holds the last case it reached; the module leaves it as the last walk of the game left it), but its
+two readers, the tooltip `0x69F020` and `0x69EF60` itself, assign a case before they evaluate. A validation that
+writes an error.log line writes it once per parse instead of once per execution.
+
+**Check.** `verify` runs the game's walk on the effect's own object (its four slots, in its order) and then the
+module's choice, counts differing choices, and runs the game's choice. `on` makes the same check on every 256th
+execution and runs the game's function for good after a difference. The counters (executions, from the kept objects,
+objects made, left to the game, checks, differences, other threads, effects without a key, executions without a
+matching case) go to `trigger_switch_cache.tsv` every 5 s.
+
+**Size.** Lab profiles (main-thread samples) put `0x69EF60` at about 0.4 % of the main thread on Meiou and Taxes,
+1.2 % on 2 January, with 5 of its 6 samples in the assignment and validation; the base game, Anbennar and Ante
+Bellum showed none.
 
 ### province_flag_index (simulation, prototype)
 

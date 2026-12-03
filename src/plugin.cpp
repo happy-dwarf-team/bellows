@@ -183,6 +183,8 @@ struct Bellows : anvil::Plugin {
             Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
             // prototype, off by default: mid hooks at 0x7B29F4 (in 0x7B2940) and 0x7A5B8E (in 0x7A5AE0).
             Feature("reform_validate", sb::InstallReformValidate, &cfg::reform_validate_check),
+            // prototype, off by default: hooks the entries of 0x69EDF0 and 0x69EF60.
+            Feature("trigger_switch_cache", sb::InstallTriggerSwitchCache, &cfg::trigger_switch_cache_check),
             // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x63FBC0, 0x7371F0, 0x737390, 0x76E450
             // and 0x74E660.
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
@@ -341,6 +343,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
+            sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();

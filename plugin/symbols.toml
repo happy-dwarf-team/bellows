@@ -4288,6 +4288,81 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x7A5BCE }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x7A4F3E }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x7A4F3E }
 
+# --- trigger_switch_cache (off by default) ---------------------------------------------------
+
+[symbol.trigger_switch_execute]
+memory = "code"
+signature = "void (void* effect, void* scope, int32_t flags)"
+values.cases_end_offset = { at = 0x16, size = 1, is = 0x48 }
+values.cases_begin_offset = { at = 0x24, size = 1, is = 0x40 }
+values.trigger_offset = { at = 0x53, size = 1, is = 0x38 }
+values.case_stride = { at = 0x59, size = 4, is = 0x208 }
+values.assign_slot = { at = 0x66, size = 1, is = 0x38 }
+values.validate_slot = { at = 0x70, size = 1, is = 0x68 }
+values.evaluate_slot = { at = 0x7D, size = 1, is = 0x30 }
+values.effects_offset = { at = 0x8D, size = 1, is = 0x58 }
+values.execute_slot = { at = 0x9D, size = 1, is = 0x78 }
+note = "0x69EF60: a trigger_switch effect's execution: for each case token (+0x40..+0x48, 0x208 bytes each) the trigger object at +0x38 gets slot +0x38 (assign) and +0x68 (validate) and is evaluated (+0x30); the first true case runs its effect (+0x58, slot +0x78); the whole function"
+
+[symbol.trigger_switch_execute.build."eu4-1.37.5-steam-win64"]
+rva = 0x69EF60
+sha256 = "386B434F203E619D21C5440236589307B1AF8452F7B610D881C401470AD9B3F6"
+size = 183
+
+[symbol.trigger_switch_execute.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x69EA30
+sha256 = "386B434F203E619D21C5440236589307B1AF8452F7B610D881C401470AD9B3F6"
+size = 183
+
+[symbol.trigger_switch_execute.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x69EA30
+sha256 = "386B434F203E619D21C5440236589307B1AF8452F7B610D881C401470AD9B3F6"
+size = 183
+
+[symbol.trigger_switch_read]
+memory = "code"
+signature = "void (void* effect, void* reader, int32_t key)"
+values.trigger_key = { at = 0x18, size = 4, is = 0x3325 }
+values.trigger_offset = { at = 0xB2, size = 1, is = 0x38 }
+values.reader_key_offset = { at = 0x12B, size = 4, is = 0x440 }
+note = "0x69EDF0: reads one key of a trigger_switch effect; for the on_trigger key (0x3325) it makes the trigger object with 0xB8BA90 from the reader's current key (+0x440) and stores it at +0x38; any other key is a case, assigned into +0x38, with its effect; the whole function"
+
+[symbol.trigger_switch_read.build."eu4-1.37.5-steam-win64"]
+rva = 0x69EDF0
+sha256 = "D86FEB23E44A3D4B1CF564557860345B219CA3C3FB6773E410DEE1659BA3388C"
+size = 363
+
+[symbol.trigger_switch_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x69E8C0
+sha256 = "69197C55DB00FAE482AC33E1FF2F578E69AE5FBD3A3D484F208D0756AAC92526"
+size = 363
+
+[symbol.trigger_switch_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x69E8C0
+sha256 = "69197C55DB00FAE482AC33E1FF2F578E69AE5FBD3A3D484F208D0756AAC92526"
+size = 363
+
+[symbol.trigger_create]
+memory = "code"
+signature = "void* (void* out, int32_t key)"
+note = "0xB8BA90: the game's trigger factory: writes a new trigger object for a trigger key into *out (an owning pointer, null for an unknown key) and returns out. Not hooked; its first 33 bytes"
+
+[symbol.trigger_create.build."eu4-1.37.5-steam-win64"]
+rva = 0xB8BA90
+sha256 = "BFD4324956A96F0DAF1AE031BCEB79E51241B04DC736CF1F9C026D055637FEE0"
+size = 33
+
+[symbol.trigger_create.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB8A240
+sha256 = "BFD4324956A96F0DAF1AE031BCEB79E51241B04DC736CF1F9C026D055637FEE0"
+size = 33
+
+[symbol.trigger_create.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB8A240
+sha256 = "BFD4324956A96F0DAF1AE031BCEB79E51241B04DC736CF1F9C026D055637FEE0"
+size = 33
+
+
 # --- month_loops: three monthly loops that do nothing on most calls ---------------
 
 [symbol.month_n7_setup]

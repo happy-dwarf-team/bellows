@@ -428,6 +428,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.trigger_switch_cache_check]
+type = "bool"
+default = false
+label = "Check: Trigger switch cache"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.province_flag_index_check]
 type = "bool"
 default = false
