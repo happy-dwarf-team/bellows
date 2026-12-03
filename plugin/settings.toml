@@ -482,6 +482,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.timed_modifier_skip_check]
+type = "bool"
+default = false
+label = "Check: Modifier expiry skip"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.knowledge_index_check]
 type = "bool"
 default = false

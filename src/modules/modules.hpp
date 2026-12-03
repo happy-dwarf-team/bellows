@@ -55,6 +55,9 @@ bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by defau
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
 bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
+bool InstallTimedModifierSkip(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportTimedModifierSkip();  // at exit: timed_modifier_skip.tsv once more
+void NoteTimedModifierSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default

@@ -1493,6 +1493,39 @@ module would answer from `+0x68` (a dynamic name is resolved only once, by the g
 gets the counters every 5 s and at exit. `"on"` counts nothing. `country_flag_scan_core.hpp` and its test hold
 the search.
 
+### timed_modifier_skip (simulation, prototype)
+
+`0x9F6FD0` runs once a day for every province, from the province's daily update `0x9F52E0` on the main thread (its
+one caller). It walks the province's vector of timed-modifier pointers (`+0x2F0..+0x2F8`) from the back and removes
+an entry iff today (game state `+0x1DD0`) is after the entry's end date (`+0x44`, hours) **and** that date's year is
+above 1: the date plus `0xFD63AA40` in 32 bits (that is, less 43,800,000), divided by 24 and then by 365, each
+rounding down (`+0x78..+0x105`). The year test keeps permanent modifiers: `0x9F9DE0` gives a modifier without a
+duration the end date of the game's start time, which falls in year 0 or 1. A removal posts a message and a log line
+and frees the entry; a call that removes nothing changes nothing. On MEIOU and Taxes the walk is 1.1–1.7 % of the
+main thread and 3–5.5 % of normal days, since provinces hold many timed modifiers and on most days none ends.
+
+The module keeps, per province id, the least end date over the entries whose year is above 1 (`INT32_MAX` when
+none), taken right after a call of the game's function, with the vector's begin and end. A later call with
+`today <= least` and the same vector removes nothing and returns at once; any other call runs the game's function
+and takes the minimum again. A removal can only raise the minimum, and it moves the vector's end, so the next call
+runs the game's function anyway. An insert can lower it, so the memo also keys on:
+
+- the province's add counter, raised before and after `0x9F9DE0`, the only function that inserts into the vector in
+  a running game: its sorted insert `0xA31DA0` has no other caller, its push_back is inline, and no other function
+  writes the vector's end except to remove (`0x9F9CC0`, `0xA00270`, the clears `0x9DCC10` and `0x9F9A70`, the prune
+  itself). A memo is taken only while the counter is even and unchanged across the call.
+- a generation, raised before and after `0x9D8FC0` (a province member read from a save or a history file; its
+  timed-modifier member pushes into the vector) and at every session change, so no memo survives a load.
+
+The end date of an entry is written only when it is made (`0x9F9DE0`, the constructors, the save reader); no
+function changes it in place.
+
+The prune's hook is innermost (Anvil 1.28.0); the other two are plain hooks. `"verify"` never skips: a call the
+module would skip runs the game's function, and a vector it changed counts as a mismatch. `"on"` does that check on
+every 64th skip and goes back to the game's function for good after a mismatch. `timed_modifier_skip.tsv` gets the
+counters every 5 s and at exit. `timed_modifier_skip_core.hpp` and its test hold the year arithmetic and the skip
+rule; the lab checked the year against the game's own code for all 2^32 end dates.
+
 ### knowledge_index (simulation, prototype)
 
 The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
