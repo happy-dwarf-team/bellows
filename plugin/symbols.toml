@@ -5165,3 +5165,67 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x316638 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x3165C8 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x3165C8 }
 
+# --- favors_scan --------------------------------------------------------------------------------
+
+[symbol.favors_update]
+memory = "code"
+signature = "void (void* country)"
+values.favors_available = { at = 0xA, rip_relative = 0xE, type = "const unsigned char" }
+values.valid_offset = { at = 0x18, size = 1, is = 0x27 }
+values.type_offset = { at = 0x22, size = 1, is = 0x26 }
+values.type_skipped = { at = 0x23, size = 1, is = 7 }
+values.id_offset = { at = 0x2D, size = 1, is = 0x24 }
+values.favors_rebels_index = { at = 0x31, rip_relative = 0x35, type = "const int" }
+values.favors_pirates_index = { at = 0x41, rip_relative = 0x45, type = "const int" }
+values.favors_natives_index = { at = 0x51, rip_relative = 0x55, type = "const int" }
+values.owned_count_offset = { at = 0x60, size = 4, is = 0x1344 }
+values.favors_game_state = { at = 0x6E, rip_relative = 0x72, type = "const unsigned char* const" }
+values.countries_offset = { at = 0x7F, size = 4, is = 0x1D08 }
+values.countries_count_offset = { at = 0x86, size = 4, is = 0x1D14 }
+values.tag_offset = { at = 0xB6, size = 1, is = 0x20 }
+values.wars_offset = { at = 0x131, size = 4, is = 0x1548 }
+values.wars_count_offset = { at = 0x13B, size = 4, is = 0x1554 }
+values.war_entry_shift = { at = 0x142, size = 1, is = 4 }
+values.rivals_offset = { at = 0x1A0, size = 4, is = 0x2248 }
+values.rival_tag_offset = { at = 0x1B3, size = 1, is = 0x10 }
+values.rival_next_offset = { at = 0x1C1, size = 1, is = 0x28 }
+values.statuses_offset = { at = 0x1D1, size = 4, is = 0x1510 }
+values.gains_offset = { at = 0x1DC, size = 4, is = 0x9980 }
+values.favor_offset = { at = 0x1EE, size = 1, is = 0x20 }
+values.favor_cap = { at = 0x1FD, size = 4, is = 100000 }
+note = "0x2F99E0: a country's monthly favor update, from the parallel loop 0x77EE90 only. When favors are available (0x975110) and the country is live (tag valid byte +0x27, type +0x26 not 7, id +0x24 not the rebels', pirates' or natives', owned provinces +0x1344 not 0), walks the game state's countries (+0x1D08, count +0x1D14) and for each live one writes favors (+0x20) of its status row (+0x1510, 0x48 bytes per id) toward this country: 0 for itself, for an id in this country's wars (+0x1548, 16-byte entries, count +0x1554) or rivals (+0x2248, tag +0x10, next +0x28), else the row plus this country's gain (+0x9980) clamped to 0..100000. The whole function"
+
+[symbol.favors_update.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F99E0
+sha256 = "96D8EAD8361CE2A99BB5F0BB8D4D4BF8F19A6EE592125E64C752412E4E86AE37"
+size = 619
+
+[symbol.favors_update.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F9990
+sha256 = "51979B25E1AFBAE6D0B3544ED311EDEA1A5A5234E40F6A01BA53A6E0B51454BD"
+size = 619
+
+[symbol.favors_update.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F9990
+sha256 = "51979B25E1AFBAE6D0B3544ED311EDEA1A5A5234E40F6A01BA53A6E0B51454BD"
+size = 619
+
+[symbol.favors_parallel_for]
+memory = "code"
+signature = "void (const void* countries, const void* body)"
+note = "0x77EE90 (one caller: the monthly update 0x75D690): the parallel loop over the countries whose body (0x789180, 0x7891D0) only calls 0x2F99E0 for each. The whole function"
+
+[symbol.favors_parallel_for.build."eu4-1.37.5-steam-win64"]
+rva = 0x77EE90
+sha256 = "DF7C3F14608AA9343A8E62FED7917BD5CF0CC3078018A33C52F44FAD6BB82DBF"
+size = 1196
+
+[symbol.favors_parallel_for.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x77E0D0
+sha256 = "339F175ED0797BB88F8995FB36117532DF9D13B463DB82814886330478611C3C"
+size = 1196
+
+[symbol.favors_parallel_for.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x77E0D0
+sha256 = "339F175ED0797BB88F8995FB36117532DF9D13B463DB82814886330478611C3C"
+size = 1196

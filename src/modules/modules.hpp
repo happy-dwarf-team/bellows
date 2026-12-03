@@ -62,6 +62,8 @@ void ReportTimedModifierSkip();  // at exit: timed_modifier_skip.tsv once more
 void NoteTimedModifierSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 bool InstallFleetReach(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportFleetReach();  // at exit: fleet_reach.tsv once more
+bool InstallFavorsScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportFavorsScan();  // at exit: favors_scan.tsv once more
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
