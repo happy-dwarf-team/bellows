@@ -180,7 +180,7 @@ int main() {
                                           "modifier_reset_once", "reform_validate", "trigger_switch_cache", "is_number",
                                           "country_flag_scan", "month_loops", "province_modifier_heap",
                                           "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum",
-                                          "parfor_pool", "govname_select", "favors_scan", "trade_power_skip"};
+                                          "parfor_pool", "govname_select", "favors_scan", "trade_power_skip", "save_inflate"};
     assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 

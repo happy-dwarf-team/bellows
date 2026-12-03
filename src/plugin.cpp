@@ -223,6 +223,8 @@ struct Bellows : anvil::Plugin {
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
             // prototype, off by default: hooks the entry of 0x171F3F0.
             Feature("save_checksum", sb::InstallSaveChecksum, &cfg::save_checksum_check),
+            // prototype, off by default: hooks the entry of 0x153BCE0.
+            Feature("save_inflate", sb::InstallSaveInflate, &cfg::save_inflate_check),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),

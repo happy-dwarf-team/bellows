@@ -416,6 +416,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "save_inflate"
+name = "Save decompression"
+description = "Prototype: unpacks a compressed save faster when it loads. Same contents, checked as the game does."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "diagnostics"
 name = "Diagnostics"
 description = "Lab tools: timing profiles and checks against the game's own code. Slower; for testing Bellows."

@@ -5345,3 +5345,33 @@ size = 223
 rva = 0x3291C0
 sha256 = "F9C90EF24A5072D6060780E2E607713B95209B784612F4B68A67E1AD237A2B74"
 size = 223
+
+# --- save_inflate (prototype, off by default) -------------------------------------------------
+
+[symbol.save_extract_member]
+memory = "code"
+signature = "bool (void* archive, void* out, const void* name)"
+values.entry_count_offset = { at = 0x38, size = 1, is = 0x32 }
+values.entries_offset = { at = 0x46, size = 1, is = 0x10 }
+values.entry_name_offset = { at = 0x4E, size = 1, is = 0x30 }
+values.name_capacity_offset = { at = 0x57, size = 1, is = 0x18 }
+values.name_inline_capacity = { at = 0x58, size = 1, is = 0x10 }
+values.seek_slot = { at = 0xC5, size = 1, is = 0x60 }
+values.read_slot = { at = 0x106, size = 1, is = 0x20 }
+values.write_slot = { at = 0x380, size = 1, is = 0x50 }
+note = "extracts one member of a save's ZIP archive into a file object: finds the entry by name (entries +0x10, count +0x32, name pointer +0x30; the name an std::string, inline while the capacity +0x18 is below 16), seeks the archive's stream (+0) to the local header (entry +0x2A) through slot +0x60, reads through slot +0x20, compares the local header with the entry, inflates method 8 with zlib 1.2.8 through the work buffer (+0x50, size +0x58), writes through the file's slot +0x50 and checks a byte-at-a-time CRC-32 (table 0x1D91CD0) with the entry's (+0x10); the whole function"
+
+[symbol.save_extract_member.build."eu4-1.37.5-steam-win64"]
+rva = 0x153BCE0
+sha256 = "116BC16DE22BFF55103D5C5050317EA82C50E0FBD85152BC214DBD6649AF77C8"
+size = 1247
+
+[symbol.save_extract_member.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1532BE0
+sha256 = "F97FEBD63A28878501F3C4C275747F3B7F5FCE624BD4708A78A73F75EDA52B66"
+size = 1247
+
+[symbol.save_extract_member.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1532BE0
+sha256 = "F97FEBD63A28878501F3C4C275747F3B7F5FCE624BD4708A78A73F75EDA52B66"
+size = 1247

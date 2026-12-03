@@ -61,6 +61,22 @@ function(sb_add_zlib target dir)
 endfunction()
 sb_add_zlib(sb_zlib ${zlib_SOURCE_DIR})
 
+# libdeflate for save_inflate's decode of a save's members and their CRC-32. Only the decompression and CRC
+# sources: SOURCE_SUBDIR without a CMakeLists.txt, so libdeflate's own project is not added.
+FetchContent_Declare(libdeflate
+    URL https://github.com/ebiggers/libdeflate/archive/refs/tags/v1.23.tar.gz
+    URL_HASH SHA256=1ab18349b9fb0ce8a0ca4116bded725be7dcbfa709e19f6f983d99df1fb8b25f
+    SOURCE_SUBDIR none)
+FetchContent_MakeAvailable(libdeflate)
+add_library(sb_libdeflate STATIC
+    ${libdeflate_SOURCE_DIR}/lib/deflate_decompress.c ${libdeflate_SOURCE_DIR}/lib/crc32.c
+    ${libdeflate_SOURCE_DIR}/lib/utils.c ${libdeflate_SOURCE_DIR}/lib/x86/cpu_features.c
+    ${libdeflate_SOURCE_DIR}/lib/arm/cpu_features.c)
+target_include_directories(sb_libdeflate PUBLIC ${libdeflate_SOURCE_DIR})
+if(MSVC)
+    target_compile_options(sb_libdeflate PRIVATE /W0)
+endif()
+
 # The Anvil SDK: the AnvilPlugin CMake package (anvil_add_plugin, the headers,
 # anvil.exe for `anvil gen` and `anvil check`).
 #   - By default the SDK archive of the Anvil release SB_ANVIL_VERSION, checked
@@ -126,6 +142,7 @@ set(SB_SOURCES
     src/modules/province_flag_index.cpp
     src/modules/is_number.cpp
     src/modules/save_checksum.cpp
+    src/modules/save_inflate.cpp
     src/modules/province_modifier_heap.cpp
     src/modules/variable_read.cpp
     src/modules/ets_lookup.cpp
@@ -161,7 +178,7 @@ configure_file(src/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/sb_version.rc @ONLY
 anvil_add_plugin(bellows PLUGIN_DIR plugin
     SOURCES src/plugin.cpp ${SB_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/sb_version.rc)
 target_include_directories(bellows PRIVATE src)
-target_link_libraries(bellows PRIVATE tomlplusplus::tomlplusplus mimalloc-static sb_zlib shell32 ole32 uuid)
+target_link_libraries(bellows PRIVATE tomlplusplus::tomlplusplus mimalloc-static sb_zlib sb_libdeflate shell32 ole32 uuid)
 target_compile_definitions(bellows PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 if(MSVC)
     target_compile_options(bellows PRIVATE /EHsc)
@@ -233,6 +250,14 @@ if(SB_BUILD_TESTS)
         target_compile_options(test_transfer_skip PRIVATE /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
     add_test(NAME transfer_skip COMMAND test_transfer_skip)
+    # save_inflate: the header checks and libdeflate's decode of members Bellows' zlib wrote.
+    add_executable(test_save_inflate tests/test_save_inflate.cpp)
+    target_include_directories(test_save_inflate PRIVATE src)
+    target_link_libraries(test_save_inflate PRIVATE sb_zlib sb_libdeflate)
+    if(MSVC)
+        target_compile_options(test_save_inflate PRIVATE /utf-8 /permissive- /EHsc /UNDEBUG)
+    endif()
+    add_test(NAME save_inflate COMMAND test_save_inflate)
     # bellows.dll's anvil_plugin_load against a stand-in host (tests/test_plugin_load.cpp).
     add_executable(test_plugin_load tests/test_plugin_load.cpp)
     target_include_directories(test_plugin_load PRIVATE $<TARGET_PROPERTY:bellows,INCLUDE_DIRECTORIES>)
