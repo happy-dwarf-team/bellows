@@ -4286,3 +4286,241 @@ note = "0x7A5AE0: where the potential walk ends when every trigger held; the val
 build."eu4-1.37.5-steam-win64" = { rva = 0x7A5BCE }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x7A4F3E }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x7A4F3E }
+
+# --- month_loops: three monthly loops that do nothing on most calls ---------------
+
+[symbol.month_n7_setup]
+memory = "code"
+note = "0x2F36C0, before the n7 loop: begin 0xC9720 and end 0xC3050 of the country vector rsi into [rsp+0x60] and [rsp+0x70] ([rsp+0x68] = rsi), then with bl != 0 the other loop (0x2F9C50 and 0x2C6F10 per element); with bl == 0 it goes to month_n7_site with rax = the end's slot. Pinned, not changed"
+
+[symbol.month_n7_setup.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F6052
+sha256 = "34EAC06AE10FBC85DF6FEDDE84E273893824C9D2B6F691528B1B417B9BCF27BA"
+size = 159
+
+[symbol.month_n7_setup.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F6002
+sha256 = "D353CB9F345566B63DEE11FFEFA1ECAB66065084F5FD581F73CCC53B34E3AEA7"
+size = 159
+
+[symbol.month_n7_setup.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F6002
+sha256 = "D353CB9F345566B63DEE11FFEFA1ECAB66065084F5FD581F73CCC53B34E3AEA7"
+size = 159
+
+[symbol.month_n7_site]
+memory = "code"
+note = "the start of the n7 loop: mov rbx,[rax]; nop. Mid hook: the module answers the loop when the list of the country with the tag [r13] is empty"
+
+[symbol.month_n7_site.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F60F1
+sha256 = "08AF72D656D349DCCD05BEDEFFF4392E848F10B194AEB82FF9C3042C890D5991"
+size = 7
+
+[symbol.month_n7_site.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F60A1
+sha256 = "08AF72D656D349DCCD05BEDEFFF4392E848F10B194AEB82FF9C3042C890D5991"
+size = 7
+
+[symbol.month_n7_site.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F60A1
+sha256 = "08AF72D656D349DCCD05BEDEFFF4392E848F10B194AEB82FF9C3042C890D5991"
+size = 7
+
+[symbol.month_n7_loop]
+memory = "code"
+note = "the n7 loop, pinned whole: per element of rsi 0xC9A20, 0x9A010, then 0x2C6F10([r13], the element's tag +0x20) and 0xC9A30, until the iterator [rsp+0x60] reaches the end [rsp+0x70]"
+
+[symbol.month_n7_loop.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F60F8
+sha256 = "BA980C4FA7143A37DBF6688412FACC512FB1BC6CC2D0A7713B616690B12C374B"
+size = 87
+
+[symbol.month_n7_loop.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F60A8
+sha256 = "AB8453D568240889E29EFA26A1B8961EBE21A9740C030CA25984895047BEF477"
+size = 87
+
+[symbol.month_n7_loop.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F60A8
+sha256 = "AB8453D568240889E29EFA26A1B8961EBE21A9740C030CA25984895047BEF477"
+size = 87
+
+[symbol.month_n7_exit]
+memory = "code"
+note = "after the n7 loop: mov rcx,r12; call 0x2C6580 (lea rax,[rcx+0x98D0]; ret). Where the module resumes, and a mid hook for the check"
+
+[symbol.month_n7_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F614F
+sha256 = "07734D6D0B2CD8FEBC39BF70B54504CAC69362189B2CDB8DE889D00034052E8C"
+size = 8
+
+[symbol.month_n7_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F60FF
+sha256 = "07734D6D0B2CD8FEBC39BF70B54504CAC69362189B2CDB8DE889D00034052E8C"
+size = 8
+
+[symbol.month_n7_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F60FF
+sha256 = "07734D6D0B2CD8FEBC39BF70B54504CAC69362189B2CDB8DE889D00034052E8C"
+size = 8
+
+[symbol.month_n6_site]
+memory = "code"
+note = "the start of the n6 loop: lea rdx,[rbp+0x278]. Mid hook: the module answers the loop when the country r12's list (+0x14F8) is empty"
+
+[symbol.month_n6_site.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F73C5
+sha256 = "6AF67149FCC09A33BDF7AF05975F2BA173950122A948994794BEBEA26866D3F0"
+size = 7
+
+[symbol.month_n6_site.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F7375
+sha256 = "6AF67149FCC09A33BDF7AF05975F2BA173950122A948994794BEBEA26866D3F0"
+size = 7
+
+[symbol.month_n6_site.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F7375
+sha256 = "6AF67149FCC09A33BDF7AF05975F2BA173950122A948994794BEBEA26866D3F0"
+size = 7
+
+[symbol.month_n6_loop]
+memory = "code"
+values.list_offset = { at = 0x88, size = 4, is = 0x14F8 }
+note = "the n6 loop, pinned whole: rsi = [rbp-0x10], begin 0xC9720 into [rbp+0x278] and [rbp+0xB0], end 0xC3050 into [rbp+0x18] and rdi, then per element 0xC9A20, 0x9A010, the element's tag +0x20 into [rbp+0x18] and 0x289A10(r12+0x14F8, tag) into [rbp-0x70]; the body runs only when the find returns an item"
+
+[symbol.month_n6_loop.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F73CC
+sha256 = "9C30501A99DEC8417D8E1B60164906C599DF3859EBD3685198CD7F74707B86C7"
+size = 508
+
+[symbol.month_n6_loop.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F737C
+sha256 = "EE7A2EB7B0929DFB8B144FEEA4E1C49A7C2FFA183935CB4FD95E3D44967208D5"
+size = 508
+
+[symbol.month_n6_loop.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F737C
+sha256 = "EE7A2EB7B0929DFB8B144FEEA4E1C49A7C2FFA183935CB4FD95E3D44967208D5"
+size = 508
+
+[symbol.month_n6_exit]
+memory = "code"
+note = "after the n6 loop: mov rcx,r12; call 0x36CBD0 (a method of one argument). Where the module resumes, and a mid hook for the check"
+
+[symbol.month_n6_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F75C8
+sha256 = "6102EE9CA55E2862D3FC7CE91F4AB49553D13ED8B2E951BF20C48BB5125E605A"
+size = 8
+
+[symbol.month_n6_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F7578
+sha256 = "D85F8FD16BA41A4865555028F38A23700A8591A4C569B7646B89DA99128A60FA"
+size = 8
+
+[symbol.month_n6_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F7578
+sha256 = "D85F8FD16BA41A4865555028F38A23700A8591A4C569B7646B89DA99128A60FA"
+size = 8
+
+[symbol.month_post_site]
+memory = "code"
+note = "0x75D690, before the loop over every pair of countries: mov r14,[r15+0x1CF0]; mov rbx,[r15+0x1CE8]. Mid hook: the module makes the loop's copies and resumes at month_post_exit"
+
+[symbol.month_post_site.build."eu4-1.37.5-steam-win64"]
+rva = 0x75DD79
+sha256 = "75DF646ECE73966B69945EDB271B76BF31B9E5384BB1377C4DF7F815D32EC97F"
+size = 14
+
+[symbol.month_post_site.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x75CF39
+sha256 = "75DF646ECE73966B69945EDB271B76BF31B9E5384BB1377C4DF7F815D32EC97F"
+size = 14
+
+[symbol.month_post_site.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x75CF39
+sha256 = "75DF646ECE73966B69945EDB271B76BF31B9E5384BB1377C4DF7F815D32EC97F"
+size = 14
+
+[symbol.month_post_loop]
+memory = "code"
+values.month_game_state = { at = 0x3, rip_relative = 0x7, type = "const unsigned char* const" }
+note = "the loop, pinned whole: rdi = the game state; for every country [rbx] of r15's vector (+0x1CE8..+0x1CF0) and every country of the state's vector, the second's tag index (+0x20, shr 0x20, 16 bits); when 0 <= index < +0x180C of the first, the 24-byte entry +0x1800[index] lists +0x14 objects at +8, and each gets [+0x25] = [+0x24]"
+
+[symbol.month_post_loop.build."eu4-1.37.5-steam-win64"]
+rva = 0x75DD87
+sha256 = "9412C98FE3E93A0D759E6E8DC77E23F3D3B0A418B393214C2CCB1DEC4814E853"
+size = 136
+
+[symbol.month_post_loop.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x75CF47
+sha256 = "711AE11D07F760659DC71A241F96CA4D18C628940316A1C6C1F9226ABD390175"
+size = 136
+
+[symbol.month_post_loop.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x75CF47
+sha256 = "711AE11D07F760659DC71A241F96CA4D18C628940316A1C6C1F9226ABD390175"
+size = 136
+
+[symbol.month_post_exit]
+memory = "code"
+note = "after the loop: movsxd rbx,[r15+0x1D14]; then calls of methods of one argument. Where the module resumes, and a mid hook for the check"
+
+[symbol.month_post_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0x75DE0F
+sha256 = "D1BB4AF44A6ED9A36DAC6D9CCD01462B17E8F80C9E9DE713D915AB59628DC159"
+size = 7
+
+[symbol.month_post_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x75CFCF
+sha256 = "D1BB4AF44A6ED9A36DAC6D9CCD01462B17E8F80C9E9DE713D915AB59628DC159"
+size = 7
+
+[symbol.month_post_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x75CFCF
+sha256 = "D1BB4AF44A6ED9A36DAC6D9CCD01462B17E8F80C9E9DE713D915AB59628DC159"
+size = 7
+
+[symbol.month_n7_lookup]
+memory = "code"
+values.month_country_db = { at = 0x3, rip_relative = 0x7, type = "const unsigned char* const" }
+values.country_list_offset = { at = 0x16, size = 4, is = 0x118 }
+values.items_offset = { at = 0x24, size = 4, is = 0x17A0 }
+values.count_offset = { at = 0x2B, size = 4, is = 0x17AC }
+note = "the call of the n7 loop, whole function (rcx, rdx = two tags): the country of the first tag's index, then a scan of its 16-byte list (+0x17A0, count +0x17AC) for the second tag; with a count of 0 it returns at once and writes nothing"
+
+[symbol.month_n7_lookup.build."eu4-1.37.5-steam-win64"]
+rva = 0x2C6F10
+sha256 = "78689FC6A1C9C47D304680815E62E42B0E061BA56B916D695D896F76EAFAE8D6"
+size = 118
+
+[symbol.month_n7_lookup.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2C6EC0
+sha256 = "DF555A60A938503AD6F1FEF8029106BD7A859AE8EAD3EC1428EBDCF9445517AF"
+size = 118
+
+[symbol.month_n7_lookup.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2C6EC0
+sha256 = "DF555A60A938503AD6F1FEF8029106BD7A859AE8EAD3EC1428EBDCF9445517AF"
+size = 118
+
+[symbol.month_n6_find]
+memory = "code"
+values.count_offset = { at = 0x3, size = 4, is = 0xA4 }
+values.items_offset = { at = 0x15, size = 4, is = 0x98 }
+note = "the find of the n6 loop, whole function (rcx = the list, rdx = a tag): a scan of 16-byte items (+0x98, count +0xA4) for the tag's index; null when none matches, so at once with a count of 0"
+
+[symbol.month_n6_find.build."eu4-1.37.5-steam-win64"]
+rva = 0x289A10
+sha256 = "62371D8B9BA1C37F9DD1681FEB032220CB6AB904DD04EF93BC4FBA5757289DEC"
+size = 54
+
+[symbol.month_n6_find.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2899C0
+sha256 = "62371D8B9BA1C37F9DD1681FEB032220CB6AB904DD04EF93BC4FBA5757289DEC"
+size = 54
+
+[symbol.month_n6_find.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2899C0
+sha256 = "62371D8B9BA1C37F9DD1681FEB032220CB6AB904DD04EF93BC4FBA5757289DEC"
+size = 54

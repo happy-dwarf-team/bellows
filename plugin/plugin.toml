@@ -234,6 +234,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "month_loops"
+name = "Monthly loops"
+description = "Prototype: skips three monthly loops when they would change nothing. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "modifier_reset_once"
 name = "Single modifier reset"
 description = "Prototype: resets a country's modifier list once per recalculation instead of twice. Same answers."

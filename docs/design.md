@@ -46,6 +46,7 @@ code only.
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
+| `month_loops` | Simulation, prototype, off by default: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
@@ -1150,6 +1151,43 @@ The first version of the module (bellows#277 before the copies) kept the game's 
 sites. It was exact (0 differences in about 157 million checked calls) but not faster: a left-out row still took
 the jump to the module, the accessor, the list getter and the game's index store and size call, so it removed five
 of a row's eight calls and added about as much, and the first loop's exits removed only the callee's call.
+
+### month_loops (simulation, prototype)
+
+Three loops of the monthly updates do nothing on most calls (`month_loops_core.hpp`):
+
+- **n6** (`0x2F73C5`..`0x2F75C8` in the monthly country update `0x2F36C0`): for every element of the country
+  vector `[rbp-0x10]`, the find `0x289A10` looks the element's tag up in the country's list at `+0x14F8` (items at
+  `+0x98`, count at `+0xA4`). With a count of 0 it returns null and the body never runs: the loop only walks the
+  vector with the leaf helpers `0xC9720`, `0xC3050`, `0xC9A20`, `0x9A010` and `0xC9A30`.
+- **n7** (`0x2F60F1`..`0x2F614F` in the same function, the branch with `bl` = 0): for every element of the same
+  vector the game calls `0x2C6F10([r13], tag)`, which scans the list at `+0x17A0` (count `+0x17AC`) of the country
+  with the tag `[r13]` and adds a rate to the item it finds. With a count of 0 it returns at once.
+- **post** (`0x75DD87`..`0x75DE0F` in the monthly game update `0x75D690`): for every pair of countries of two
+  vectors (`r15+0x1CE8` and the game state's `+0x1CE8`), the second country's tag index picks an entry of the first
+  country's table (`+0x1800`, 24 bytes each, count `+0x180C`), and every object the entry lists gets its byte
+  `+0x25` set to its `+0x24`. That reads the second country's tag through two pointers for every pair.
+
+A mid hook at the start of each loop answers it. n6 and n7, when the list is empty: the module writes what the
+loop leaves (its iterators in their stack slots, `[rbp-0x70]` = null after a find, `rsi`, `rdi`, `rbx`, and `rax`,
+`rcx`, `rdx`, `r8` to `r10` as the last helper call leaves them) and resumes after the loop. post: the module reads
+the second vector's tag indices once and makes the same copies; a copy reads only `+0x24` and writes only `+0x25`,
+so their order does not matter. It sets `rbx`, `rdi` and `r9` to `r11` as the loop leaves them and resumes after
+it: `rax`, `rcx`, `rdx` and `r8` are dead there, since the next code calls methods that take only `this` before it
+reads them. A negative item count, on which the game's loop would not end, leaves the call to the game.
+
+`month_loops_check` (`"verify"`) lets the game run every loop the module would answer and compares at the loop's
+end: for n6 and n7 every register and stack slot the module would write; for post the module's set of copied
+objects against a copy of the game's loop as it is (`PostAsGame`), and against the game itself: before the game's
+loop the module sets byte `+0x25` of each object of its set to something other than `+0x24`, and afterwards each
+must hold `+0x24` again (an object the game did not copy gets its old byte back and counts as a mismatch); the
+tag indices read once must not change while the loop runs. `"on"` checks every 256th n6 and n7 call it would answer
+and every 12th post call the same way and, after a mismatch, leaves all three loops to the game.
+`month_loops.tsv` every 5 s: calls, answered, checked, mismatches and the time in the module per loop.
+
+Offline, `tests/test_month_loops.cpp` checks what the n6 and n7 walks leave on stand-ins with the game's layout,
+and the post loop's copies (as a set, and as the bytes they leave) against `PostAsGame` on 200 random worlds with
+negative tag indices, tables shorter and longer than the vector, shared objects and empty vectors.
 
 ### modifier_reset_once (simulation, prototype)
 
