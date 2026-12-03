@@ -165,6 +165,14 @@ int main() {
     void* yes = TreeLookup("yes");
     Add("spawn_rebels");
     assert(Cached("Yes") == yes);
+    // Before the ready marker nothing is logged (start-up time): a miss is kept by the run-time token count alone.
+    assert(g_added->empty() && g_loggedCount == 0);
+    assert(Cached("before_ready") == nullptr);
+    int callsBeforeReady = g_originalCalls;
+    assert(Cached("before_ready") == nullptr && g_originalCalls == callsBeforeReady);  // same count: kept
+    Add("unrelated");
+    assert(Cached("before_ready") == nullptr && g_originalCalls == callsBeforeReady + 1);  // count grew: asked again
+    assert(g_added->empty());
 
     // Race window (word in the tree, vector not yet appended): only verify mode can see it.
     assert(Cached("as_if_faction") == nullptr);
@@ -318,7 +326,8 @@ int main() {
     void* noAgain = AddWord("no", false);
     g_initialisedFlag = 1;
     assert(Cached("no") == noAgain && g_originalCalls == calls + 2);
-    // From then on misses are kept again across logged adds.
+    // From then on (after the ready marker) misses are kept again across logged adds.
+    ready = 1;
     assert(Cached("ghost") == nullptr);
     Add("after_teardown");
     calls = g_originalCalls;

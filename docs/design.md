@@ -300,7 +300,10 @@ generation is raised and each thread's cache is emptied at its next call;
 calls during the teardown go to the tree and store nothing; a miss gets a mark
 only while the flag is set. Menu returns and further save loads do not call
 the teardown. The module no longer stops at the ready marker: save reads go through the same
-tokenizer. A full thread cache (2^20 entries) starts again small; the log
+tokenizer. The log starts at the ready marker: until then the hook only counts
+calls in flight, and a miss is kept while the run-time token count is the one
+read before its lookup, as before (logging every word added during start-up
+made the M&T start ~1.5 % slower). A full thread cache (2^20 entries) starts again small; the log
 holds at most 2^23 words, after which misses are no longer kept.
 
 Lab: verify start 0 mismatches over 8,447,519 cache answers; offline on the

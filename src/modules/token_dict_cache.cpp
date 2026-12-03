@@ -27,7 +27,10 @@
 //   in flight, before its lookup (so every word the tree had then is logged
 //   before the mark, or the lookup saw it), and is kept while no call is in
 //   flight and no word logged after its mark has its key's hash. Otherwise
-//   the tree is asked again. The game's token count plays no part in it.
+//   the tree is asked again. Until the game is ready nothing is logged (the
+//   log costs start-up time and loading has few repeated misses): a miss
+//   without a mark is kept only while the run-time token count is the one
+//   read before its lookup, as the module did when it stopped at ready.
 // - the teardown (the first start without a language, after its language
 //   screen; and at exit) deletes the run-time tokens, empties the tree and
 //   clears the initialised flag (0x2357B30). The next lexer inserts the static
@@ -60,6 +63,7 @@ constexpr std::size_t kMaxEntries = std::size_t{1} << 20;  // per thread; a full
 constexpr std::size_t kMaxScan = 4096;   // logged words looked at to keep one miss
 constexpr std::size_t kMaxLogged = std::size_t{1} << 23;  // words logged at most (8 bytes each)
 constexpr std::uint32_t kNoMark = 0xFFFFFFFFu;  // a miss looked up while a word was being added: ask again
+constexpr std::uint32_t kCountMark = 0xFFFFFFFEu;  // a miss looked up before ready: kept while the token count holds
 
 LookupFn g_lookup = nullptr;  // the rest of the redirected call's chain
 anvil::FunctionHook<void*(void*, const char*)> g_site;
@@ -93,7 +97,7 @@ struct Cache {
         std::uint32_t mark;    // misses: the log's length before the lookup (kNoMark: ask again)
         std::uint32_t offset;  // key bytes in `keys`
         std::uint32_t length;
-        std::uint32_t pad;
+        std::uint32_t count;   // misses with kCountMark: the run-time token count read before the lookup
     };
     std::vector<Slot> slots;
     std::vector<char> keys;
@@ -186,19 +190,20 @@ std::uint64_t WordHash(const char* word, std::size_t size) noexcept {
 // word in the tree before the lookup is then logged before the mark, or the lookup sees it; a call starting
 // later logs its word after the mark. (A call publishes its entry before it leaves the in-flight count.)
 // Before the static tokens are in the tree (after a teardown), a miss gets no mark: they are inserted outside
-// 0x170D410.
+// 0x170D410. Before the game is ready no word is logged: a miss gets kCountMark and is kept only while the
+// run-time token count is the one read before its lookup, as the module did when it stopped at the ready marker
+// (logging costs start-up time). A word added through 0x170D410 is appended to the count in the same call.
 std::uint32_t LogMark() noexcept {
-    if (g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0 || g_teardownsInFlight != 0 ||
-        *g_initialised == 0) {
-        return kNoMark;
-    }
+    if (g_teardownsInFlight != 0 || *g_initialised == 0) return kNoMark;
+    if (!sb::ReadyReached()) return kCountMark;
+    if (g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0) return kNoMark;
     return static_cast<std::uint32_t>(g_loggedCount);
 }
 
 // A miss marked `mark`, asked for again: still a miss when no call is in flight and none of the words logged
 // since can be the key. `now` is the mark to keep.
 bool MissStillValid(std::uint64_t h, bool high, std::uint32_t mark, std::uint32_t& now) noexcept {
-    if (mark == kNoMark || g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0 ||
+    if (mark == kNoMark || mark == kCountMark || g_added == nullptr || g_addedBroken != 0 || g_addsInFlight != 0 ||
         g_teardownsInFlight != 0) {
         return false;
     }
@@ -282,14 +287,21 @@ void* CachedLookup(Cache& c, void* dict, const char* key, LONG generation, bool&
             t.hash = h;
             t.value = value;
             t.mark = mark;
+            t.count = count;
             t.length = static_cast<std::uint32_t>(n);
             ++c.used;
             return value;
         }
         if (s.hash != h || s.length != n || std::memcmp(c.keys.data() + s.offset, lower, n) != 0) continue;
         if (s.value == nullptr) {
-            // A miss: still a miss when none of the words added since its lookup is this key.
+            // A miss from before the game was ready: still a miss while the run-time token count is the one read
+            // before its lookup. With a mark: while none of the words added since its lookup is this key.
             std::uint32_t now = 0;
+            if (s.mark == kCountMark && s.count == count) {
+                ++c.hits;
+                fromCache = true;
+                return nullptr;
+            }
             if (MissStillValid(h, high, s.mark, now)) {
                 if (now != s.mark) ++c.kept;
                 s.mark = now;
@@ -300,6 +312,7 @@ void* CachedLookup(Cache& c, void* dict, const char* key, LONG generation, bool&
             const std::uint32_t mark = LogMark();
             s.value = g_lookup(dict, key);
             s.mark = mark;
+            s.count = count;
             ++c.misses;
             return s.value;
         }
@@ -322,7 +335,10 @@ __declspec(dllexport) sb::Stats EU4SB_TokenDictCacheStats = SB_STATS_INIT;
 int SB_TokenDictAdd(const void* word, bool flag) {
     InterlockedIncrement(&g_addsInFlight);
     const int result = g_add(word, flag);
-    if (word != nullptr && g_addedBroken == 0) {
+    // Before the game is ready nothing is logged and no miss gets a log mark (LogMark). A call that started
+    // before the ready marker and logs nothing stays in flight until its word is in the tree, so no log mark is
+    // read while it could still add a key that a marked miss would not see.
+    if (word != nullptr && g_addedBroken == 0 && sb::ReadyReached()) {
         // MSVC's std::string: the characters inline up to 15, else a pointer; size at +0x10, capacity at +0x18.
         const auto size = sb::Read<std::size_t>(word, 0x10);
         const auto capacity = sb::Read<std::size_t>(word, 0x18);
