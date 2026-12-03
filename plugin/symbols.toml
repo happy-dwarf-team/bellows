@@ -4708,3 +4708,306 @@ note = "0x179E90 after the all-claimed test: jmp release_jump to the copy's rele
 build."eu4-1.37.5-steam-win64" = { rva = 0x179F1E }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x179F4E }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x179F4E }
+
+# --- govname_select (off by default): the government name walk of 0x316430 ---------------------
+
+[symbol.govname_tag_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_tag_vtable = { at = 0x5A, rip_relative = 0x5E, type = "const unsigned char" }
+note = "0xBACA40: makes the trigger of `tag = X` (0x88 bytes) and stores its vtable at +0, read at +0x57; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_tag_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBACA40
+sha256 = "3D483CAAC6937595F6E94CE647D5D23FFFCE5BE798FF476F896C26008A9F0F0C"
+size = 149
+
+[symbol.govname_tag_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBAB1F0
+sha256 = "FDA6E0B5B65EDE5D1B1F3BBAFE1AE936B1F65A0074F2FB5841BD7855A1D58A64"
+size = 149
+
+[symbol.govname_tag_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBAB1F0
+sha256 = "FDA6E0B5B65EDE5D1B1F3BBAFE1AE936B1F65A0074F2FB5841BD7855A1D58A64"
+size = 149
+
+[symbol.govname_government_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_government_vtable = { at = 0x61, rip_relative = 0x65, type = "const unsigned char" }
+note = "0xBA5410: makes the trigger of `government = X` (0x98 bytes) and stores its vtable at +0, read at +0x5E; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_government_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA5410
+sha256 = "B6E6CB39F8BB5D39A93114EDDA8B69912C686D0605CA0A87D5E4AB271B8B80A9"
+size = 159
+
+[symbol.govname_government_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA3BC0
+sha256 = "6964C6B45F13DBA60DEA16ACEF18C443274BC12305876D4602127854B9EB7BDA"
+size = 159
+
+[symbol.govname_government_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA3BC0
+sha256 = "6964C6B45F13DBA60DEA16ACEF18C443274BC12305876D4602127854B9EB7BDA"
+size = 159
+
+[symbol.govname_primary_culture_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_primary_culture_vtable = { at = 0x5F, rip_relative = 0x63, type = "const unsigned char" }
+note = "0xBA48A0: makes the trigger of `primary_culture = X` (0xD0 bytes) and stores its vtable at +0, read at +0x5C; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_primary_culture_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA48A0
+sha256 = "B40CD742A885DDB86449AA6AEBB1D1C79E68F3E8114300F1F0BF960F75D70694"
+size = 130
+
+[symbol.govname_primary_culture_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA3050
+sha256 = "2F3CDF43C41D7CA0BE0099A5DDE95278809428AB165B31D2607EAA8739D62FAA"
+size = 130
+
+[symbol.govname_primary_culture_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA3050
+sha256 = "2F3CDF43C41D7CA0BE0099A5DDE95278809428AB165B31D2607EAA8739D62FAA"
+size = 130
+
+[symbol.govname_culture_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_culture_vtable = { at = 0x30, rip_relative = 0x34, type = "const unsigned char" }
+note = "0xBA4840: makes the trigger of `culture = X` (0xD0 bytes) and stores its vtable at +0, read at +0x2D; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_culture_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA4840
+sha256 = "8092E1A032631A3DA157E79C556DEF1F65035F1719A3F5FF33E3608797F8524B"
+size = 93
+
+[symbol.govname_culture_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA2FF0
+sha256 = "59657D186430780B864C25C8E0581C890858D3810825BF829C49600157E44B22"
+size = 93
+
+[symbol.govname_culture_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA2FF0
+sha256 = "59657D186430780B864C25C8E0581C890858D3810825BF829C49600157E44B22"
+size = 93
+
+[symbol.govname_culture_group_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_culture_group_vtable = { at = 0x40, rip_relative = 0x44, type = "const unsigned char" }
+note = "0xBA47D0: makes the trigger of `culture_group = X` (0xD0 bytes) and stores its vtable at +0, read at +0x3D; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_culture_group_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA47D0
+sha256 = "2040C1B2D5DFA4215BA1FFF393A8ABE90E838E09FF710B00397B4403B011A27C"
+size = 109
+
+[symbol.govname_culture_group_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA2F80
+sha256 = "6B1DFAB40F9E59C523B317F7674929497E2AD525F6BB9AEC49A214007A4FC496"
+size = 109
+
+[symbol.govname_culture_group_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA2F80
+sha256 = "6B1DFAB40F9E59C523B317F7674929497E2AD525F6BB9AEC49A214007A4FC496"
+size = 109
+
+[symbol.govname_religion_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_religion_vtable = { at = 0x3A, rip_relative = 0x3E, type = "const unsigned char" }
+note = "0xBA4BB0: makes the trigger of `religion = X` and its variants by category (0xE0 bytes) and stores its vtable at +0, read at +0x37; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_religion_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA4BB0
+sha256 = "346A431989A51CD7321C564384939508A5F72E174B0431E493F03452010FAD0B"
+size = 117
+
+[symbol.govname_religion_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA3360
+sha256 = "4AFB0B676958E0F3EBBD13F2BAC97D71E93B60FDBB788F693911EC935CF55DF0"
+size = 117
+
+[symbol.govname_religion_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA3360
+sha256 = "4AFB0B676958E0F3EBBD13F2BAC97D71E93B60FDBB788F693911EC935CF55DF0"
+size = 117
+
+[symbol.govname_religion_group_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_religion_group_vtable = { at = 0x30, rip_relative = 0x34, type = "const unsigned char" }
+note = "0xBA4C30: makes the trigger of `religion_group = X` (0xD0 bytes) and stores its vtable at +0, read at +0x2D; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_religion_group_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA4C30
+sha256 = "57101EBE4E9F4A6C727C6239C716291DB94B7F9D7A26114B8A39EAED4E58AB3D"
+size = 93
+
+[symbol.govname_religion_group_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA33E0
+sha256 = "7CFE9BB20C05A82398CA5C40B2922EB6EB50761E591EBDBC6B704B2A29941953"
+size = 93
+
+[symbol.govname_religion_group_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA33E0
+sha256 = "7CFE9BB20C05A82398CA5C40B2922EB6EB50761E591EBDBC6B704B2A29941953"
+size = 93
+
+[symbol.govname_reform_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_reform_vtable = { at = 0x58, rip_relative = 0x5C, type = "const unsigned char" }
+note = "0xBB9110: makes the trigger of `has_reform = X` (0x90 bytes) and stores its vtable at +0, read at +0x55; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_reform_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBB9110
+sha256 = "9343920515971CFC511956A046061B3615EC1546BDAF5342944DCE12B8C358E1"
+size = 154
+
+[symbol.govname_reform_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBB78C0
+sha256 = "5D26A6B3E20313871FBD1615BDAC3951C716A68A027A88AFA7E3A7B84FD4921E"
+size = 154
+
+[symbol.govname_reform_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBB78C0
+sha256 = "5D26A6B3E20313871FBD1615BDAC3951C716A68A027A88AFA7E3A7B84FD4921E"
+size = 154
+
+[symbol.govname_country_flag_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_country_flag_vtable = { at = 0x7C, rip_relative = 0x80, type = "const unsigned char" }
+note = "0xBA8570: makes the trigger of `has_country_flag = X` (0x90 bytes) and stores its vtable at +0, read at +0x79; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_country_flag_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA8570
+sha256 = "A302D587EE07134224B385A5A68D873B81923659FF1B36575CECF5C79FD05DB5"
+size = 159
+
+[symbol.govname_country_flag_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA6D20
+sha256 = "CF8B3DD47BAF64F905951457CA057F4F1E6048FF0EC85210D0A50598C17EBA0E"
+size = 159
+
+[symbol.govname_country_flag_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA6D20
+sha256 = "CF8B3DD47BAF64F905951457CA057F4F1E6048FF0EC85210D0A50598C17EBA0E"
+size = 159
+
+[symbol.govname_country_modifier_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_country_modifier_vtable = { at = 0x2F, rip_relative = 0x33, type = "const unsigned char" }
+note = "0xBA8C90: makes the trigger of `has_country_modifier = X` (0x90 bytes) and stores its vtable at +0, read at +0x2C; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_country_modifier_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA8C90
+sha256 = "78107FDBF425B40CFE090A0428F38E403F0E0871D528C27200B8045047D53A49"
+size = 120
+
+[symbol.govname_country_modifier_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA7440
+sha256 = "8043E304E25DDA8B486FDB8DE109F77102D74B840870110BE0CDCDD2B803F4B9"
+size = 120
+
+[symbol.govname_country_modifier_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA7440
+sha256 = "8043E304E25DDA8B486FDB8DE109F77102D74B840870110BE0CDCDD2B803F4B9"
+size = 120
+
+[symbol.govname_and_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_and_vtable = { at = 0x4F, rip_relative = 0x53, type = "const unsigned char" }
+note = "0xB9DF50: makes the trigger of an AND block (0x68 bytes) and stores its vtable at +0, read at +0x4C; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_and_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xB9DF50
+sha256 = "7EB832EA82ACCD680A2508A510F5176BFC247ECF377E6AA54EB1767E2A7E3863"
+size = 114
+
+[symbol.govname_and_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB9C700
+sha256 = "FA003289B5BD91638210691691541FD316BB776147B3816B03DB22F1E70B95DB"
+size = 114
+
+[symbol.govname_and_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB9C700
+sha256 = "FA003289B5BD91638210691691541FD316BB776147B3816B03DB22F1E70B95DB"
+size = 114
+
+[symbol.govname_or_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_or_vtable = { at = 0x4F, rip_relative = 0x53, type = "const unsigned char" }
+note = "0xB9DFD0: makes the trigger of an OR block (0x68 bytes) and stores its vtable at +0, read at +0x4C; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_or_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xB9DFD0
+sha256 = "F717173CB66E97E6E39C1A75E91F83E3BCE6A272D4D67EAC16A4C94C03C49BDB"
+size = 114
+
+[symbol.govname_or_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB9C780
+sha256 = "506AF4A825F7477F1473A5419F5B0255D90518BEA8D9C9BD6A9E946EBFCBE655"
+size = 114
+
+[symbol.govname_or_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB9C780
+sha256 = "506AF4A825F7477F1473A5419F5B0255D90518BEA8D9C9BD6A9E946EBFCBE655"
+size = 114
+
+[symbol.govname_entries]
+memory = "code"
+signature = "void* ()"
+note = "0x79B620: returns the government name entry database (made on first use); its entry vector is at +0x10 (begin) and +0x18 (end). Called by govname_select; not hooked"
+
+[symbol.govname_entries.build."eu4-1.37.5-steam-win64"]
+rva = 0x79B620
+sha256 = "3ECD885612809072886FB76740B0CB0C02E80AE04DFF1F9A7A41B4E303D79FDF"
+size = 162
+
+[symbol.govname_entries.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x79A990
+sha256 = "41233BEC327F1CAB00D77D714054534858991F0B8014ACFDBC27872A29B56F34"
+size = 162
+
+[symbol.govname_entries.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x79A990
+sha256 = "41233BEC327F1CAB00D77D714054534858991F0B8014ACFDBC27872A29B56F34"
+size = 162
+
+[symbol.govname_walk]
+memory = "code"
+note = "0x316430 (a country's government name): the walk over the entries, from the call of 0x79B620 to its end; scope at rsp + 0x30, country in r13, entry triggers at +0xE0 (count +0xEC), the pick stored at r13 + 0x2720. Mid hook at its start"
+
+[symbol.govname_walk.build."eu4-1.37.5-steam-win64"]
+rva = 0x3165D0
+sha256 = "CEB18AC49C5EF81B135F2318E5D6E5515CC0CD4874D1D8E6507D2199FF0E75BC"
+size = 104
+
+[symbol.govname_walk.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x316560
+sha256 = "630C6BB7B96FBE7DA143534B606B1C81CE407FADB37F54BFD7E7709FA34EDC1D"
+size = 104
+
+[symbol.govname_walk.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x316560
+sha256 = "630C6BB7B96FBE7DA143534B606B1C81CE407FADB37F54BFD7E7709FA34EDC1D"
+size = 104
+
+[symbol.govname_walk_done]
+sha256 = "8CDD79263A0FCF977C0B2D0D4F85896EAA3423305955AF8CD5F69BFF4A175B14"
+size = 7
+memory = "code"
+note = "0x316430: the first instructions after the walk (the scope's clean-up), where every exit of the walk lands; mid hook and the module's resume"
+build."eu4-1.37.5-steam-win64" = { rva = 0x316638 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x3165C8 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x3165C8 }
+

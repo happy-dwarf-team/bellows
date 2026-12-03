@@ -258,6 +258,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "govname_select"
+name = "Government name shortcut"
+description = "Prototype: skips the government names whose simple tests fail, testing each once. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_flag_index"
 name = "Province flag index"
 description = "Prototype: province walks led by a flag test visit only the provinces that may hold it. Same results."
