@@ -401,6 +401,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.reform_validate_check]
+type = "bool"
+default = false
+label = "Check: Single reform potential check"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.province_flag_index_check]
 type = "bool"
 default = false

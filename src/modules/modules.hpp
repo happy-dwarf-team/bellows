@@ -56,6 +56,7 @@ void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default

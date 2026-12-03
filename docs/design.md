@@ -47,6 +47,7 @@ code only.
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
+| `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
@@ -1155,6 +1156,42 @@ the game's reset; `on` compares every 64th and runs the game's reset for good af
 **Size.** On the base game the second reset ran about 4,600 times a year (16 % of the recalculations), at about
 25,000 instructions and two dozen heap calls each: well under 0.1 % of a year. It is in Bellows because the work
 is redundant, not for its share; the redirects cost a few ns per recalculation.
+
+### reform_validate (simulation, prototype)
+
+**What the game does.** `0x7B2940` takes out the government reforms a country no longer qualifies for. It runs
+from the daily estate update (`0x37C730`) and after changes of culture, religion, capital, estates, tags and
+reforms. For each reform of the country (but those with the byte at `+0x58` set) it calls `0x7A5880`, which builds
+a country scope on its stack and evaluates the reform's `potential` block (the triggers at `+0x1B8`, count at
+`+0x1C4`, each through slot `+0x30`) as an AND. When that answers true it calls `0x7A5AE0`, which builds the same
+scope again, evaluates the same `potential` block, and then the `valid` block (`+0x230`, count `+0x23C`). A reform
+that fails either is replaced (`0x7B0270`).
+
+**Why the second `potential` evaluation can go.** Between the two evaluations nothing runs but `0x7B2940`'s
+register moves (`0x7B29F0` to `0x7B29FA`) and `0x7A5AE0`'s prologue, which writes only its own frame; the scope it
+builds holds the same values as `0x7A5880`'s (the same vtable, kind, country and empty lists). So the second
+evaluation calls the same triggers in the same order with an identical scope on the state the first left, and
+answers true again unless evaluating the block changed something the block reads. Triggers are read-only by
+design (the same blocks run from the interface and from AI threads), but a mod's scripted trigger is not proven
+to be; the check covers that. Leaving the evaluation out does change whatever it would itself write: a block that
+writes an error.log line per evaluation writes it once instead of twice.
+
+**How.** Two mid hooks. At `0x7B29F4` (the first evaluation answered true, the call of `0x7A5AE0` follows) the
+thread marks the reform in `r12`. At `0x7A5B8E`, where `0x7A5AE0`'s scope is built and its `potential` walk starts,
+a mark for this reform is consumed and the game resumes at `0x7A5BCE`, the `valid` walk. Every other caller of
+`0x7A5AE0` (commands, the reform view, the war declaration) finds no mark and runs the game's code; so does a
+nested call, since the mark is consumed before the `valid` walk.
+
+**Check.** `verify` runs the second evaluation itself, with the game's triggers in the game's order on
+`0x7A5AE0`'s scope, and lets the game's walk run for a reform it answers false for; for such a reform it also
+evaluates `valid`, which tells whether the set of reforms taken out would differ (the module would keep a reform
+whose `valid` holds). `on` leaves the evaluation out and checks every 256th call on the thread the same way; after a
+false answer it runs the game's code for good. The counters (calls, left out, checks, false answers, reforms the
+module would have kept) go to `reform_validate.tsv` every 5 s.
+
+**Size.** Lab profiles (main-thread samples, late saves): `0x7B2940` is about 2.7 % of the main thread on
+Anbennar, 0.9 % on Ante Bellum and 0.5 % on Meiou and Taxes, about a quarter of it in `0x7A5AE0`. The saving is
+the `potential` part of that quarter.
 
 ### province_flag_index (simulation, prototype)
 
