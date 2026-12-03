@@ -596,12 +596,14 @@ off = ["off"]
 # own code for good after a difference. A mod gets a profile of its own only when a module or value
 # should differ from Default for it: Default covers every other mod (the lab checked it on
 # Anbennar, Ante Bellum, Europa Expanded: Renewed and Imperium Universalis as well;
-# modifier_reset_once only on the base game, Anbennar and Meiou and Taxes 3.0).
+# modifier_reset_once only on the base game, Anbennar and Meiou and Taxes 3.0; save_compress_threads
+# in the game on the base game, and the saves of Anbennar, Ante Bellum and Meiou and Taxes 3.0 through
+# the game's own extract function in the lab's emulator).
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
 modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true, modifier_reset_once = true }
-values = { border_distance_pairs = true, modifier_merge_dense = true }
+values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true }
 
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default plus the
 # modules for its script variables and province flags.
