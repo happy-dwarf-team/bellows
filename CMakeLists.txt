@@ -123,6 +123,7 @@ set(SB_SOURCES
     src/modules/reform_validate.cpp
     src/modules/province_flag_index.cpp
     src/modules/is_number.cpp
+    src/modules/province_modifier_heap.cpp
     src/modules/variable_read.cpp
     src/modules/ets_lookup.cpp
     src/modules/country_flag_scan.cpp

@@ -186,6 +186,8 @@ struct Bellows : anvil::Plugin {
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
             // prototype, off by default: hooks the entry of 0x6A8C90.
             Feature("is_number", sb::InstallIsNumber, &cfg::is_number_check),
+            // prototype, off by default; needs mimalloc in "startup" mode: hooks the entry of 0x9F9500.
+            Feature("province_modifier_heap", sb::InstallProvinceModifierHeap, &cfg::province_modifier_heap_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
             // prototype, off by default: innermost hooks of 0xDF320 and 0x93D750.
@@ -244,6 +246,13 @@ struct Bellows : anvil::Plugin {
             sb::Log(ANVIL_LOG_INFO, "listing_lookup: needs verifypath_listing, which is off; module off");
             lookup.mode = sb::Mode::Off;
         }
+        // province_modifier_heap allocates inside mimalloc's scopes, which exist only in its "startup" mode: with
+        // mimalloc off or covering the whole session it is off, not failed.
+        if (Module& heap = named("province_modifier_heap");
+            heap.mode != sb::Mode::Off && named("mimalloc").mode != sb::Mode::Startup) {
+            sb::Log(ANVIL_LOG_INFO, "province_modifier_heap: needs mimalloc in its \"startup\" scope; module off");
+            heap.mode = sb::Mode::Off;
+        }
         // text_lexer's hook must sit inside other plugins' hooks of the tokenizer: without Anvil's innermost
         // hooks (1.28.0) the module is off, not failed.
         if (Module& lexer = named("text_lexer"); lexer.mode != sb::Mode::Off && !sb::TextLexerAvailable(host)) {
@@ -281,8 +290,14 @@ struct Bellows : anvil::Plugin {
                                                                                     : 1);
 
         std::string summary;
+        bool mimallocActive = false;
         for (auto& m : modules) {
             bool active = false;
+            // province_modifier_heap's scopes need mimalloc installed: off, not failed, when it is not.
+            if (m.name == std::string_view("province_modifier_heap") && m.mode != sb::Mode::Off && !mimallocActive) {
+                sb::Log(ANVIL_LOG_INFO, "province_modifier_heap: mimalloc is not installed; module off");
+                m.mode = sb::Mode::Off;
+            }
             try {
                 // A module's changes belong to its handle; a profile's to the Diagnostics module.
                 if (m.mode != sb::Mode::Off) active = m.install(*m.handle, m.mode);
@@ -294,6 +309,7 @@ struct Bellows : anvil::Plugin {
                 // Anything else would leave load() and skip every later module.
                 sb::Log(ANVIL_LOG_WARNING, "%s: failed; module off", m.name);
             }
+            if (&m == &modules[0]) mimallocActive = active;
             const std::string mode = active ? sb::ModeName(m.mode) : (m.mode == sb::Mode::Off ? "off" : "failed");
             summary += std::string(summary.empty() ? "" : ", ") + m.name + "=" + (mode == "failed" ? "FAILED" : mode);
             sb::bench::SetMode(m.name, mode.c_str());

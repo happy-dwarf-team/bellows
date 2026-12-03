@@ -71,13 +71,37 @@ bool g_startupOnly = false;  // Mode::Startup
 // True once Mode::Startup handed new blocks back to the Windows heap.
 inline bool Switched() noexcept { return g_startupOnly && sb::ReadyReached(); }
 
+// Scopes (province_modifier_heap): code inside one keeps taking its new blocks from mimalloc after the switch,
+// on its own thread. g_scopes is set once, before the game starts, by the first module that uses them, so the
+// thread-local count is read only then.
+bool g_scopes = false;
+bool g_scopeCheck = false;  // count what the scopes allocate and check each block's slack when it is freed
+thread_local int t_scope = 0;
+volatile LONG64 g_scopeAllocs = 0, g_scopeReallocs = 0, g_scopeFrees = 0, g_scopeMismatches = 0;
+
+inline bool InScope() noexcept { return g_scopes && t_scope != 0; }
+
+// True when a new block goes to the Windows heap: after the switch, outside a scope.
+inline bool ToWindows() noexcept { return Switched() && !InScope(); }
+
 // Bytes of mimalloc blocks freed after the switch since the last collect.
 constexpr LONG64 kCollectAfterBytes = 64ll << 20;
 volatile LONG64 g_freedSinceCollect = 0;
 
-// Counts an owned block about to be freed (its usable size, read only after the switch).
+// Counts an owned block about to be freed (its usable size, read only after the switch). A scope's frees are
+// not counted: they make room for its next blocks, which mimalloc reuses without a collect.
 inline void CountFreed(const void* block) noexcept {
-    if (Switched()) InterlockedExchangeAdd64(&g_freedSinceCollect, static_cast<LONG64>(mi_usable_size(block)));
+    if (ToWindows()) InterlockedExchangeAdd64(&g_freedSinceCollect, static_cast<LONG64>(mi_usable_size(block)));
+}
+
+inline bool SizeOf(const void* block, std::size_t usable, std::size_t* size) noexcept;
+
+// In a scope with the check on: counts a free of an owned block and checks that its slack bytes are intact.
+inline void CheckScopeFree(const void* block) noexcept {
+    if (!g_scopeCheck || !InScope()) return;
+    InterlockedIncrement64(&g_scopeFrees);
+    std::size_t size = 0;
+    if (!SizeOf(block, mi_usable_size(block), &size)) InterlockedIncrement64(&g_scopeMismatches);
 }
 
 inline bool Owned(const void* pointer) noexcept { return pointer != nullptr && mi_is_in_heap_region(pointer); }
@@ -136,7 +160,7 @@ __declspec(dllexport) sb::Stats EU4SB_MimallocStats = SB_STATS_INIT;
 }
 
 extern "C" LPVOID WINAPI SB_HeapAlloc(HANDLE heap, DWORD flags, SIZE_T size) {
-    if (Switched()) return g_realAlloc(heap, flags, size);
+    if (ToWindows()) return g_realAlloc(heap, flags, size);
     if (heap != g_processHeap || (flags & ~static_cast<DWORD>(HEAP_ZERO_MEMORY)) != 0) {
         sb::Increment(&EU4SB_MimallocStats.skips);
         return g_realAlloc(heap, flags, size);
@@ -151,12 +175,14 @@ extern "C" LPVOID WINAPI SB_HeapAlloc(HANDLE heap, DWORD flags, SIZE_T size) {
         SetLastError(ERROR_NOT_ENOUGH_MEMORY);
         return nullptr;
     }
+    if (g_scopeCheck && InScope()) InterlockedIncrement64(&g_scopeAllocs);
     return Mark(block, size);
 }
 
 extern "C" BOOL WINAPI SB_HeapFree(HANDLE heap, DWORD flags, LPVOID pointer) {
     if (pointer != nullptr && heap == g_processHeap && Owned(pointer)) {
         CountFreed(pointer);
+        CheckScopeFree(pointer);
         mi_free(pointer);
         return TRUE;
     }
@@ -170,7 +196,8 @@ extern "C" LPVOID WINAPI SB_HeapReAlloc(HANDLE heap, DWORD flags, LPVOID pointer
         const std::size_t usable = mi_usable_size(pointer);
         std::size_t old = usable;
         if (!SizeOf(pointer, usable, &old)) sb::Increment(&EU4SB_MimallocStats.mismatches);
-        const bool switched = Switched();
+        if (g_scopeCheck && InScope()) InterlockedIncrement64(&g_scopeReallocs);
+        const bool switched = ToWindows();
         if (switched || size >= kLargeBlock) {
             // Out of mimalloc: HEAP_ZERO_MEMORY zeroes the new block, the copy keeps the old bytes.
             if (!switched) sb::Increment(&EU4SB_MimallocStats.duplicateKeys);
@@ -310,6 +337,20 @@ bool CollectMimallocIfDue() {
 void ReportMimalloc() {
     LogStats("mimalloc", EU4SB_MimallocStats);
     bench::SetCounters("mimalloc", EU4SB_MimallocStats);
+}
+
+bool EnableMimallocScopes(bool check) noexcept {
+    if (!g_startupOnly || EU4SB_MimallocStats.mode != 1) return false;
+    g_scopeCheck = g_scopeCheck || check;
+    g_scopes = true;
+    return true;
+}
+
+void EnterMimallocScope() noexcept { ++t_scope; }
+void LeaveMimallocScope() noexcept { --t_scope; }
+
+MimallocScopeCounts ReadMimallocScopeCounts() noexcept {
+    return {g_scopeAllocs, g_scopeReallocs, g_scopeFrees, g_scopeMismatches};
 }
 
 #ifdef SB_MIMALLOC_TEST

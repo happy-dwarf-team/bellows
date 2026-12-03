@@ -446,6 +446,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.province_modifier_heap_check]
+type = "bool"
+default = false
+label = "Check: Province modifier memory"
+description = "Counts the recalculations' blocks and checks that nothing wrote past their end. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.variable_read_check]
 type = "bool"
 default = false
