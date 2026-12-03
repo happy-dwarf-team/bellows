@@ -491,6 +491,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.fleet_reach_check]
+type = "bool"
+default = false
+label = "Check: Fleets in reach"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.knowledge_index_check]
 type = "bool"
 default = false

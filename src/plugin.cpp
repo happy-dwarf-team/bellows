@@ -73,6 +73,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"ets_lookup report", sb::ReportEtsLookup},
         {"country_flag_scan report", sb::ReportCountryFlagScan},
         {"timed_modifier_skip report", sb::ReportTimedModifierSkip},
+        {"fleet_reach report", sb::ReportFleetReach},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -197,6 +198,8 @@ struct Bellows : anvil::Plugin {
             Feature("country_flag_scan", sb::InstallCountryFlagScan, &cfg::country_flag_scan_check),
             // prototype, off by default: an innermost hook of 0x9F6FD0, hooks of 0x9F9DE0 and 0x9D8FC0.
             Feature("timed_modifier_skip", sb::InstallTimedModifierSkip, &cfg::timed_modifier_skip_check),
+            // prototype, off by default: an innermost hook of 0x780770, a hook of 0x7802C0.
+            Feature("fleet_reach", sb::InstallFleetReach, &cfg::fleet_reach_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
