@@ -146,6 +146,15 @@ module = "diagnostics"
 group = "Profiles"
 restart = true
 
+[setting.parfor_probe]
+type = "bool"
+default = false
+label = "Parallel loop probe"
+description = "Parallel loops per call site and day class: items, tasks, dispatch, wait and final spin, in parfor_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
 [setting.zip_profile]
 type = "bool"
 default = false
