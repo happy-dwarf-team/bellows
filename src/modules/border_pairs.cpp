@@ -127,8 +127,8 @@ struct ScanState {
     bool pending = false;  // values worked out for a call the game's loop runs: compare after it
     const unsigned char* self = nullptr;
     std::vector<ScanResult> results;
-    std::vector<bscan::Near> near;
-    std::vector<bscan::Far> far;
+    std::vector<bscan::Near> mine;
+    std::vector<bscan::Far> theirs;
     bscan::Marks marks;
     std::vector<std::uint8_t> tags;  // per tag id: seen in this call
 };
@@ -138,7 +138,7 @@ class Scanner {
 public:
     Scanner(ScanState& s, const unsigned char* self) : s_(s), self_(self) {}
     ~Scanner() {
-        for (const bscan::Near& p : s_.near) s_.marks.state[static_cast<std::size_t>(p.id)] = 0;
+        for (const bscan::Near& p : s_.mine) s_.marks.state[static_cast<std::size_t>(p.id)] = 0;
         for (const ScanResult& r : s_.results)
             if (r.id >= 0) s_.tags[static_cast<std::size_t>(r.id)] = 0;
     }
@@ -146,7 +146,7 @@ public:
     // The values of others [1, count) as the game's loop would write them; false leaves the call to the game.
     bool Run(const std::int32_t* list, std::int32_t listCount, std::int64_t count, LONG64& pairs) {
         s_.results.clear();
-        s_.near.clear();
+        s_.mine.clear();
         map_ = *g_map;
         const unsigned char* db = *g_countryDb;
         const unsigned char* state = *g_state;
@@ -176,7 +176,7 @@ public:
             const unsigned char* p = Province(id);
             if (p == nullptr) return false;
             const bool away = selfCapital != nullptr && g_overseas(p, selfCapital, 1) != 0;
-            s_.near.push_back({id, Position(id), away});
+            s_.mine.push_back({id, Position(id), away});
             s_.marks.state[static_cast<std::size_t>(id)] = away ? 2 : 1;
         }
 
@@ -199,11 +199,11 @@ public:
             const unsigned char* c = table_[r.id];
             if (c == nullptr) return false;
             if (At<std::int32_t>(c, g_o.ownedCount) == 0 && At<std::uint8_t>(c, g_o.type) != kAlwaysType) continue;
-            if (s_.near.empty()) continue;  // no pairs: 64000 both
+            if (s_.mine.empty()) continue;  // no pairs: 64000 both
             if (!Others(c)) return false;
             bscan::Least l;
-            if (!bscan::Pairs(s_.near, s_.marks, s_.far, width_, l)) return false;
-            pairs += static_cast<LONG64>(s_.near.size() * s_.far.size());
+            if (!bscan::Pairs(s_.mine, s_.marks, s_.theirs, width_, l)) return false;
+            pairs += static_cast<LONG64>(s_.mine.size() * s_.theirs.size());
             const auto convert = [](std::int32_t quick) {
                 std::int32_t d = 0;
                 g_convert(&d, quick, 0);
@@ -238,14 +238,14 @@ private:
         const auto* keysEnd = At<const std::int32_t*>(templ, g_o.neighboursEnd);
         if (keysEnd < keys) return false;
         const bool away = capital != nullptr && g_overseas(q, capital, 1) != 0;
-        s_.far.push_back({id, Position(id), away, keys, keysEnd - keys});
+        s_.theirs.push_back({id, Position(id), away, keys, keysEnd - keys});
         return true;
     }
 
     // The other country's border list, its extra list, and the owned provinces of its subjects whose type has
     // the flag, as 0x2D0B30 walks them.
     bool Others(const unsigned char* c) {
-        s_.far.clear();
+        s_.theirs.clear();
         const unsigned char* capital = At<const unsigned char*>(c, g_o.capital);
         const auto* b = At<const std::int32_t*>(c, g_o.borderBegin);
         const auto* e = At<const std::int32_t*>(c, g_o.borderEnd);

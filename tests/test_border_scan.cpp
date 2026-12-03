@@ -83,19 +83,19 @@ void Game(const World& w, const std::vector<std::int32_t>& own, std::int32_t own
 bool Module(const World& w, const std::vector<std::int32_t>& own, std::int32_t ownCapital,
             const std::vector<std::int32_t>& other, std::int32_t otherCapital, bs::Marks& marks, std::uint16_t& home,
             std::uint16_t& all) {
-    std::vector<bs::Near> near;
+    std::vector<bs::Near> mine;
     for (std::int32_t p : own) {
         const bool away = w.Away(p, ownCapital);
-        near.push_back({p, w.provinces[static_cast<std::size_t>(p)].pos, away});
+        mine.push_back({p, w.provinces[static_cast<std::size_t>(p)].pos, away});
         marks.state[static_cast<std::size_t>(p)] = away ? 2 : 1;
     }
-    std::vector<bs::Far> far;
+    std::vector<bs::Far> theirs;
     for (std::int32_t q : other) {
         const Province& qp = w.provinces[static_cast<std::size_t>(q)];
-        far.push_back({q, qp.pos, w.Away(q, otherCapital), qp.keys.data(), static_cast<std::int64_t>(qp.keys.size())});
+        theirs.push_back({q, qp.pos, w.Away(q, otherCapital), qp.keys.data(), static_cast<std::int64_t>(qp.keys.size())});
     }
     bs::Least l;
-    const bool ok = bs::Pairs(near, marks, far, w.width, l);
+    const bool ok = bs::Pairs(mine, marks, theirs, w.width, l);
     for (std::int32_t p : own) marks.state[static_cast<std::size_t>(p)] = 0;
     if (!ok) return false;
     home = bs::Finish(l.zeroHome, l.anyHome, l.home, Convert);
@@ -108,7 +108,7 @@ bool Module(const World& w, const std::vector<std::int32_t>& own, std::int32_t o
 int main() {
     std::mt19937 rng(20261203);
     auto pick = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
-    long pairs = 0, zeroHome = 0, zeroAll = 0, far = 0, holes = 0;
+    long pairs = 0, zeroHome = 0, zeroAll = 0, farHome = 0, holes = 0;
     for (int world = 0; world < 300; ++world) {
         World w;
         w.width = pick(0, 4) == 0 ? pick(50, 400) : pick(2000, 5632);
@@ -150,7 +150,7 @@ int main() {
             pairs += static_cast<long>(own.size() * other.size());
             zeroHome += gh == 0;
             zeroAll += ga == 0;
-            far += gh == bs::kFar;
+            farHome += gh == bs::kFar;
         }
         for (auto s : marks.state) assert(s == 0);
     }
@@ -176,6 +176,6 @@ int main() {
     }
     std::printf("border_scan ok (%ld pairs in 6000 calls; %ld home results 0, %ld all results 0, %ld home results 64000; "
                 "%ld holes punched)\n",
-                pairs, zeroHome, zeroAll, far, holes);
+                pairs, zeroHome, zeroAll, farHome, holes);
     return 0;
 }

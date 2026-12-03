@@ -98,12 +98,12 @@ struct Least {
 // The pairs of `near` (marked in `marks`) and `far`. False when a pair needs the game's own code: an id outside
 // the marks, a probe that would not end, an id of 0 or below in self's list (the probe treats 0 as empty), or a quick
 // distance below 0.
-inline bool Pairs(const std::vector<Near>& near, const Marks& marks, const std::vector<Far>& far, std::int32_t width,
+inline bool Pairs(const std::vector<Near>& mine, const Marks& marks, const std::vector<Far>& theirs, std::int32_t width,
                   Least& out) noexcept {
     Least l;
-    for (const Near& p : near)
+    for (const Near& p : mine)
         if (p.id <= 0 || !marks.Has(p.id)) return false;
-    for (const Far& q : far) {
+    for (const Far& q : theirs) {
         const auto zero = [&](std::int32_t pid) {
             l.zeroAll = true;
             if (!marks.Away(pid) && !q.away) l.zeroHome = true;
@@ -120,16 +120,16 @@ inline bool Pairs(const std::vector<Near>& near, const Marks& marks, const std::
         if (q.slots > 0) {
             bool empty = false;
             for (std::int64_t s = 0; s < q.slots && !empty; ++s) empty = q.keys[s] == 0;
-            if (!empty && !near.empty()) {
-                for (const Near& p : near)
+            if (!empty && !mine.empty()) {
+                for (const Near& p : mine)
                     if (Find(q.keys, q.slots, p.id) == Probe::Endless) return false;
             }
         }
         if (l.zeroHome) break;  // both results are 0
     }
     if (!l.zeroHome) {
-        for (const Near& p : near) {
-            for (const Far& q : far) {
+        for (const Near& p : mine) {
+            for (const Far& q : theirs) {
                 const std::int32_t d = Quick(p.pos, q.pos, width);
                 if (d < 0) return false;
                 if (!p.away && !q.away) {
