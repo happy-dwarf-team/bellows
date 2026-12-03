@@ -19,6 +19,7 @@
 #include "modules.hpp"
 #include "../file_write.hpp"
 #include "trigger_switch_cache_core.hpp"
+#include <anvil/anvil_game.h>
 
 #include <sstream>
 #include <string>
