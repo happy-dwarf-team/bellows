@@ -63,6 +63,7 @@ bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by 
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: the indexes are rebuilt
@@ -114,6 +115,17 @@ void CollectMimalloc(const char* reason);
 // The same once 64 MiB of mimalloc blocks were freed since the last collect
 // (on the main thread, at a frame); true when it collected.
 bool CollectMimallocIfDue();
+// mimalloc = "startup": code between EnterMimallocScope and LeaveMimallocScope on a thread keeps taking its new
+// blocks from mimalloc after the switch (province_modifier_heap). EnableMimallocScopes, before the game starts,
+// returns false when mimalloc is not installed in "startup" mode; with `check` the scopes count their
+// allocations, reallocations and frees and check each freed block's slack bytes.
+bool EnableMimallocScopes(bool check) noexcept;
+void EnterMimallocScope() noexcept;
+void LeaveMimallocScope() noexcept;
+struct MimallocScopeCounts {
+    LONG64 allocs, reallocs, frees, mismatches;
+};
+MimallocScopeCounts ReadMimallocScopeCounts() noexcept;
 
 // Stops learning and saves the access profile (after the game-ready event).
 void FinishOpenWarmup();

@@ -274,6 +274,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "province_modifier_heap"
+name = "Province modifier memory"
+description = "Prototype: province modifier recalculations take their memory from the faster allocator. Same results."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "variable_read"
 name = "Script variable read"
 description = "Prototype: reads a script variable for a scope without the game's two heap allocations per read. Same values."

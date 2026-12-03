@@ -51,6 +51,7 @@ code only.
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
+| `province_modifier_heap` | Simulation, prototype, off by default; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
@@ -1335,6 +1336,34 @@ up to two bytes, every text of up to five characters over the digits, `-`, `.`, 
 0x7F, 200,000 random number-like texts and the longest texts the module answers; and it times both. `"verify"`
 calls the game's function on every call as well and answers with the game's; `"on"` does that for every 64th call
 and goes back to the game's function for good after a difference. `is_number.tsv` every 5 s.
+
+### province_modifier_heap (simulation, prototype)
+
+A province's modifier recalculation `0x9F9500` builds a 0x2468-byte modifier object on the stack (its constructor
+`0x95C560` allocates nothing), moves it into the province (`+0x988`, `0x9F95D0`) and destroys the stack object
+(`0x9D58C0`), which frees every array the province's object held. The recalculation (`0x960330`) then allocates
+them again while it fills them, and copies each building's modifier to the heap (a 0x150-byte object and its
+`shared_ptr` control block). In the lab's main-thread samples of a 1512 Meiou and Taxes save the function's time
+sat mostly in the CRT's allocate and free, which run on the Windows heap once `mimalloc`'s `menu` scope hands new
+blocks back at the main menu.
+
+The module hooks the entry of `0x9F9500` and runs the game's whole function inside a scope of `mimalloc_heap.cpp`:
+on that thread, while the call runs, new blocks and reallocations come from mimalloc as they do before the main
+menu. Every byte the function writes is the game's; its blocks are freed later, wherever that happens, through the
+same ownership test as every block mimalloc owns. Frees inside a scope do not count towards the 64 MiB collect:
+they make room for the scope's next blocks. Outside a scope, and on other threads, nothing changes. With `mimalloc`
+off or in its `session` scope (where every block already comes from mimalloc) the module is off.
+
+Only the blocks' addresses change, as they do with `mimalloc` itself. The address ties of §2 (the AI's
+`(score, pointer)` sorts of leaders and countries) compare pointers to leaders and countries, not to these modifier
+arrays.
+
+`province_modifier_heap_check` counts the scope's allocations, reallocations and frees of mimalloc's blocks in
+`province_modifier_heap.tsv` (every 5 s), and checks on every free inside a scope that the bytes after the block's
+requested size still hold the slack the heap functions wrote there: a write past the end of a block counts as a
+mismatch. `tests/test_mimalloc_heap.cpp` covers the scope (nested scopes, other threads, reallocations in and out
+of it, the collect count, an overrun) and times a burst of mixed small blocks: on the lab's machine 10.4 ns per
+allocation or free in a scope against 53.2 ns on the Windows heap (3 December 2026).
 
 ### variable_read (simulation, prototype)
 

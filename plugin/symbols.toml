@@ -4524,3 +4524,29 @@ size = 54
 rva = 0x2899C0
 sha256 = "62371D8B9BA1C37F9DD1681FEB032220CB6AB904DD04EF93BC4FBA5757289DEC"
 size = 54
+
+# --- province_modifier_heap (prototype, off by default; needs mimalloc in "startup" mode) ------------
+# A province's modifier recalculation: it builds a 0x2468-byte modifier object on the stack, moves it into the
+# province (+0x988), which frees the province's old arrays, then refills them (and copies every building's
+# modifier to the heap). The module runs the whole function as the game does, inside a mimalloc scope: its new
+# blocks come from mimalloc rather than the Windows heap.
+
+[symbol.province_calculate_modifier]
+memory = "code"
+signature = "void (void* province)"
+note = "0x9F9500: a province's modifier recalculation, whole: the random log line, the stack object's constructor 0x95C560, the move into province + 0x988 (0x9F95D0) and the destructor 0x9D58C0, then 0x960330 when the game state is ready"
+
+[symbol.province_calculate_modifier.build."eu4-1.37.5-steam-win64"]
+rva = 0x9F9500
+sha256 = "74476BB21BC036DC38B21CFFB2E423D9170ED20EE7370A25A55959FA043E03DC"
+size = 194
+
+[symbol.province_calculate_modifier.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F84E0
+sha256 = "8C9E0B111AF16E9DDA4058ABCFBFAE46A6411492CA3A8AC4B2F7FBA8195DB216"
+size = 194
+
+[symbol.province_calculate_modifier.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F84E0
+sha256 = "8C9E0B111AF16E9DDA4058ABCFBFAE46A6411492CA3A8AC4B2F7FBA8195DB216"
+size = 194
