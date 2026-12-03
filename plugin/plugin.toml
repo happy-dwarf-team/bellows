@@ -242,6 +242,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "reform_validate"
+name = "Single reform potential check"
+description = "Prototype: checks a reform's potential once, not twice, when the game drops invalid reforms. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_flag_index"
 name = "Province flag index"
 description = "Prototype: province walks led by a flag test visit only the provinces that may hold it. Same results."

@@ -4257,3 +4257,32 @@ note = "the waiting caller of a behaviour-2 loop (the whole function): locks the
 build."eu4-1.37.5-steam-win64" = { rva = 0x179E90 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x179EC0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x179EC0 }
+
+# --- reform_validate (off by default) -------------------------------------------------------
+
+[symbol.reform_validate_mark]
+sha256 = "3047B53C60E79F3BED7895C0068F3BF4DABCB7B0A96691F9982CA6ACC85A58FA"
+size = 11  # the two argument moves, then the call of 0x7A5AE0
+memory = "code"
+note = "0x7B2940 (takes out the reforms a country no longer qualifies for): after 0x7A5880 answered true for the reform in r12, before it is passed to 0x7A5AE0"
+build."eu4-1.37.5-steam-win64" = { rva = 0x7B29F4 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x7B1D64 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x7B1D64 }
+
+[symbol.reform_validate_potential_walk]
+sha256 = "E076561C8D7A046EEC910DB0E88EC817FC809E5BD1F4C058DB92C2C3F3A48C5D"
+size = 64
+memory = "code"
+note = "0x7A5AE0: the walk over the reform's potential block (+0x1B8, count +0x1C4), each trigger's slot +0x30 with the scope at rbp - 0x79; rcx = rsi = the reform"
+build."eu4-1.37.5-steam-win64" = { rva = 0x7A5B8E }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x7A4EFE }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x7A4EFE }
+
+[symbol.reform_validate_valid_walk]
+sha256 = "644A466ABAA2F9800011D0A3411A06984D70684B199B3A7B3F9C7401F358CCCA"
+size = 14
+memory = "code"
+note = "0x7A5AE0: where the potential walk ends when every trigger held; the valid block (+0x230, count +0x23C), loaded from rsi"
+build."eu4-1.37.5-steam-win64" = { rva = 0x7A5BCE }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x7A4F3E }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x7A4F3E }
