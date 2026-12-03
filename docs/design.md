@@ -56,6 +56,7 @@ code only.
 | `province_modifier_heap` | Simulation, prototype, off by default; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
+| `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs), the game's main-thread pin goes to a performance core by the game's own rule (§6a) | not measured |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
@@ -1838,6 +1839,39 @@ mismatch. `trade_power_skip.tsv` gets the counters every 5 s and at exit. `trade
 and the memo; its test runs them against a model of `0xA20CA0` on random worlds whose blocks change only inside
 counted recalculations (some of them while a province's power is computed) and whose node, controller, technology
 and trade company change freely.
+
+### main_affinity (simulation, prototype)
+
+Off by default. At the start of its main loop (`0x14C2D00`) the game pins
+its main thread with eu4.exe's only call of `SetThreadAffinityMask`
+(`0x14C2DB4`): with `n ≥ 2` CPUs in the process mask, the
+`(n / 2 + 1)`-th of them counted from CPU 0 (a 32-bit shift, so CPU 31 and
+above get a wrong mask; no 1.37.5 player has 61 CPUs in one group). Windows
+numbers an Intel hybrid CPU's performance cores and their second threads
+first, so with the whole machine in the mask the pick lands in the middle: on
+8 performance and 16 efficiency cores (32 CPUs) it is CPU 16, the first
+efficiency core, which then runs the daily tick's serial part.
+
+The module replaces eu4.exe's import of `SetThreadAffinityMask`. The first
+call for the calling thread whose mask is the game's pick for the current
+process mask is the pin. The module reads the CPUs' efficiency classes
+(`GetSystemCpuSetInformation`, processor group 0) and, when the mask holds
+more than one class, passes the CPU the game's rule picks among the mask's
+top-class CPUs: CPU 8 on the 8 + 16 core CPU with the whole mask, as the
+game picks on an 8-core, 16-thread CPU. With one class in the mask (every
+symmetric CPU, and masks of performance cores only, such as the lab's `1-7`
+and `0-15`) it passes the game's mask unchanged, so the call is the game's;
+the same when a CPU of the mask is missing from the list. Every other call
+goes through as it is. `"verify"` always passes the game's mask and logs
+what `"on"` would use. The log names the process mask, the game's CPU and
+the chosen one. Thread placement changes no result. `main_affinity_core.hpp`
+holds the rule and the choice; its test covers the lab's masks, 8 + 16 and
+6 + 8 core hybrids, a symmetric 8-core CPU and incomplete information, and
+prints this machine's choices.
+
+Not covered: AMD's dual-CCD parts report one efficiency class, so they keep
+the game's pick (CPU 16 of 32 lands on the second CCD); which die suits the
+daily tick better was not measured.
 
 ### knowledge_index (simulation, prototype)
 
