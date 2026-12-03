@@ -1507,9 +1507,15 @@ stream; the CRC comes from the chunks' CRCs (`crc32_combine`). The member keeps
 its name, method 8 and headers, with its own CRC and sizes, but its compressed
 bytes differ from the game's, so a file compared byte for byte with one written
 without the option differs. `"verify"` decodes the joined stream with zlib's
-inflate and compares it with the input before anything is written. When
-anything fails before the first byte is written (memory, zlib, a decode
-mismatch), the member goes the `"on"` way. Every call appends a row (path,
+inflate and compares it with the input, and computes the input's CRC-32 in one
+pass with zlib's `crc32` and compares it with the combined one, before anything
+is written. Each chunk is compressed into a buffer of its thread and kept at its
+compressed size, so the pieces take about the compressed size, not the input's.
+The way is taken only while the free physical memory is at least one and a half
+times the member plus 1 GiB (the member's copy, the pieces and room for the
+game); otherwise the member goes the `"on"` way and the first such member is
+logged. When anything fails before the first byte is written (memory, zlib, a
+decode or CRC mismatch), the member goes the `"on"` way. Every call appends a row (path,
 sizes, chunks, threads, total and CRC time) to `save_compress.tsv`. The path is
 `game`, `parallel`, `fallback` or, with Diagnostics' `save_compress_check`,
 `verify`; `uncompared` marks a member the check could not compare (no memory
@@ -1564,8 +1570,22 @@ computer, a GOG host with `-hardoos` and a Steam client, the same day): the
 host's level 9 copy of a 37.1 MB text save went the parallel way (3.08 MB,
 237 ms, 36 chunks, 7 threads); the client's lobby said "Savegame transfer done",
 its log "File transfer and reset in gamesetup done", and it started the game.
+
+The game's own extract function (`0x153BCE0`, the one a load reads each member
+with) under the lab's emulator of Steam 1.37.5, 3 December 2026: every member of
+nine saves, each as written and rebuilt the parallel way by
+`save_compress_check` (8 threads), with the function's work buffer at
+50,000,000 bytes (its default), 1 MiB and 64 KiB, so that its inflate loop runs
+over one piece or many. The saves: compressed saves written by the game (base
+game 1719, a binary ironman save with a 33.5 MB `gamestate`, Anbennar 1444 and
+1582, Ante Bellum 1444) and plain-text saves zipped at level 3 (Meiou and Taxes
+3.0 1360 and 1512 with `gamestate` of 246 and 288 MB, Anbennar 1623, Ante Bellum
+1597). All 126 cases returned true and wrote exactly the member's bytes, the
+function's own CRC loop accepting the CRC of the headers. Two controls, a
+rebuilt save with one CRC bit flipped and one with a flipped byte in the
+`gamestate`'s DEFLATE data, were refused by the function with every buffer.
 Not tested: a client receiving a save written with `save_compress_threads`,
-ironman and cloud saves.
+and cloud saves.
 
 ### variable_write (saving, prototype)
 
