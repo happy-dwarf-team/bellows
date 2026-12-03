@@ -314,6 +314,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "fleet_reach"
+name = "Fleets in reach"
+description = "Prototype: builds each province's daily list of fleets in reach from one copy of the fleets. Same lists."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."

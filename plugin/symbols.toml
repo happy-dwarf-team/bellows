@@ -4619,3 +4619,61 @@ size = 44
 rva = 0x9D7FA0
 sha256 = "BF772C64FD4B05DBDF37A88ED5A5E3EF31A43D818AE175D6CC35FE5DE4E8CDB1"
 size = 44
+
+[symbol.fleet_reach_body]
+memory = "code"
+signature = "void (void* self, int32_t index, void** province)"
+values.fleet_reach_map = { at = 0x2E, rip_relative = 0x32, type = "const unsigned char* const" }
+values.fleet_reach_cache = { at = 0x3C, rip_relative = 0x40, type = "const unsigned char* const" }
+values.template_offset = { at = 0xC, size = 1, is = 0x28 }
+values.template_flags_offset = { at = 0xF, size = 4, is = 0x228 }
+values.template_flag = { at = 0x13, size = 1, is = 8 }
+values.reach_offset = { at = 0x1D, size = 4, is = 0x118 }
+values.reach_end_offset = { at = 0x35, size = 4, is = 0x120 }
+values.records_offset = { at = 0x5F, size = 4, is = 0x6C0 }
+values.record_size = { at = 0x66, size = 4, is = 0x230 }
+values.sea_index_offset = { at = 0x6E, size = 4, is = 0x1B0 }
+values.province_id_offset = { at = 0x79, size = 1, is = 0x20 }
+values.width_offset = { at = 0x8F, size = 4, is = 0x17C0 }
+values.distances_offset = { at = 0x9C, size = 4, is = 0x17C8 }
+values.range_offset = { at = 0xA9, size = 1, is = 4 }
+values.tag_offset = { at = 0xB6, size = 1, is = 8 }
+values.reach_capacity_offset = { at = 0xBA, size = 4, is = 0x128 }
+values.entry_size = { at = 0xD1, size = 1, is = 0x10 }
+note = "0x780770 (the body of the parallel loop 0x7802C0 for one province, on the workers): unless the province's template (+0x28) has flag 8 at +0x228, clears the province's vector of tags (+0x118..+0x120, capacity +0x128) and pushes the tag (+8) of every fleet cache entry (16 bytes; the global vector at fleet_reach_cache, rebuilt by 0x9F3210 before the loop) whose distance is below its range (+4): distances (map +0x17C8) at province sea * width (+0x17C0) + fleet sea, the sea indices at +0x1B0 of the map's records (+0x6C0, 0x230 bytes), 0 when either is below 0. The whole function"
+
+[symbol.fleet_reach_body.build."eu4-1.37.5-steam-win64"]
+rva = 0x780770
+sha256 = "42E5E7428EBC424171C88013AA899B598C80E74F3C3B286D3669933D8009F88C"
+size = 262
+
+[symbol.fleet_reach_body.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x77F9B0
+sha256 = "CBBB488E5F057309A56DFD81A697AD7D0AC00E8E72CA90FC09CE1DA526AF3D0B"
+size = 262
+
+[symbol.fleet_reach_body.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x77F9B0
+sha256 = "CBBB488E5F057309A56DFD81A697AD7D0AC00E8E72CA90FC09CE1DA526AF3D0B"
+size = 262
+
+[symbol.fleet_reach_parallel_for]
+memory = "code"
+signature = "void (const void* provinces, const void* body)"
+values.count_offset = { at = 0x26, size = 1, is = 0x14 }
+note = "0x7802C0: runs 0x780770 for every province of the array (+0x14 its count) on the workers; one caller, the provinces' daily update 0x75B2D0 on the main thread, right after the fleet cache is rebuilt (0x9F3210). The whole function"
+
+[symbol.fleet_reach_parallel_for.build."eu4-1.37.5-steam-win64"]
+rva = 0x7802C0
+sha256 = "42D712E5AECCB8948DD962397C7B2C292278863EDFCDE179F8C3DAD9D39C5D34"
+size = 1196
+
+[symbol.fleet_reach_parallel_for.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x77F500
+sha256 = "2C99589C0F4C4D63022F5CD890711799521B852C65BFD2823B81A00560550CC9"
+size = 1196
+
+[symbol.fleet_reach_parallel_for.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x77F500
+sha256 = "2C99589C0F4C4D63022F5CD890711799521B852C65BFD2823B81A00560550CC9"
+size = 1196

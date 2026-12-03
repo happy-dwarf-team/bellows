@@ -1526,6 +1526,35 @@ every 64th skip and goes back to the game's function for good after a mismatch. 
 counters every 5 s and at exit. `timed_modifier_skip_core.hpp` and its test hold the year arithmetic and the skip
 rule; the lab checked the year against the game's own code for all 2^32 end dates.
 
+### fleet_reach (simulation, prototype)
+
+Once a day the provinces' daily update `0x75B2D0` rebuilds the global fleet cache (`0x9F3210`; 16-byte entries: a
+province id, a range at `+4`, a country tag at `+8`) and then runs `0x780770` for every province in a parallel loop
+(`0x7802C0`, on the workers). For one province the body returns at once when the province's template (`+0x28`) has
+flag 8 at `+0x228`. Otherwise it clears the province's vector of tags (`+0x118..+0x120`, capacity `+0x128`) and walks
+the whole cache. For each entry it reads the sea index (`+0x1B0`) of the fleet's province record and of this
+province's record (the map's records, `+0x6C0`, `0x230` bytes each), and the distance: when both indices are `>= 0`,
+the map's distance table (`+0x17C8`) at province sea × width (`+0x17C0`) + fleet sea, the index in 32 bits;
+otherwise 0. A tag whose distance is below the entry's range goes to the back of the vector. The work is provinces ×
+fleets, every day.
+
+Within one call of the loop these inputs are fixed. The cache is written only by `0x9F3210` (and its growth
+`0xA32C60`) before the loop, and by the destructor at exit. The distance table and its width are written only while
+the map is read (`0x878B10`, `0x8874F0`, `0x87E710`). The records' sea indices are part of the map. The body writes
+only the province's own vector. So the module takes one snapshot on the main thread, in its hook of `0x7802C0`,
+before the loop starts, and drops it when the loop returns. The snapshot holds each entry's sea index, range and tag,
+and the tags of the entries with `0 < range` in order, which is the whole list of a province without a sea index. A
+snapshot never serves another call, so no later write can make it stale.
+
+The body's hook is innermost (Anvil 1.28.0). With a snapshot, the body keeps the game's early out and writes the
+list straight into the province's vector when it fits the capacity, then sets the vector's end. A list that does not
+fit goes to the game's body, which grows the vector (it writes the same first tags again). Without a snapshot, which
+means a call from outside the loop, the game's body runs. `"verify"` runs the game's body for every province and
+compares the vector it left with the module's list. `"on"` does that for all provinces of every 64th loop, and goes
+back to the game's code for good after a mismatch. `fleet_reach.tsv` gets the counters every 5 s and at exit.
+`fleet_reach_core.hpp` and its test hold the list, which the test checks against the game's loop written out step by
+step.
+
 ### knowledge_index (simulation, prototype)
 
 The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
