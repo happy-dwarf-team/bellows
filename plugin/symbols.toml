@@ -4708,3 +4708,21 @@ note = "0x179E90 after the all-claimed test: jmp release_jump to the copy's rele
 build."eu4-1.37.5-steam-win64" = { rva = 0x179F1E }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x179F4E }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x179F4E }
+
+# --- save_checksum (prototype, off by default) ------------------------------------------------
+
+[symbol.save_checksum]
+sha256 = "176D175FDE7FF4E6C11B3522ACC7F73F284AB1A4E63B1515B97E2F044332D9ED"
+size = 309
+memory = "code"
+signature = "uint32_t (void* file, int32_t count)"
+values.vector_offset = { at = 0x30, size = 1, is = 0x38 }
+values.vector_end_offset = { at = 0xC3, size = 1, is = 0x08 }
+values.inline_length_offset = { at = 0x42, size = 1, is = 0x48 }
+values.inline_data_offset = { at = 0x58, size = 1, is = 0x40 }
+values.position_offset = { at = 0xB1, size = 1, is = 0x4C }
+values.rewind_slot = { at = 0x4D, size = 1, is = 0x70 }
+note = "a memory file's 32-bit save checksum (slot +0x98 of its vtable): count -1 = inline length (+0x48) + the vector's (+0x38, end at +8); rewinds through slot +0x70, sums the inline buffer (+0x40) then the vector, two 16-bit sums that drop to 1 on overflow, and adds the bytes summed to the position (+0x4C); the whole function"
+build."eu4-1.37.5-steam-win64" = { rva = 0x171F3F0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1709070 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1709070 }

@@ -69,6 +69,7 @@ bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by 
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallSaveChecksum(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default

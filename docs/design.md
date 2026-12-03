@@ -2000,6 +2000,42 @@ Not run: hosted multiplayer (the module leaves it alone; a host in the game
 needs the user present), a client, ironman and cloud saves. Compressed saves are
 not affected.
 
+### save_checksum (saving and loading, prototype)
+
+Off by default. `0x171F3F0` (slot `+0x98` of the memory file's vtable) is the save's 32-bit checksum. With count
+`-1` it covers the inline length (`+0x48`) plus the vector's (`+0x38`, `end - begin` in 32 bits). It rewinds the
+file through slot `+0x70`, then runs two 16-bit sums over the inline buffer (`+0x40`) and after it over the vector:
+per byte `a = a + x` and `b = b + a`, and a sum that passes `0xFFFF` becomes 1. It adds the bytes it summed to the
+position (`+0x4C`) and returns `(a << 16) | b`. The loop is one dependency chain, about 1 ns a byte. The value
+decides the save's checksum line and achievement eligibility (through `0x14E3390`), and is the transfer checksum of
+a hosted game (`0xD7AAD0`). A save is summed once when it is written (the gamestate) and three times when it is
+loaded with "Continue": the gamestate twice, once per load step (`0x97500`), and the file on disk once when the
+session hosts it. On a 250 MB Meiou and Taxes gamestate that is about 0.25 s per pass on one thread.
+
+The module hooks the entry and does the function's work itself. It reads the same fields, rewinds through the same
+slot, sums the same bytes and adds the same amount to the position, all with the function's 32-bit rules. Only the
+sums run differently. `save_checksum_core.hpp` splits them exactly. The first sum does not depend on the second,
+so it is walked alone to every chunk start: a 64-byte block whose total keeps it at or below `0xFFFF` cannot
+overflow inside, so it adds whole, and any other block is stepped byte by byte. Each chunk (at least 1 MiB, up to 8
+threads, the process mask's count) then runs on its own thread from its exact first sum and a guessed second sum
+of 1, keeping its state every 1,024 bytes. In order, the true state runs on from the chunk start until it equals
+the chunk's state at a checkpoint. From there the two runs are the same function of the same bytes, so the chunk's
+end state is the true one. A chunk that never meets is run whole, which is the sequential answer (a run of zero
+bytes from a first sum of 0 never meets). The sequential parts keep the first sum biased by `0xFFFF0000`, so its
+overflow is the carry flag.
+
+`"verify"` runs the game's function after the module's on every call (it rewinds as well, so it sees the same
+bytes) and compares the value and the position. It answers with the game's and counts differences. `"on"` does that
+on the first and every 16th call after it, and goes back to the game's function for good after a difference. Every
+call adds a row to `save_checksum.tsv`: bytes, threads, chunks, chunks that met, bytes replayed, the module's and
+the game's time. The test checks the sums against the game's loop on random, text-like, flat, mostly-zero and zero
+inputs, for 1 to 16 threads, small chunks and checkpoints and random start states. It also checks the count,
+segment and position rules against the function's arithmetic, written out instruction by instruction. Offline,
+the lab ran the module's core against the game's own `0x171F3F0` in its emulator: 5,016 cases (edge counts and
+lengths, text, binary, flat and random input, and windows of base-game, ironman, Anbennar, Ante Bellum and Meiou
+and Taxes gamestates), all the same value, position and rewind byte; a control that flips one bit of the module's
+value differs in all 216 of its cases.
+
 ### verifypath_session (loading)
 
 `verifypath_listing` stopped at the ready event, because its answers rest on game and mod files not
