@@ -203,6 +203,8 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: hooks the entries of 0x1798A0, 0x17A070 and 0x179E90, and a byte patch
             // in 0x179E90's padding.
             Feature("parfor_tasks", sb::InstallParforTasks, &cfg::parfor_tasks_check),
+            // prototype, off by default: hooks the entries of 0x1798A0 and 0x179E90; its own worker threads.
+            Feature("parfor_pool", sb::InstallParforPool, &cfg::parfor_pool_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),

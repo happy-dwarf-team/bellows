@@ -53,6 +53,7 @@ code only.
 | `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
+| `parfor_pool` | Simulation, prototype, off by default: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
@@ -1626,6 +1627,48 @@ loop. `"verify"` checks every loop, `"on"` every 64th; after a difference the
 module leaves the game's count alone for good and logs once.
 `parfor_tasks.tsv` every 5 s: loops, loops given fewer tasks, the game's and
 the queued task sums, loops checked, differences.
+
+### parfor_pool (simulation, prototype)
+
+Off by default. The template's start `0x1798A0` allocates the work data and,
+for each of the machine's threads − 1 tasks, a few heap objects, a lock of the
+one short-task queue and a signal, whatever the work; the tasks and the waiting
+caller then claim one index at a time with `lock xadd` on one counter. The
+lab's probe (`parfor_probe`) found the daily loop at `0x424462` (a country's
+opinion cache, about 1 900 items of 0.26 µs) called some 22 000 times a year on
+Anbennar: 15 µs of dispatch and 205 µs of the caller's wait per call for about
+490 µs of item work across 7 threads.
+
+The module hooks the start and the wait. A loop of behaviour 2 with an item
+function, no end function and no work data yet, started on the daily tick's
+thread and not from inside one of the pool's own loops, runs inside the start:
+
+- inline on the caller when its call site's items, measured so far, take less
+  than 4 µs in all (about one wake-up of the workers);
+- else on the pool (`parfor_pool_core.hpp`): the process mask's CPUs − 1
+  threads, created on the first loop, which spin 30 µs after a loop and then
+  park on `WaitOnAddress`. The caller publishes the job and starts on the items
+  at once; each thread claims a chunk of consecutive indices with one
+  compare-and-swap on the job's state (its generation and next index), aiming
+  at 3 µs of work a claim, at most a quarter of an even share and at most 64.
+  A call site not measured yet gets one index a claim, as the game.
+
+The caller returns once every claimed index has finished: a worker that wakes
+late finds the job closed and touches none of it, and nothing is allocated.
+The work set keeps no work data, so the wait returns at once for it (the
+game's would read the work data). Other loops, loops inside items and other
+threads stay with the game's pool.
+
+Every index runs exactly once with the game's item function and index and an
+abort flag of the job, inside the caller's random-draw guard (`0x1FD10C4`). A
+thread runs ascending indices, contiguous within a chunk: an assignment the
+game's own claim can produce, and its multiplayer relies on loops whose
+results do not depend on it (task counts differ between machines). An item
+that sets the abort flag stops the claims; the caller still waits for the
+claimed items. The check counts each index's runs (`"verify"` every loop,
+`"on"` every 64th) and leaves later loops to the game after a difference.
+`parfor_pool.tsv` and `parfor_pool_sites.tsv` (per call site: calls, inline
+and pooled, items, chunks, chunks run by workers, ns per item) every 5 s.
 
 ### knowledge_index (simulation, prototype)
 
