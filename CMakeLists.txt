@@ -121,8 +121,10 @@ set(SB_SOURCES
     src/modules/modifier_reset_once.cpp
     src/modules/reform_validate.cpp
     src/modules/province_flag_index.cpp
+    src/modules/is_number.cpp
     src/modules/variable_read.cpp
     src/modules/ets_lookup.cpp
+    src/modules/country_flag_scan.cpp
     src/modules/knowledge_index.cpp
     src/modules/variable_write.cpp
     src/modules/save_compress.cpp
@@ -140,6 +142,7 @@ set(SB_SOURCES
     src/modules/province_loop_probe.cpp
     src/modules/alloc_probe.cpp
     src/modules/stat_probe.cpp
+    src/modules/parfor_probe.cpp
     src/modules/trigger_intern.cpp
     src/modules/verifypath_listing.cpp)
 # File version shown in the DLL's Properties, from the same version.txt.
@@ -185,7 +188,7 @@ if(SB_BUILD_TESTS)
         # /UNDEBUG: the tests use assert(), which Release would compile out.
         target_compile_options(sb_test_support PUBLIC /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
-    foreach(test file_write module_switch trigger_intern token_dict_cache text_lexer metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile day_kind province_loop army_search score_probe monthly_probe modifier_merge modifier_lookup port_table trade_downstream border_pairs province_modifier_view army_search_memo modifier_reset_once reform_validate naval_bases serial_loop diplo_scan relation_month knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read variable_write rough_travel ets_lookup)
+    foreach(test file_write module_switch trigger_intern token_dict_cache text_lexer metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile day_kind province_loop army_search score_probe monthly_probe modifier_merge modifier_lookup port_table trade_downstream border_pairs province_modifier_view army_search_memo modifier_reset_once is_number naval_bases serial_loop diplo_scan relation_month knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read variable_write rough_travel reform_validate ets_lookup country_flag_scan parfor_probe)
         add_executable(test_${test} tests/test_${test}.cpp)
         target_link_libraries(test_${test} PRIVATE sb_test_support)
         add_test(NAME ${test} COMMAND test_${test})

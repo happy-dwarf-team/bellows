@@ -48,7 +48,8 @@ code only.
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
-| `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
+| `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
+| `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
@@ -58,7 +59,7 @@ results per module and release.
 
 Diagnostics, off by default and meant for the lab (`zip_profile`,
 `token_dict_profile`, `range_profile`, `tick_profile`, `army_search_profile`,
-`score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`), are shipped as settings; their output files
+`score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`, `parfor_probe`), are shipped as settings; their output files
 and counters may change in any release. The lab's deeper tools (`file_trace`,
 deep API counters, heap sampling) are not shipped.
 
@@ -282,6 +283,30 @@ per-thread open-addressing cache keyed by the token with ASCII letters
 lowercased; hits stay valid until the tree is rebuilt, misses only for the
 run-time token count read before the lookup. On by default and kept out of the
 written `config.toml`, so existing files get it too.
+
+Since the session-wide change the module also hooks the get-or-add
+(`0x170D410`, the only code besides the token teardown that writes the
+run-time vector) and logs the hash of each lowered word after the call
+returns. A miss is marked with the log's length, read before its lookup while
+no get-or-add call is in flight, and is kept while no call is in flight and no
+word logged after its mark has the key's hash (a word with a byte ≥ 0x80
+matches every key); otherwise the tree is asked again. The game's token count,
+read without the game's lock, plays no part in a miss: a read across the
+vector's reallocation (old begin, new end) only empties the cache. The token
+teardown (`0x170D910`: on the first start without a language, after its
+language screen, and at exit) deletes the run-time tokens, empties the tree
+and clears the initialised flag (`0x2357B30`); the next lexer inserts the
+static tokens again outside the get-or-add and sets the flag after them. The
+module starts again instead of turning off: once the teardown returns, a
+generation is raised and each thread's cache is emptied at its next call;
+calls during the teardown go to the tree and store nothing; a miss gets a mark
+only while the flag is set. Menu returns and further save loads do not call
+the teardown. The module no longer stops at the ready marker: save reads go through the same
+tokenizer. The log starts at the ready marker: until then the hook only counts
+calls in flight, and a miss is kept while the run-time token count is the one
+read before its lookup, as before (logging every word added during start-up
+made the M&T start ~1.5 % slower). A full thread cache (2^20 entries) starts again small; the log
+holds at most 2^23 words, after which misses are no longer kept.
 
 Lab: verify start 0 mismatches over 8,447,519 cache answers; offline on the
 real keys 261–304 vs 704–723 ms (shuffled) and 137–142 vs 233–246 ms (runs);
@@ -1201,7 +1226,11 @@ of its template's byte `+0x228` is clear (`any_province` also when bit 3 of `+0x
 at it (province id at the scope's `+0x28`, the tag at `+0x2C` set to `---`), and evaluate the limit's children
 (the effect) or the trigger's children in order, stopping at the first false one. The effect then runs its
 effects, whose count it reads once per province; the trigger returns true at the first province whose children
-are all true.
+are all true. `random_province` builds its list in `0x63FBC0` (slot `0x98` of its effect, called by `0x63F6A0`
+before it draws from the list) with the same walk: the same template test, scope stores and limit children, and
+for a province whose children are all true the province id appended to an int array (data `+8`, capacity
+`+0x10`, count `+0x14`; when full, new data of max(2 × capacity, count + 1) entries from `operator new`, moved
+in by `0xCF9F0`).
 
 The flag test (`0xC4DB60`, vtable `rip_relative` from `0xBA89A0`) returns false for a scope without a province,
 asks its own virtual (`0xC49790`) for the flag id, which is the word at `+0x68` when the dynamic name at `+0x80`
@@ -1227,8 +1256,8 @@ The bitset is a superset of the provinces that hold the flag. A walk whose first
 with a static name visits the set positions only, in order, taking the next set position from the live bitset
 after each visit: a province given the flag by an earlier province's body is visited if it comes later in the
 list, as in the game, and one that lost it is healed and skipped. Each visit is the game's own code for one
-province (the template bytes, the scope, every child in order, the effects counted once), so the effects, their
-order and the result are the game's; the skipped positions are those where the game's first child returns
+province (the template bytes, the scope, every child in order, the effects counted once, or the append with the
+game's own growth of the array), so the effects, their order, the list and the result are the game's; the skipped positions are those where the game's first child returns
 false and nothing else runs. Other walks (a dynamic flag name, another first child, another thread than the
 main one) go to the game's function. The layout of the list (its pointer, count and the province array, and the
 ids at each position) is rebuilt when one of them changes, and dropped at every new session and after each of
@@ -1243,9 +1272,31 @@ and the positions whose province id differs from the layout's; `"on"` does that 
 every walk back to the game after a miss. `province_flag_index.tsv` every 5 s; `province_flag_index_core.hpp` and
 its test hold what does not touch the game. The test compares the indexed walk with the full walk on 20,000
 random worlds (with stale bits, flags set and cleared by the body, entries without a province, a second child)
-and, with `SB_PROVINCE_WALK_CORPUS`, with the game's own walks: the lab runs `0x6367A0` and `0xC1F860` with the
-game's flag test under a CPU emulator on generated province lists (20,000 cases, 30 November 2026: 0
-differences; the index visited 113,164 of 407,272 positions).
+and, with `SB_PROVINCE_WALK_CORPUS`, with the game's own walks: the lab runs `0x6367A0`, `0xC1F860` and `0x63FBC0`
+with the game's flag test under a CPU emulator on generated province lists, with the list's appends placed among
+the other children's calls by its count at each call (20,000 cases, 5,055 of them lists, 3 December 2026: 0
+differences; the index visited 120,167 of 407,323 positions).
+
+### is_number (simulation, prototype)
+
+**What the game does.** `export_to_variable` asks `0x6A8C90` whether the value it exports names a number, before
+it looks the value up as a country (`0x6A9230`) or province (`0x6A9810`) attribute; those are the function's only
+two callers. Every call builds an `std::regex` of `\-?[0-9]+(\.[0-9]*)?` (the ECMAScript grammar and no other flag:
+`0x6DA5B0`, the parser specialised to this pattern), with a locale, the pattern's parse and its heap nodes, then
+runs `regex_match` over the text up to its first NUL (the inline buffer while the capacity at `+0x18` is below 16,
+else the pointer at `+0`), and frees it all again. On a Meiou and Taxes save of 1512 that was about 9 % of the
+main thread's samples of the 2 January tick (about 0.7 s of its 8 s).
+
+**How.** A hook at the entry of `0x6A8C90` answers the same question with one pass: an optional `-`, one or more
+ASCII digits, then optionally `.` and any number of ASCII digits, and the end of the text. Texts longer than 128
+characters go to the game's function, whose matcher has stack and complexity limits. `symbols.toml` pins the whole
+function and the 20 characters of its pattern.
+
+**Check.** `test_is_number` compares the answer with `std::regex` of the same pattern and grammar on every text of
+up to two bytes, every text of up to five characters over the digits, `-`, `.`, `+`, `e`, a space and bytes above
+0x7F, 200,000 random number-like texts and the longest texts the module answers; and it times both. `"verify"`
+calls the game's function on every call as well and answers with the game's; `"on"` does that for every 64th call
+and goes back to the game's function for good after a difference. `is_number.tsv` every 5 s.
 
 ### variable_read (simulation, prototype)
 
@@ -1349,6 +1400,31 @@ Both hooks are innermost (Anvil 1.28.0): other plugins' hooks of these functions
 runs the game's functions for every call and compares their results with what the module would have answered;
 `ets_lookup.tsv` gets the counters every 5 s and at exit. `"on"` counts nothing, because the paths take a few
 nanoseconds and a shared counter would cost more than they save. `ets_lookup_core.hpp` and its test hold the probe.
+
+### country_flag_scan (simulation, prototype)
+
+`0xC49DC0` is the country flag test (`has_country_flag`). It reads the scope's tag at `+0x44`, or at `+0x2C` when
+the byte at `+0x4B` is 0. A tag whose top byte is 0 is not a country: the function logs a script error and
+answers false. Otherwise it asks the trigger for the flag id through its vtable `+0x80`, takes the country at
+index `(int16)(tag >> 32)` of the country database's list (`+0x118`), and searches two vectors of 16-bit ids,
+`+0x280..+0x288`, then `+0x300..+0x308`, one id per compare, first to last; the first match answers true, and
+the end of both answers false. Flags accumulate over a game: on a late Anbennar save (1623) countries hold a
+median of 24 flags and up to 79, and a test that finds nothing reads all of them. 7 of the function's 9 self
+samples in that save's profile were in that loop.
+
+The module replaces the function for a valid tag (an innermost hook, Anvil 1.28.0, so other plugins' hooks of
+it still see every call). The flag id: the getter of every flag test the game builds is `0xC49790`, which returns
+the id at `+0x68` with no side effect when the trigger has no scope-suffix name (`+0x80 == 0`), and otherwise
+builds the name and looks it up under a lock. The module reads `+0x68` in the first case and calls the getter
+through the vtable in every other, as the game does. The search: a vector shorter than 8 ids is read one id at a
+time, as the game reads it, so short lists cost what they did; from 8 ids on, one SSE2 compare tests 8 ids, and
+the last block overlaps the one before it instead of reading past the end. The answer is the same bool. An
+invalid tag, a null database, list or country run the game's function.
+
+`"verify"` runs the game's function for every call and compares its answer with the module's for the calls the
+module would answer from `+0x68` (a dynamic name is resolved only once, by the game). `country_flag_scan.tsv`
+gets the counters every 5 s and at exit. `"on"` counts nothing. `country_flag_scan_core.hpp` and its test hold
+the search.
 
 ### knowledge_index (simulation, prototype)
 
@@ -1475,7 +1551,7 @@ the interface, and the repeatability pair with the view open for 60 days compare
 
 ### save_compress (saving)
 
-On by default since 0.18.0 (`save_compress_threads` stays off). With `compress_autosave = yes` (and for every other compressed
+On by default since 0.18.0 (`save_compress_threads` on in the Default profile since 3.0.0). With `compress_autosave = yes` (and for every other compressed
 save) the game writes a ZIP archive in memory and compresses each member on the
 calling thread: `gamestate`, `meta`, `ai` and, with a random New World, its
 archive. One function does all of it, `0x153C790` (writer, input, buffer, size,
@@ -1506,7 +1582,7 @@ on the very state being saved, which two games cannot do (two runs of the same
 save do not reach the same state). `symbols.toml` checks the function's entry, its zlib calls, the
 CRC loop and the finish loop, so another build of the function is refused.
 
-`save_compress_threads = true` (separate, off by default) compresses members of
+`save_compress_threads = true` (separate; off unless chosen, on in the Default profile) compresses members of
 at least 4 MiB differently (`save_compress_parallel.hpp`): the member is read
 whole, cut into 1 MiB chunks, and each chunk is compressed on one of up to 8
 threads (the process's CPUs) with the zlib 1.3.1 linked into Bellows, level and
@@ -1517,9 +1593,15 @@ stream; the CRC comes from the chunks' CRCs (`crc32_combine`). The member keeps
 its name, method 8 and headers, with its own CRC and sizes, but its compressed
 bytes differ from the game's, so a file compared byte for byte with one written
 without the option differs. `"verify"` decodes the joined stream with zlib's
-inflate and compares it with the input before anything is written. When
-anything fails before the first byte is written (memory, zlib, a decode
-mismatch), the member goes the `"on"` way. Every call appends a row (path,
+inflate and compares it with the input, and computes the input's CRC-32 in one
+pass with zlib's `crc32` and compares it with the combined one, before anything
+is written. Each chunk is compressed into a buffer of its thread and kept at its
+compressed size, so the pieces take about the compressed size, not the input's.
+The way is taken only while the free physical memory is at least one and a half
+times the member plus 1 GiB (the member's copy, the pieces and room for the
+game); otherwise the member goes the `"on"` way and the first such member is
+logged. When anything fails before the first byte is written (memory, zlib, a
+decode or CRC mismatch), the member goes the `"on"` way. Every call appends a row (path,
 sizes, chunks, threads, total and CRC time) to `save_compress.tsv`. The path is
 `game`, `parallel`, `fallback` or, with Diagnostics' `save_compress_check`,
 `verify`; `uncompared` marks a member the check could not compare (no memory
@@ -1574,8 +1656,46 @@ computer, a GOG host with `-hardoos` and a Steam client, the same day): the
 host's level 9 copy of a 37.1 MB text save went the parallel way (3.08 MB,
 237 ms, 36 chunks, 7 threads); the client's lobby said "Savegame transfer done",
 its log "File transfer and reset in gamesetup done", and it started the game.
-Not tested: a client receiving a save written with `save_compress_threads`,
-ironman and cloud saves.
+
+The game's own extract function (`0x153BCE0`, the one a load reads each member
+with) under the lab's emulator of Steam 1.37.5, 3 December 2026: every member of
+nine saves, each as written and rebuilt the parallel way by
+`save_compress_check` (8 threads), with the function's work buffer at
+50,000,000 bytes (its default), 1 MiB and 64 KiB, so that its inflate loop runs
+over one piece or many. The saves: compressed saves written by the game (base
+game 1719, a binary ironman save with a 33.5 MB `gamestate`, Anbennar 1444 and
+1582, Ante Bellum 1444) and plain-text saves zipped at level 3 (Meiou and Taxes
+3.0 1360 and 1512 with `gamestate` of 246 and 288 MB, Anbennar 1623, Ante Bellum
+1597). All 126 cases returned true and wrote exactly the member's bytes, the
+function's own CRC loop accepting the CRC of the headers. Two controls, a
+rebuilt save with one CRC bit flipped and one with a flipped byte in the
+`gamestate`'s DEFLATE data, were refused by the function with every buffer.
+
+In the game for the Default profile (3 December 2026, Steam 1.37.5): the Russia
+save of 17 March 1719 with `compress_autosave = yes`, observer at speed 5 to
+10 January 1721 (autosaves of 1720 and 1721), the process on CPUs 1–7, the main
+thread on CPU 4, Default's modules as Custom. One game with Diagnostics'
+`save_compress_check`: both `gamestate` members (62.7 and 62.5 MB, 60 chunks,
+7 threads) decoded to their input with the one-pass CRC equal to the combined
+one, and the four small members compared with the game's function, 0
+differences. Its last autosave loaded with Continue in a game without Anvil
+and ran from 1 January to 1 March 1721. Then four games each with
+`save_compress_threads` off and on, interleaved (off, on, on, off, off, on, on,
+off); per game the mean of its two autosaves, from the game's `autosave.tmp` to
+its rename:
+
+| `save_compress_threads` | Games | Autosave, median | Range | `gamestate` member |
+| --- | ---: | ---: | --- | --- |
+| off | 4 | 0.814 s | 0.812–0.839 s | 297–311 ms |
+| on | 4 | **0.634 s** | 0.586–0.666 s | 88–101 ms, 7 threads |
+
+The ranges do not overlap (the lab's verdict: faster by at least 19.8%). The
+games' whole time from load to 10 January 1721 varied more than the setting
+could change it (141–200 s off, 136–159 s on); the threads work only while a
+member is saved. Not tested: a client receiving a save written with
+`save_compress_threads`, cloud saves, and compressed saves of mods in the game
+(their members went through the game's extract function only in the emulator
+above).
 
 ### variable_write (saving, prototype)
 
@@ -2039,6 +2159,31 @@ in `stat_probe.tsv`, and the import calls per phase and return address in
 `stat_probe_imports.tsv`. The stack walk for a stat's key runs before its
 timed call; an import call from the game itself is keyed by its return address
 without a walk.
+
+### parfor_probe (diagnostic)
+
+Off by default. The game's parallel loops come from one template: the caller
+builds a work set with behaviour 2 (it takes items itself while it waits),
+starts it with `0x1798A0` and waits in `0x179E90`. The start queues the
+machine's threads − 1 tasks whatever the item count, each with a few heap
+objects and a signal; the tasks and the waiting caller claim one index at a
+time, and the caller's wait ends when the finished count reaches the last
+index, spinning without a pause once every index is claimed. The probe hooks
+both entries and calls on. Per loop it records the count, the tasks queued,
+the start's time (dispatch) and the wait's time. For behaviour 2 without an
+end function it also hands the start its own item function, which keeps a
+copy of the game's and calls it with the same index and abort flag on the same
+thread, and times every item: the items the caller and the tasks ran, their
+times, the first item a task started (the wake-up) and the end of the last
+item, so the caller's final spin follows. A check at install calls a
+`std::function` of this build the way the game's code does (slots 0, 2 and 4,
+the callable at `+0x38`); if it differs, items are not timed. The wrapper adds
+tens of ns per item. Keys: the start's return address (one per loop body), the
+day kind and whether the caller is the daily tick's thread or a task (a loop
+inside an item); `parfor_probe_sites.tsv` and, per item-count class,
+`parfor_probe_sizes.tsv`, both with the days of each class, every 5 s.
+`slower_than_serial` counts the loops whose wall time was above the time of
+all their items together.
 
 ### attr_cache
 

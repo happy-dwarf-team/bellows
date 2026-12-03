@@ -146,6 +146,15 @@ module = "diagnostics"
 group = "Profiles"
 restart = true
 
+[setting.parfor_probe]
+type = "bool"
+default = false
+label = "Parallel loop probe"
+description = "Parallel loops per call site and day class: items, tasks, dispatch, wait and final spin, in parfor_probe*.tsv."
+module = "diagnostics"
+group = "Profiles"
+restart = true
+
 [setting.zip_profile]
 type = "bool"
 default = false
@@ -419,6 +428,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.is_number_check]
+type = "bool"
+default = false
+label = "Check: Number test"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.variable_read_check]
 type = "bool"
 default = false
@@ -432,6 +450,15 @@ restart = true
 type = "bool"
 default = false
 label = "Check: Per-thread slot lookup"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.country_flag_scan_check]
+type = "bool"
+default = false
+label = "Check: Country flag search"
 description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true
@@ -596,12 +623,14 @@ off = ["off"]
 # own code for good after a difference. A mod gets a profile of its own only when a module or value
 # should differ from Default for it: Default covers every other mod (the lab checked it on
 # Anbennar, Ante Bellum, Europa Expanded: Renewed and Imperium Universalis as well;
-# modifier_reset_once only on the base game, Anbennar and Meiou and Taxes 3.0).
+# modifier_reset_once only on the base game, Anbennar and Meiou and Taxes 3.0; save_compress_threads
+# in the game on the base game, and the saves of Anbennar, Ante Bellum and Meiou and Taxes 3.0 through
+# the game's own extract function in the lab's emulator).
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
 modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true, modifier_reset_once = true }
-values = { border_distance_pairs = true, modifier_merge_dense = true }
+values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true }
 
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default plus the
 # modules for its script variables and province flags.
@@ -609,6 +638,6 @@ values = { border_distance_pairs = true, modifier_merge_dense = true }
 label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 

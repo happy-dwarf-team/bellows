@@ -289,6 +289,8 @@ runs are off / on.
 | `modifier_merge` | Year from 1 March 1821 | As above, observer mode; late-game years vary by about ±3 s, so not conclusive | 30.17 s (24.49–32.37) | 26.25 s (23.15–31.51), p = 0.40 | 6 / 6 | 1 Nov 2026 | [design](design.md#modifier_merge-simulation) |
 | `loc_index` | Warm start to the main menu | Europa Expanded: Renewed | 62.40 s (59.78–63.78) | **40.90 s** (40.78–44.02) | 4 / 4 | 26 Nov 2026 | [design](design.md#loc_index-start-up) |
 | `variable_read` | 2 January 1360 / 1 February 1360 / 2 January 1361 / the year | Meiou and Taxes, observer session from 1 January 1360 at speed 5, 6 + 6 workers, main thread on CPU 4, `-seed=12345` with a tie-break plugin | 12.74 / 4.64 / 13.43 / 93.1 s | **8.29 / 4.16 / 8.52** / 91.3 s; the year's ranges overlap | 3 / 3 | 30 Nov 2026 | [design](design.md#variable_read-simulation-prototype) |
+| `is_number` | 1 January 1512 to 3 February 1513 (397 days) at speed 5 | Meiou and Taxes 3.0 save of 1512, 6 + 6 workers, main thread on CPU 4, the `mt3` profile's other modules in both arms, interleaved B N N B B N N B; the lab's series rule (n ≥ 4, an interval, 2 % tolerance): faster. The 2 January 1513 tick: 3.09 / 3.13 s, inconclusive | 55.95 s (55.28–60.14), 7.10 days/s | **54.77 s** (54.21–55.90), 7.25 days/s | 4 / 4 | 3 Dec 2026 | [design](design.md#is_number-simulation-prototype) |
+| `is_number` | 17 March 1719 to 17 March 1720 at speed 5 | Russia 1719, Default's modules against Default's plus `is_number`, `variable_read` and `ets_lookup`, interleaved; inconclusive (−13.6..+18.7 %), runs from 3.45 to 4.71 days/s | 4.05 days/s | 3.83 days/s | 4 / 4 | 3 Dec 2026 | [design](design.md#is_number-simulation-prototype) |
 
 ### Saving and "Continue"
 
@@ -339,6 +341,8 @@ Each check runs the game's own function on the same input and compares the answe
 | `army_search_memo` | The 1719 save and an 1821 save | 183 million answers |
 | `port_table` | 1720, 1821, Anbennar and the GOG build | 1,961 rebuilds |
 | `variable_read` | Meiou and Taxes, 1 January 1360 to 3 January 1361 | 208 million reads |
+| `is_number` | Meiou and Taxes 3.0, 1 January 1512 to 3 February 1513 / Russia 1719, a year | 1,131,204 / 5,084 answers |
+| `province_flag_index` with `random_province` lists ([#314](https://github.com/happy-dwarf-team/bellows/pull/314)) | Meiou and Taxes 3.0, 1 January 1512 to 3 February 1513 | 47,341 walks, 13,373 of them lists |
 | `save_compress` | Autosaves of the 1719 save | 10 members |
 
 ## AI ties and multiplayer

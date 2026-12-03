@@ -53,12 +53,15 @@ bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by def
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
+bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
+bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: the indexes are rebuilt
@@ -79,6 +82,7 @@ bool InstallMonthlyProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallProvinceLoopProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallAllocProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallStatProbe(anvil::Host& host, Mode mode);  // diagnostic
+bool InstallParforProbe(anvil::Host& host, Mode mode);  // diagnostic
 // From anvil-game's session event: stat_probe's phase (a save loaded, or left). No-op when off.
 void NoteStatProbeSession(bool ended) noexcept;
 
@@ -132,6 +136,7 @@ void ReportZipProfile();
 void ReportTokenDictProfile();
 void ReportTokenDictCache();
 void ReportTextLexer();  // at ready and after each save read (the module stays on)
+void LogTokenDictCache();  // the log lines only, after a save read (the benchmark report is done by then)
 void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();

@@ -71,6 +71,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
         {"ets_lookup report", sb::ReportEtsLookup},
+        {"country_flag_scan report", sb::ReportCountryFlagScan},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -178,12 +179,17 @@ struct Bellows : anvil::Plugin {
             Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
             // prototype, off by default: mid hooks at 0x7B29F4 (in 0x7B2940) and 0x7A5B8E (in 0x7A5AE0).
             Feature("reform_validate", sb::InstallReformValidate, &cfg::reform_validate_check),
-            // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x7371F0 and 0x737390.
+            // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x63FBC0, 0x7371F0, 0x737390, 0x76E450
+            // and 0x74E660.
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
+            // prototype, off by default: hooks the entry of 0x6A8C90.
+            Feature("is_number", sb::InstallIsNumber, &cfg::is_number_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
             // prototype, off by default: innermost hooks of 0xDF320 and 0x93D750.
             Feature("ets_lookup", sb::InstallEtsLookup, &cfg::ets_lookup_check),
+            // prototype, off by default: an innermost hook of 0xC49DC0.
+            Feature("country_flag_scan", sb::InstallCountryFlagScan, &cfg::country_flag_scan_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
@@ -204,6 +210,8 @@ struct Bellows : anvil::Plugin {
             // its heap import links sit inside mimalloc's (Diagnostics comes after mimalloc in plugin.toml).
             Profile("alloc_probe", sb::InstallAllocProbe, cfg::alloc_probe),
             Profile("stat_probe", sb::InstallStatProbe, cfg::stat_probe),
+            // hooks the entries of 0x1798A0 and 0x179E90 (the game's parallel loops) and only calls on.
+            Profile("parfor_probe", sb::InstallParforProbe, cfg::parfor_probe),
         };
         std::vector<const char*> names;
         for (const auto& m : modules) names.push_back(m.name);
@@ -309,6 +317,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
             if (!ended) sb::ReportTextLexer();  // its counters so far, a save read
+            if (!ended) sb::LogTokenDictCache();  // the module stays on: its counters so far, a save read
         });
         // A frame also collects once enough was freed (a counter read otherwise), for a load without a session
         // event: anvil-game published none for a save loaded from the in-game menu before Anvil 1.5.2.

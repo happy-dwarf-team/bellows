@@ -8,6 +8,8 @@
 //   runs the walk itself with the game's own scope constructor and destructor (0x6F7140, 0x947F0), the children's
 //   and effects' own virtual calls, in the game's order, over the set positions of the flag's bitset. Any other
 //   walk, and every walk on another thread, is the game's.
+//   0x63FBC0 (random_province's list): the same, with the game's append of the province id to the effect's list
+//   (operator new and 0xCF9F0 when it is full, as the game grows it) where every_province runs its effects.
 //   0x7371F0 (adds a flag id to a flag object, or updates its date) and 0x737390 (reads a flag object from a save):
 //   the only two functions of the game that grow a flag object's id vector (both call the vector's growth path and
 //   the date vector's; no other function calls both). After the game's function, a province's flag object marks
@@ -48,9 +50,17 @@ using ScopeCtorFn = void* (*)(void* scope, std::int32_t type, void* parent);
 using ScopeDtorFn = void (*)(void* scope);
 using EvaluateFn = bool (*)(void* trigger, void* scope);
 using ExecuteFn = void (*)(void* effect, void* scope, std::int32_t flags);
+using ListFn = void (*)(void* effect, void* scope, void* list);
+using NewFn = void* (*)(std::size_t size);
+using SetDataFn = void (*)(void* array, void* data, std::int32_t capacity);
 
 anvil::HookOf<sym::province_walk_effect> g_everyHook;
 anvil::HookOf<sym::province_walk_trigger> g_anyHook;
+anvil::HookOf<sym::random_province_list> g_listHook;
+ListFn g_listBuild = nullptr;
+NewFn g_new = nullptr;
+SetDataFn g_setData = nullptr;
+std::size_t g_listChildren = 0, g_listChildCount = 0, g_arrayData = 0, g_arrayCapacity = 0, g_arrayCount = 0;
 anvil::HookOf<sym::province_flag_add> g_setHook;
 anvil::HookOf<sym::province_flag_read> g_readHook;
 anvil::HookOf<sym::province_list_rebuild> g_rebuildHook;
@@ -81,7 +91,7 @@ sb::pfi::Index* g_index = nullptr;
 volatile LONG64 g_checkSequence = 0;
 
 // Counters (main thread, except notes).
-volatile LONG64 g_everyWalks = 0, g_anyWalks = 0, g_otherWalks = 0, g_otherThread = 0, g_positions = 0, g_visited = 0,
+volatile LONG64 g_everyWalks = 0, g_anyWalks = 0, g_listWalks = 0, g_otherWalks = 0, g_otherThread = 0, g_positions = 0, g_visited = 0,
                 g_healed = 0, g_notes = 0, g_readsNoted = 0, g_layoutRefused = 0, g_listRefills = 0;
 std::wstring* g_dir = nullptr;
 constexpr DWORD kWriteEveryMs = 5000;
@@ -149,6 +159,7 @@ struct GameWalk {
     const unsigned char* effect;  // every_province only
     std::int32_t flags;
     unsigned char* scope;
+    unsigned char* list = nullptr;  // random_province only: the int array the province ids go to
 
     const unsigned char* Element(std::size_t pos) const noexcept { return elems[pos]; }
     bool Visible(const unsigned char* elem, bool any) const noexcept {
@@ -179,6 +190,24 @@ struct GameWalk {
         void* e = effects[i];
         auto fn = At<ExecuteFn>(At<const void*>(e, 0), g_executeSlot);
         fn(e, scope, flags);
+    }
+    // 0x63FBC0+0xC4..+0x119: the id at the end of the array; when full, new data of max(2 x capacity, count + 1)
+    // entries from operator new, moved in by 0xCF9F0.
+    void Append(const unsigned char* elem) const {
+        const std::int32_t pid = At<std::int32_t>(elem, g_elemId);
+        std::int32_t count = At<std::int32_t>(list, g_arrayCount);
+        const std::int32_t capacity = At<std::int32_t>(list, g_arrayCapacity);
+        if (count + 1 > capacity) {
+            std::int32_t next = capacity + capacity;
+            if (count + 1 > next) next = count + 1;
+            void* data = g_new(static_cast<std::size_t>(static_cast<std::uint32_t>(next)) * 4);
+            g_setData(list, data, next);
+            count = At<std::int32_t>(list, g_arrayCount);
+        }
+        auto* data = At<std::int32_t*>(list, g_arrayData);
+        data[count] = pid;
+        const std::int32_t after = count + 1;
+        std::memcpy(list + g_arrayCount, &after, 4);
     }
 };
 
@@ -289,6 +318,23 @@ bool AnyDetour(void* trigger, void* scope) {
     return found;
 }
 
+void ListDetour(void* effect, void* scope, void* list) {
+    auto* const* children = At<void* const*>(effect, g_listChildren);
+    const std::int32_t childCount = At<std::int32_t>(effect, g_listChildCount);
+    sb::pfi::Layout* layout = nullptr;
+    sb::pfi::Bits* bits = nullptr;
+    if (!Prepare(children, childCount, &layout, &bits)) {
+        InterlockedIncrement64(&EU4SB_ProvinceFlagIndexStats.skips);
+        g_listBuild(effect, scope, list);
+        return;
+    }
+    InterlockedIncrement64(&g_listWalks);
+    Scope local(scope);
+    GameWalk g{static_cast<const unsigned char* const*>(layout->list), children, childCount, nullptr, 0, local.data,
+               static_cast<unsigned char*>(list)};
+    RunWalk(*layout, *bits, At<std::int16_t>(children[0], g_flagId), [&](std::size_t pos) { return sb::pfi::VisitList(g, pos); });
+}
+
 // The province of a flag object (its id), or 0 when the object is not one of a province's two.
 std::int32_t ProvinceOf(const void* flags) noexcept {
     const sb::pfi::Layout* layout = g_index->Current();
@@ -341,12 +387,12 @@ void WriteFile() {
         std::ostringstream out;
         out << "mode\twalks\tindexed\tchecked\tmismatches\tleft_to_game\tdisabled\tevery\tany\tother_first_child"
                "\tother_thread\tpositions\tvisited\thealed\tadds_noted\treads_noted\tlayouts\tbitsets\tdrops\tlayout_refused"
-               "\tlist_refills\n"
+               "\tlist_refills\trandom\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << s.hits << "\t" << s.verifications
             << "\t" << s.mismatches << "\t" << s.skips << "\t" << s.cacheDisabled << "\t" << g_everyWalks << "\t"
             << g_anyWalks << "\t" << g_otherWalks << "\t" << g_otherThread << "\t" << g_positions << "\t" << g_visited
             << "\t" << g_healed << "\t" << g_notes << "\t" << g_readsNoted << "\t" << g_index->rebuilds_ << "\t"
-            << g_index->builds_ << "\t" << g_index->drops_ << "\t" << g_layoutRefused << "\t" << g_listRefills << "\n";
+            << g_index->builds_ << "\t" << g_index->drops_ << "\t" << g_layoutRefused << "\t" << g_listRefills << "\t" << g_listWalks << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\province_flag_index.tsv", out.str());
     } catch (...) {
     }
@@ -409,6 +455,21 @@ bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode) {
     g_permObject = g_permVec - 0x10;
     g_flagId = getter("flag_offset");
     g_flagDynamicSize = getter("dynamic_name_size_offset");
+    // random_province's list builder walks the same list with the same scope and per-province code; its own
+    // offsets are pinned in symbols.toml, and the walk is the module's only when they are the walks'.
+    const auto lv = [&](const char* name) { return static_cast<std::size_t>(host.value(sym::random_province_list, name)); };
+    g_listChildren = lv("children_offset");
+    g_listChildCount = lv("child_count_offset");
+    g_arrayData = lv("array_data_offset");
+    g_arrayCapacity = lv("array_capacity_offset");
+    g_arrayCount = lv("array_count_offset");
+    const bool listWalk = lv("list_offset") == g_list && lv("list_count_offset") == g_listCount &&
+                          lv("template_offset") == g_elemTemplate && lv("template_visible_offset") == g_templateVisible &&
+                          lv("province_id_offset") == g_elemId && lv("evaluate_slot") == g_evaluateSlot &&
+                          lv("scope_tag_stack_offset") - lv("scope_stack_offset") == g_scopeTag &&
+                          lv("scope_province_stack_offset") - lv("scope_stack_offset") == g_scopeProvince;
+    g_new = host.function(sym::game_operator_new);
+    g_setData = host.function(sym::int_array_set_data);
     // The refills write the list the walks read: symbols.toml pins their list object (+0x1CD0, data +8, count
     // +0x14) and count (+0x1CE4) offsets with `is`, so a build where they differ refuses to load.
     Undo undo;
@@ -432,6 +493,13 @@ bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode) {
     host.hook(g_anyHook, sym::province_walk_trigger, &AnyDetour);
     undo.add(g_anyHook);
     g_any = g_anyHook.next_pointer();
+    if (listWalk) {
+        host.hook(g_listHook, sym::random_province_list, &ListDetour);
+        undo.add(g_listHook);
+        g_listBuild = g_listHook.next_pointer();
+    } else {
+        Log(ANVIL_LOG_WARNING, "province_flag_index: random_province's list differs from the walks; left to the game");
+    }
     host.subscribe(ANVIL_GAME_EVENT_FRAME, [] {
         if (g_mainThread == 0) InterlockedExchange(reinterpret_cast<volatile LONG*>(&g_mainThread), static_cast<LONG>(GetCurrentThreadId()));
     });

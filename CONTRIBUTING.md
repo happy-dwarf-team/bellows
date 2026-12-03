@@ -34,7 +34,8 @@ the list the plugin's page promises players
 `mimalloc_scope`, `ram_prefetch_budget_mb`, `frame_pacing_*` and
 `save_compress_threads` with their ranges and values, `profile` and the ids of its profiles, and the Anvil requirement. The diagnostics
 (`zip_profile`, `token_dict_profile`, `range_profile`, `tick_profile`,
-`army_search_profile`, `score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`), log lines, counters,
+`army_search_profile`, `score_probe`, `monthly_probe`, `province_loop_probe`, `alloc_probe`, `stat_probe`,
+`parfor_probe`), log lines, counters,
 Benchmark fields and `.tsv` files are outside it: changing them is a `feat`
 or `fix` without `!`. A new default for a module is not breaking either; say
 it in the title.
@@ -140,9 +141,9 @@ none of their code runs. Each tool is a setting of the module, off until chosen;
 its description in [`plugin/settings.toml`](plugin/settings.toml) says what it
 records:
 
-- ten profiles and probes: `zip_profile`, `token_dict_profile`, `range_profile`,
+- eleven profiles and probes: `zip_profile`, `token_dict_profile`, `range_profile`,
   `tick_profile`, `army_search_profile`, `score_probe`, `monthly_probe`,
-  `province_loop_probe`, `alloc_probe` and `stat_probe`;
+  `province_loop_probe`, `alloc_probe`, `stat_probe` and `parfor_probe`;
 - under Advanced, `<module>_check` ("Check: <name>") for every module except
   `mimalloc`, `open_warmup`, `verifypath_session`, `frame_pacing` and
   `never_throttle`. A check runs while Diagnostics and its module are on: the

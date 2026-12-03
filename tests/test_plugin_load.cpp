@@ -173,6 +173,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"modifier_reset_once", CFG_MODIFIER_RESET_ONCE_CHECK},
     {"reform_validate", CFG_REFORM_VALIDATE_CHECK},
     {"province_flag_index", CFG_PROVINCE_FLAG_INDEX_CHECK},
+    {"is_number", CFG_IS_NUMBER_CHECK},
     {"variable_read", CFG_VARIABLE_READ_CHECK},
     {"province_view_leak", CFG_PROVINCE_VIEW_LEAK_CHECK},
     {"knowledge_index", CFG_KNOWLEDGE_INDEX_CHECK},
@@ -204,7 +205,8 @@ int SettingBool(AnvilPlugin*, AnvilSetting setting) {
         case CFG_MONTHLY_PROBE:
         case CFG_PROVINCE_LOOP_PROBE:
         case CFG_ALLOC_PROBE:
-        case CFG_STAT_PROBE: return 1;
+        case CFG_STAT_PROBE:
+        case CFG_PARFOR_PROBE: return 1;
         default: return 0;
         }
     }
@@ -219,6 +221,7 @@ int SettingBool(AnvilPlugin*, AnvilSetting setting) {
     case CFG_PROVINCE_LOOP_PROBE:
     case CFG_ALLOC_PROBE:
     case CFG_STAT_PROBE:
+    case CFG_PARFOR_PROBE:
     case CFG_ATTR_CACHE_CHECK: return 1;
     default: return 0;
     }
@@ -673,22 +676,23 @@ int main(int argc, char** argv) {
     const std::string rest = ", metascript_subst=off, metascript_blocks=on, attr_cache=" + std::string(modules ? "on" : "verify") +
                              ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=on, loc_index=on, range_profile=" + diag +
                              ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag + ", province_view_leak=on" +
-                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, modifier_reset_once=on, reform_validate=on, province_flag_index=on, variable_read=on, ets_lookup=on, knowledge_index=on, save_compress=on, "
+                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, modifier_reset_once=on, reform_validate=on, province_flag_index=on, is_number=on, variable_read=on, ets_lookup=on, country_flag_scan=on, knowledge_index=on, save_compress=on, "
                              "transfer_skip=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
-                             ", stat_probe=" + diag +
+                             ", stat_probe=" + diag + ", parfor_probe=" + diag +
                              ", verifypath_session=" + (modules ? "off" : "on");
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (37), each once.
-        assert(g_manifestModules.size() == 39 && g_moduleCalls.size() == 39);
+        // The code asks for exactly plugin.toml's modules (41), each once.
+        assert(g_manifestModules.size() == 41 && g_moduleCalls.size() == 41);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));
         for (const char* d : {"zip_profile", "token_dict_profile", "range_profile", "tick_profile", "army_search_profile",
-                              "score_probe", "monthly_probe", "province_loop_probe", "alloc_probe", "stat_probe"}) {
+                              "score_probe", "monthly_probe", "province_loop_probe", "alloc_probe", "stat_probe",
+                              "parfor_probe"}) {
             assert(!asked.contains(d));
         }
     }
@@ -713,6 +717,8 @@ int main(int argc, char** argv) {
     // ets_lookup: innermost hooks of the slot lookup and of the country-modifier read.
     assert(Live("hook_function_innermost " + std::to_string(SYM_ETS_TABLE_LOOKUP)));
     assert(Live("hook_function_innermost " + std::to_string(SYM_COUNTRY_MODIFIERS_READ)));
+    // country_flag_scan: an innermost hook of the country flag test.
+    assert(Live("hook_function_innermost " + std::to_string(SYM_COUNTRY_FLAG_TEST)));
     if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));
