@@ -48,6 +48,7 @@ code only.
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
+| `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
@@ -1209,6 +1210,27 @@ random worlds (with stale bits, flags set and cleared by the body, entries witho
 and, with `SB_PROVINCE_WALK_CORPUS`, with the game's own walks: the lab runs `0x6367A0` and `0xC1F860` with the
 game's flag test under a CPU emulator on generated province lists (20,000 cases, 30 November 2026: 0
 differences; the index visited 113,164 of 407,272 positions).
+
+### is_number (simulation, prototype)
+
+**What the game does.** `export_to_variable` asks `0x6A8C90` whether the value it exports names a number, before
+it looks the value up as a country (`0x6A9230`) or province (`0x6A9810`) attribute; those are the function's only
+two callers. Every call builds an `std::regex` of `\-?[0-9]+(\.[0-9]*)?` (the ECMAScript grammar and no other flag:
+`0x6DA5B0`, the parser specialised to this pattern), with a locale, the pattern's parse and its heap nodes, then
+runs `regex_match` over the text up to its first NUL (the inline buffer while the capacity at `+0x18` is below 16,
+else the pointer at `+0`), and frees it all again. On a Meiou and Taxes save of 1512 that was about 9 % of the
+main thread's samples of the 2 January tick (about 0.7 s of its 8 s).
+
+**How.** A hook at the entry of `0x6A8C90` answers the same question with one pass: an optional `-`, one or more
+ASCII digits, then optionally `.` and any number of ASCII digits, and the end of the text. Texts longer than 128
+characters go to the game's function, whose matcher has stack and complexity limits. `symbols.toml` pins the whole
+function and the 20 characters of its pattern.
+
+**Check.** `test_is_number` compares the answer with `std::regex` of the same pattern and grammar on every text of
+up to two bytes, every text of up to five characters over the digits, `-`, `.`, `+`, `e`, a space and bytes above
+0x7F, 200,000 random number-like texts and the longest texts the module answers; and it times both. `"verify"`
+calls the game's function on every call as well and answers with the game's; `"on"` does that for every 64th call
+and goes back to the game's function for good after a difference. `is_number.tsv` every 5 s.
 
 ### variable_read (simulation, prototype)
 

@@ -178,6 +178,8 @@ struct Bellows : anvil::Plugin {
             Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
             // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x7371F0 and 0x737390.
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
+            // prototype, off by default: hooks the entry of 0x6A8C90.
+            Feature("is_number", sb::InstallIsNumber, &cfg::is_number_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
             // prototype, off by default: innermost hooks of 0xDF320 and 0x93D750.

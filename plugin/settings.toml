@@ -410,6 +410,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.is_number_check]
+type = "bool"
+default = false
+label = "Check: Number test"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.variable_read_check]
 type = "bool"
 default = false
@@ -600,6 +609,6 @@ values = { border_distance_pairs = true, modifier_merge_dense = true }
 label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true }
 
