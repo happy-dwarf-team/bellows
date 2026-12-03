@@ -4550,3 +4550,72 @@ size = 194
 rva = 0x9F84E0
 sha256 = "8C9E0B111AF16E9DDA4058ABCFBFAE46A6411492CA3A8AC4B2F7FBA8195DB216"
 size = 194
+
+[symbol.timed_modifier_prune]
+memory = "code"
+signature = "void (void* province)"
+values.prune_game_state = { at = 0x22, rip_relative = 0x26, type = "const unsigned char* const" }
+values.date_offset = { at = 0x29, size = 4, is = 0x1DD0 }
+values.modifiers_end_offset = { at = 0x36, size = 4, is = 0x2F8 }
+values.modifiers_offset = { at = 0x3D, size = 4, is = 0x2F0 }
+values.end_date_offset = { at = 0x6E, size = 1, is = 0x44 }
+values.year_base = { at = 0x7B, size = 4, is = 0xFD63AA40 }
+values.year_check = { at = 0x107, size = 1, is = 1 }
+note = "0x9F6FD0 (one caller: a province's daily update 0x9F52E0, main thread): walks the province's timed modifiers (+0x2F0..+0x2F8) from the back and removes an entry iff today (game state +0x1DD0) is after its end date (+0x44) and the end date's year, floor(floor((end + 0xFD63AA40) / 24) / 365) in 32 bits, is above 1 (+0x78..+0x105); nothing else when nothing is removed. The whole function"
+
+[symbol.timed_modifier_prune.build."eu4-1.37.5-steam-win64"]
+rva = 0x9F6FD0
+sha256 = "13A245D77183E7382E5C4BDB68DD693D68957E42CC23720771870F2E9283A91D"
+size = 1852
+
+[symbol.timed_modifier_prune.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F5FB0
+sha256 = "D6E11884D3B0C25EF593B788C098AE23E25F7721C495C8FD1B3923A865AABC94"
+size = 1852
+
+[symbol.timed_modifier_prune.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F5FB0
+sha256 = "D6E11884D3B0C25EF593B788C098AE23E25F7721C495C8FD1B3923A865AABC94"
+size = 1852
+
+[symbol.timed_modifier_add]
+memory = "code"
+signature = "void (void* province, const void* modifier, int32_t days, uint8_t a4, uint8_t a5)"
+values.province_id_offset = { at = 0x57, size = 1, is = 0x20 }
+values.modifiers_offset = { at = 0x140, size = 4, is = 0x2F0 }
+note = "0x9F9DE0: adds a timed modifier to a province (+0x20 its id): a new entry with its end date, then the sorted insert 0xA31DA0 (whose only caller this is) or a push_back into +0x2F0; the only in-game insert into that vector. The whole function"
+
+[symbol.timed_modifier_add.build."eu4-1.37.5-steam-win64"]
+rva = 0x9F9DE0
+sha256 = "9E48201436BBE871F738E66FA75E08810D397E0E6EC32836B0FDFC1580BC7531"
+size = 402
+
+[symbol.timed_modifier_add.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F8DC0
+sha256 = "1376EF22722A1941F455D0F4DE979D712D547DC0FFC429B35F72F7F14C91DAE0"
+size = 402
+
+[symbol.timed_modifier_add.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F8DC0
+sha256 = "1376EF22722A1941F455D0F4DE979D712D547DC0FFC429B35F72F7F14C91DAE0"
+size = 402
+
+[symbol.province_read_member]
+memory = "code"
+signature = "void (void* province, void* reader, int32_t a3)"
+note = "0x9D8FC0: reads one member of a province from a save or a history file; its timed-modifier member pushes entries into +0x2F0 (+0x1189), the one insert into that vector outside 0x9F9DE0. Its prologue through the first token compare (a jump table follows inside the function)"
+
+[symbol.province_read_member.build."eu4-1.37.5-steam-win64"]
+rva = 0x9D8FC0
+sha256 = "BF772C64FD4B05DBDF37A88ED5A5E3EF31A43D818AE175D6CC35FE5DE4E8CDB1"
+size = 44
+
+[symbol.province_read_member.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9D7FA0
+sha256 = "BF772C64FD4B05DBDF37A88ED5A5E3EF31A43D818AE175D6CC35FE5DE4E8CDB1"
+size = 44
+
+[symbol.province_read_member.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9D7FA0
+sha256 = "BF772C64FD4B05DBDF37A88ED5A5E3EF31A43D818AE175D6CC35FE5DE4E8CDB1"
+size = 44
