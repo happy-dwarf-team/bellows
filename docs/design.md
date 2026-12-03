@@ -47,7 +47,7 @@ code only.
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
-| `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
+| `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
@@ -1165,7 +1165,11 @@ of its template's byte `+0x228` is clear (`any_province` also when bit 3 of `+0x
 at it (province id at the scope's `+0x28`, the tag at `+0x2C` set to `---`), and evaluate the limit's children
 (the effect) or the trigger's children in order, stopping at the first false one. The effect then runs its
 effects, whose count it reads once per province; the trigger returns true at the first province whose children
-are all true.
+are all true. `random_province` builds its list in `0x63FBC0` (slot `0x98` of its effect, called by `0x63F6A0`
+before it draws from the list) with the same walk: the same template test, scope stores and limit children, and
+for a province whose children are all true the province id appended to an int array (data `+8`, capacity
+`+0x10`, count `+0x14`; when full, new data of max(2 × capacity, count + 1) entries from `operator new`, moved
+in by `0xCF9F0`).
 
 The flag test (`0xC4DB60`, vtable `rip_relative` from `0xBA89A0`) returns false for a scope without a province,
 asks its own virtual (`0xC49790`) for the flag id, which is the word at `+0x68` when the dynamic name at `+0x80`
@@ -1191,8 +1195,8 @@ The bitset is a superset of the provinces that hold the flag. A walk whose first
 with a static name visits the set positions only, in order, taking the next set position from the live bitset
 after each visit: a province given the flag by an earlier province's body is visited if it comes later in the
 list, as in the game, and one that lost it is healed and skipped. Each visit is the game's own code for one
-province (the template bytes, the scope, every child in order, the effects counted once), so the effects, their
-order and the result are the game's; the skipped positions are those where the game's first child returns
+province (the template bytes, the scope, every child in order, the effects counted once, or the append with the
+game's own growth of the array), so the effects, their order, the list and the result are the game's; the skipped positions are those where the game's first child returns
 false and nothing else runs. Other walks (a dynamic flag name, another first child, another thread than the
 main one) go to the game's function. The layout of the list (its pointer, count and the province array, and the
 ids at each position) is rebuilt when one of them changes, and dropped at every new session and after each of
@@ -1207,9 +1211,10 @@ and the positions whose province id differs from the layout's; `"on"` does that 
 every walk back to the game after a miss. `province_flag_index.tsv` every 5 s; `province_flag_index_core.hpp` and
 its test hold what does not touch the game. The test compares the indexed walk with the full walk on 20,000
 random worlds (with stale bits, flags set and cleared by the body, entries without a province, a second child)
-and, with `SB_PROVINCE_WALK_CORPUS`, with the game's own walks: the lab runs `0x6367A0` and `0xC1F860` with the
-game's flag test under a CPU emulator on generated province lists (20,000 cases, 30 November 2026: 0
-differences; the index visited 113,164 of 407,272 positions).
+and, with `SB_PROVINCE_WALK_CORPUS`, with the game's own walks: the lab runs `0x6367A0`, `0xC1F860` and `0x63FBC0`
+with the game's flag test under a CPU emulator on generated province lists, with the list's appends placed among
+the other children's calls by its count at each call (20,000 cases, 5,055 of them lists, 3 December 2026: 0
+differences; the index visited 120,167 of 407,323 positions).
 
 ### is_number (simulation, prototype)
 

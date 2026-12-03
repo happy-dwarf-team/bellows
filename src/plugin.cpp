@@ -176,7 +176,8 @@ struct Bellows : anvil::Plugin {
             Feature("relation_month", sb::InstallRelationMonth, &cfg::relation_month_check),
             // prototype, off by default: redirects the reset calls at 0x327F96, 0x93D150 and 0x93D15B.
             Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
-            // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x7371F0 and 0x737390.
+            // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x63FBC0, 0x7371F0, 0x737390, 0x76E450
+            // and 0x74E660.
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
             // prototype, off by default: hooks the entry of 0x6A8C90.
             Feature("is_number", sb::InstallIsNumber, &cfg::is_number_check),

@@ -2,11 +2,13 @@
 //
 // The walks run over a stand-in world (provinces with the two template bytes and both flag vectors, the list in
 // some order, a limit of the flag test and maybe one more child with a fixed answer per province, effects that
-// set or clear flags while the walk runs). The full walk is the game's order (VisitEvery / VisitAny at every
-// position); the indexed walk must make the same calls in the same order and leave the same vectors.
+// set or clear flags while the walk runs, or random_province's appends, logged as a<pid>). The full walk is the
+// game's order (VisitEvery / VisitAny / VisitList at every position); the indexed walk must make the same calls in
+// the same order and leave the same vectors.
 //
 // SB_PROVINCE_WALK_CORPUS names a corpus of the game's own walks (eu4-engine-lab
-// scripts/province_walk_corpus.py: 0x6367A0 and 0xC1F860 run under a CPU emulator with the game's flag test).
+// scripts/province_walk_corpus.py: 0x6367A0, 0xC1F860 and 0x63FBC0 run under a CPU emulator with the game's flag
+// test).
 // Each case is checked twice: the full walk must give the game's calls and vectors, and so must the indexed one.
 // Without the variable that part is skipped, as in CI.
 #include "../src/modules/province_flag_index_core.hpp"
@@ -40,6 +42,7 @@ struct Province {
 
 struct World {
     bool any = false;
+    bool list = false;  // random_province's list builder (0x63FBC0)
     std::int16_t flag = 0;
     int effects = 1;
     std::map<int, Province> prov;
@@ -95,6 +98,8 @@ struct Run {
         ++calls;
     }
 
+    void Append(int p) { log.push_back("a" + std::to_string(p)); }
+
     std::string Final() const {
         std::string out;
         for (int pid : w.order) {
@@ -132,6 +137,8 @@ Result Full(const World& w) {
                 found = true;
                 break;
             }
+        } else if (w.list) {
+            pfi::VisitList(r, pos);
         } else {
             pfi::VisitEvery(r, pos);
         }
@@ -159,6 +166,7 @@ Result Indexed(const World& w, bool checked, std::mt19937* stale = nullptr) {
     Result res;
     bool found = false;
     auto visit = [&](std::size_t pos) {
+        if (w.list) return pfi::VisitList(r, pos);
         if (!w.any) return pfi::VisitEvery(r, pos);
         if (pfi::VisitAny(r, pos)) return true;
         found = true;
@@ -278,6 +286,7 @@ World RandomWorld(std::mt19937& rng) {
     const std::int16_t pool[] = {3, 7, 12, 0, 5, 9, 32767, 100, -2, -1};
     World w;
     w.any = pick(4) == 0;
+    w.list = !w.any && pick(3) == 0;
     w.flag = pool[pick(10)];
     const int n = 1 + pick(60);
     const int pHas = pick(5);  // 0, 25, 50, 75, 100 % of the provinces hold the flag
@@ -303,8 +312,8 @@ World RandomWorld(std::mt19937& rng) {
     }
     w.hasSecond = pick(2) == 0;
     for (int pid : w.order) w.second[pid] = pick(5) < 3;
-    w.effects = w.any ? 0 : 1 + pick(2);
-    if (!w.any) {
+    w.effects = w.any || w.list ? 0 : 1 + pick(2);
+    if (!w.any && !w.list) {
         for (int k = 0, m = pick(8); k < m; ++k) {
             const int pid = 1 + pick(n);
             const std::int16_t f = pick(6) ? w.flag : pool[pick(10)];
@@ -392,6 +401,7 @@ void TestCorpus(const char* path) {
             std::string id, kind, flag, effects;
             ls >> id >> kind >> flag >> effects;
             w.any = kind == "any";
+            w.list = kind == "list";
             w.flag = static_cast<std::int16_t>(std::stoi(flag.substr(5)));
             w.effects = std::stoi(effects.substr(8));
         } else if (tag == "P") {
