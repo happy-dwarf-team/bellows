@@ -789,6 +789,67 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x769F9A }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x76915A }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x76915A }
 
+# frame_pacing's outer cadence (frame_pacing_outer_fps): the main loop's frame, and what it draws and refreshes.
+[symbol.outer_frame]
+sha256 = "50831D485EEFD1C799DE6A49BDF07AFBAEFF3488D281DB0FCA518F7B92AC413C"
+size = 15
+memory = "code"
+signature = "void (void* app, bool outer)"
+note = "one frame of the main loop: outer = 1 from the loop, 0 for a frame drawn from inside the daily tick (0x769EA0)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x14C25A0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x14BC400 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x14BC400 }
+
+[symbol.ingame_render]
+sha256 = "916951EEF3ABE9E644960C6376AC3526909EE0041B8D9A2710E3261BD9C4D410"
+size = 14
+memory = "code"
+signature = "void (void* idler)"
+note = "draws and presents the in-game screen, once per frame, after the frame posted the next day"
+build."eu4-1.37.5-steam-win64" = { rva = 0x8183B0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x817710 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x817710 }
+
+[symbol.alerts_update]
+sha256 = "8F9FBB4D333D8E01D7CC229117DDCD94B2DD84360A17FAB2949F8BC4B44FD800"
+size = 15
+memory = "code"
+signature = "void (void* self)"
+note = "refreshes the alert icons of the top of the screen, once per frame"
+build."eu4-1.37.5-steam-win64" = { rva = 0xDF5860 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xDF3FB0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xDF3FB0 }
+
+[symbol.topbar_refresh]
+sha256 = "8E4821D7F79595AACAF2AF0A09A8DE7A8BC82AA079A67DA0A3FED821DCD74547"
+size = 14
+memory = "code"
+signature = "void (void* self)"
+note = "refreshes the top bar (date, treasury, manpower, ...), once per frame"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1435530 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x142F3D0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x142F3D0 }
+
+[symbol.outliner_update]
+sha256 = "8F9FBB4D333D8E01D7CC229117DDCD94B2DD84360A17FAB2949F8BC4B44FD800"
+size = 15
+memory = "code"
+signature = "void (void* self)"
+note = "refreshes the outliner's rows, once per frame, before the frame posts the next day"
+build."eu4-1.37.5-steam-win64" = { rva = 0x128CD30 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1286E90 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1286E90 }
+
+[symbol.membership_update]
+sha256 = "9255A4A0A047AA0B5DF6B856A60F2BFF98A6BB78AE0794E0E2BF84BD24224AD9"
+size = 18
+memory = "code"
+signature = "void (void* idler)"
+note = "refreshes the buttons of the organisations the player belongs to (HRE, papacy, ...), once per frame"
+build."eu4-1.37.5-steam-win64" = { rva = 0x80C9F0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x80BD50 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x80BD50 }
+
 # --- tick_profile ------------------------------------------------------------------
 
 [symbol.daily_tick]
