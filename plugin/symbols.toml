@@ -318,6 +318,54 @@ rva = 0x16F8628
 sha256 = "F27205695918020AA2CCA2A142B99AC998BF85F50853E54BE627DBF764F78616"
 size = 10
 
+[symbol.token_dict_add]
+memory = "code"
+signature = "int (const void* word, bool flag)"
+note = "adds a word (std::string) to the keyword tree at run time and appends it to the run-time token vector; hooked at its entry"
+sha256 = "894AE38A2D3E4AA0AF258FA5418BD008307C54C40E7BA89AB54F1BF715D010B3"
+size = 16
+build."eu4-1.37.5-steam-win64" = { rva = 0x170D410 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x16F7030 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x16F7030 }
+
+[symbol.token_dict_destroy]
+memory = "code"
+signature = "void ()"
+note = "deletes the run-time tokens and empties the keyword tree (the first start without a language, and at exit); hooked at its entry"
+size = 17
+
+[symbol.token_dict_destroy.build."eu4-1.37.5-steam-win64"]
+rva = 0x170D910
+sha256 = "10CE5BB5C2ED892F80F4CF71D530677CB5BF5000AAB42DE67BEF0B55C693DF39"
+
+[symbol.token_dict_destroy.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F7530
+sha256 = "DD4E4B33A3A005D1010E700ADB5050F54ECD3784688D6A58C370B4D48E167492"
+
+[symbol.token_dict_destroy.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F7530
+sha256 = "DD4E4B33A3A005D1010E700ADB5050F54ECD3784688D6A58C370B4D48E167492"
+
+[symbol.token_initialised_store]
+memory = "code"
+values.token_initialised = { at = 3, rip_relative = 7, type = "const unsigned char" }
+note = "the teardown clears the tokens' initialised flag (the static tokens are inserted again, then it is set)"
+
+[symbol.token_initialised_store.build."eu4-1.37.5-steam-win64"]
+rva = 0x170DA32
+sha256 = "5EC7F063EE723032EF017B2A63A100E5C3561A0545E5DFE100EE5D41A31487BE"
+size = 7  # the store of 0 to the flag at the teardown's end
+
+[symbol.token_initialised_store.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F7652
+sha256 = "2B4EC3A0F3E957E8FA68CF8E2B8B226A248F4579ADB09723ED8F7B7B4868D0D5"
+size = 7
+
+[symbol.token_initialised_store.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F7652
+sha256 = "2B4EC3A0F3E957E8FA68CF8E2B8B226A248F4579ADB09723ED8F7B7B4868D0D5"
+size = 7
+
 [symbol.token_lookup_tokenizer_call]
 memory = "code"
 note = "the script tokenizer's keyword lookup"

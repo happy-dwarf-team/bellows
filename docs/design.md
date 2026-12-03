@@ -283,6 +283,30 @@ lowercased; hits stay valid until the tree is rebuilt, misses only for the
 run-time token count read before the lookup. On by default and kept out of the
 written `config.toml`, so existing files get it too.
 
+Since the session-wide change the module also hooks the get-or-add
+(`0x170D410`, the only code besides the token teardown that writes the
+run-time vector) and logs the hash of each lowered word after the call
+returns. A miss is marked with the log's length, read before its lookup while
+no get-or-add call is in flight, and is kept while no call is in flight and no
+word logged after its mark has the key's hash (a word with a byte ≥ 0x80
+matches every key); otherwise the tree is asked again. The game's token count,
+read without the game's lock, plays no part in a miss: a read across the
+vector's reallocation (old begin, new end) only empties the cache. The token
+teardown (`0x170D910`: on the first start without a language, after its
+language screen, and at exit) deletes the run-time tokens, empties the tree
+and clears the initialised flag (`0x2357B30`); the next lexer inserts the
+static tokens again outside the get-or-add and sets the flag after them. The
+module starts again instead of turning off: once the teardown returns, a
+generation is raised and each thread's cache is emptied at its next call;
+calls during the teardown go to the tree and store nothing; a miss gets a mark
+only while the flag is set. Menu returns and further save loads do not call
+the teardown. The module no longer stops at the ready marker: save reads go through the same
+tokenizer. The log starts at the ready marker: until then the hook only counts
+calls in flight, and a miss is kept while the run-time token count is the one
+read before its lookup, as before (logging every word added during start-up
+made the M&T start ~1.5 % slower). A full thread cache (2^20 entries) starts again small; the log
+holds at most 2^23 words, after which misses are no longer kept.
+
 Lab: verify start 0 mismatches over 8,447,519 cache answers; offline on the
 real keys 261–304 vs 704–723 ms (shuffled) and 137–142 vs 233–246 ms (runs);
 two interleaved start-up series −0.43 s (8/8 pairs) and −0.32 s (5/8), −0.38 s

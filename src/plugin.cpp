@@ -313,6 +313,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
             if (!ended) sb::ReportTextLexer();  // its counters so far, a save read
+            if (!ended) sb::LogTokenDictCache();  // the module stays on: its counters so far, a save read
         });
         // A frame also collects once enough was freed (a counter read otherwise), for a load without a session
         // event: anvil-game published none for a save loaded from the in-game menu before Anvil 1.5.2.

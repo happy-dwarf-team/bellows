@@ -134,6 +134,7 @@ void ReportZipProfile();
 void ReportTokenDictProfile();
 void ReportTokenDictCache();
 void ReportTextLexer();  // at ready and after each save read (the module stays on)
+void LogTokenDictCache();  // the log lines only, after a save read (the benchmark report is done by then)
 void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();
