@@ -126,12 +126,12 @@ int main() {
         extra.insert(base.begin(), base.end());
         return extra;
     };
-    // Default also compresses saves on several threads (checked on the base game's compressed autosaves).
+    // Default and mt3 also compress saves on several threads (checked on each one's compressed autosaves).
     std::set<std::string> defaultValues = baseValues;
     defaultValues.insert("save_compress_threads");
     expect("default", nullptr, base, defaultValues);
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags.
-    expect("mt3", "2630437525", with({"province_flag_index", "variable_read", "ets_lookup", "is_number"}), baseValues);
+    expect("mt3", "2630437525", with({"province_flag_index", "variable_read", "ets_lookup", "is_number"}), defaultValues);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
         const toml::table& p = *node.as_table();
