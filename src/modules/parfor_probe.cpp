@@ -17,6 +17,7 @@
 #include "../file_write.hpp"
 #include "day_kind.hpp"
 #include "parfor_probe_core.hpp"
+#include "workset_function.hpp"
 
 #include <intrin.h>
 
@@ -38,15 +39,8 @@ namespace {
 
 namespace pf = sb::parfor;
 
-// The game's abort flag of a loop (one pointer); the item function only passes it on.
-struct GameAtomic32 {
-    void* value;
-};
-// The game's item function type. MSVC's std::function: 0x40 bytes, the callable's object at +0x38 (the game's
-// own code reads it there, symbols.toml's function_impl_offset), and its calls through slots 0 (copy), 2 (call)
-// and 4 (destroy). WrapperWorks() checks that this build's std::function does the same before the probe uses it.
-using ItemFunction = std::function<void(int, GameAtomic32&)>;
-static_assert(sizeof(ItemFunction) == 0x40, "the game's std::function is 0x40 bytes");
+using sb::workset::GameAtomic32;
+using sb::workset::ItemFunction;
 
 constexpr DWORD kWriteEveryMs = 5000;
 constexpr int kDepth = 16;          // nested loops per thread the probe follows
@@ -195,30 +189,6 @@ void WaitDetour(void* workset) {
     delete loop;  // every item has returned: the wait ends only after the finished count reached the last index
 }
 
-// This build's std::function calls the callable as the game's code does: slot 2 with (object, &index, &flag),
-// copies it with slot 0 and destroys a copy with slot 4, the object at +0x38.
-bool WrapperWorks() {
-    int seen = -1;
-    GameAtomic32 flag{&seen};
-    ItemFunction f = [&seen](int index, GameAtomic32& a) { seen = a.value == &seen ? index : -2; };
-    using Call = void(__fastcall*)(void* self, int* index, GameAtomic32* flag);
-    using Copy = void*(__fastcall*)(void* self, void* where);
-    using Destroy = void(__fastcall*)(void* self, bool deallocate);
-    void* impl = sb::Read<void*>(&f, g_implOffset);
-    if (impl != static_cast<void*>(&f)) return false;  // a small callable sits in the object itself
-    void** vtable = *static_cast<void***>(impl);
-    int index = 7;
-    reinterpret_cast<Call>(vtable[2])(impl, &index, &flag);
-    if (seen != 7) return false;
-    alignas(16) unsigned char space[0x40] = {};
-    void* copy = reinterpret_cast<Copy>(vtable[0])(impl, space);
-    if (copy != space) return false;
-    index = 9;
-    reinterpret_cast<Call>((*static_cast<void***>(copy))[2])(copy, &index, &flag);
-    reinterpret_cast<Destroy>((*static_cast<void***>(copy))[4])(copy, false);
-    return seen == 9;
-}
-
 void OnDay(int kind, std::int64_t) { InterlockedIncrement64(&g_days[kind]); }
 
 // One row per class in both conventions and one for outside the daily tick, from sums per day kind.
@@ -322,7 +292,7 @@ bool InstallParforProbe(anvil::Host& host, Mode mode) {
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(reinterpret_cast<const unsigned char*>(image) + dos->e_lfanew);
     g_imageBase = reinterpret_cast<std::uintptr_t>(image);
     g_imageEnd = g_imageBase + nt->OptionalHeader.SizeOfImage;
-    g_wrap = WrapperWorks();
+    g_wrap = sb::workset::WrapperWorks(g_implOffset);
     Undo undo;
     host.hook(g_startHook, sym::workset_start, &StartDetour);
     undo.add(g_startHook);
