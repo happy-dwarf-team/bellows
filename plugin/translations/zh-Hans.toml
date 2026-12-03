@@ -182,3 +182,6 @@ status = "draft"            # "checked" once a native speaker checked it
 "Prototype: border distances once per pair" = "原型：每对国家只算一次边境距离"
 "Prototype: works out each pair of countries' border distance once when a save loads. Same values." = "原型：载入存档时，每对国家的边境距离只计算一次。数值相同。"
 "Deletes nothing: keeps the dropped icons and counts any the game touches again. Leaks as without Bellows." = "不删除任何东西：保留被丢弃的图标，并统计游戏再次访问的图标。与不使用 Bellows 时一样泄漏。"
+"Monthly loops" = "每月循环"
+"Prototype: skips three monthly loops when they would change nothing. Same answers." = "原型：在三个每月循环不会改变任何内容时跳过它们。结果相同。"
+"Check: Monthly loops" = "校验：每月循环"

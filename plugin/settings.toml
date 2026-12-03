@@ -401,6 +401,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.month_loops_check]
+type = "bool"
+default = false
+label = "Check: Monthly loops"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.modifier_reset_once_check]
 type = "bool"
 default = false

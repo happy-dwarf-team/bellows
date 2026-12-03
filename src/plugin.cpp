@@ -175,6 +175,8 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: runs both relation loops of 0x2F36C0 in its own copies
             // (block replacements at 0x2F3F20 and 0x2F40B4).
             Feature("relation_month", sb::InstallRelationMonth, &cfg::relation_month_check),
+            // prototype, off by default: mid hooks at 0x2F73C5, 0x2F60F1, 0x75DD79 and after each loop.
+            Feature("month_loops", sb::InstallMonthLoops, &cfg::month_loops_check),
             // prototype, off by default: redirects the reset calls at 0x327F96, 0x93D150 and 0x93D15B.
             Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
             // prototype, off by default: mid hooks at 0x7B29F4 (in 0x7B2940) and 0x7A5B8E (in 0x7A5AE0).

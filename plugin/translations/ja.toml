@@ -182,3 +182,6 @@ status = "draft"            # "checked" once a native speaker checked it
 "Prototype: border distances once per pair" = "試作: 国境距離をペアごとに1回"
 "Prototype: works out each pair of countries' border distance once when a save loads. Same values." = "試作: セーブの読み込み時に、国のペアごとの国境距離を1回だけ計算します。値は同じです。"
 "Deletes nothing: keeps the dropped icons and counts any the game touches again. Leaks as without Bellows." = "何も削除しません。捨てられたアイコンを保持し、ゲームが再び触れたものを数えます。Bellowsなしと同じくリークします。"
+"Monthly loops" = "毎月のループ"
+"Prototype: skips three monthly loops when they would change nothing. Same answers." = "試作：何も変えない場合、毎月の3つのループを省略します。同じ結果です。"
+"Check: Monthly loops" = "検証：毎月のループ"

@@ -182,3 +182,6 @@ status = "draft"            # "checked" once a native speaker checked it
 "Prototype: border distances once per pair" = "Prototipo: distancias fronterizas una vez por par"
 "Prototype: works out each pair of countries' border distance once when a save loads. Same values." = "Prototipo: al cargar una partida, calcula una sola vez la distancia fronteriza de cada par de países. Mismos valores."
 "Deletes nothing: keeps the dropped icons and counts any the game touches again. Leaks as without Bellows." = "No elimina nada: conserva los iconos abandonados y cuenta los que el juego vuelva a tocar. Hay fuga como sin Bellows."
+"Monthly loops" = "Bucles mensuales"
+"Prototype: skips three monthly loops when they would change nothing. Same answers." = "Prototipo: omite tres bucles mensuales cuando no cambiarían nada. Mismos resultados."
+"Check: Monthly loops" = "Verificación: Bucles mensuales"
