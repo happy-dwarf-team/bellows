@@ -89,9 +89,9 @@ void Random(std::uint32_t seed) {
             for (float& f : r) f = static_cast<float>(pick(3));
     long skipped = 0, calls = 0;
     for (int step = 0; step < 200000; ++step) {
-        const unsigned kind = pick(10);
+        const unsigned kind = pick(2000) == 0 ? 0 : 1 + pick(9);
         ++calls;
-        if (kind == 0) {  // frame boundary
+        if (kind == 0) {  // a device reset
             shadow.Clear();
         } else if (kind == 1) {  // index buffer
             const void* ib = pick(4) == 0 ? nullptr : Ptr(pick(4));
@@ -104,11 +104,11 @@ void Random(std::uint32_t seed) {
                 shadow.SetIndices(ib);
             }
         } else if (kind <= 3) {  // vertex streams: a call of 1..3 slots, covered only when all are
-            const unsigned first = pick(15), n = 1 + pick(3);
+            const unsigned first = pick(2) == 0 ? pick(15) : pick(3), n = 1 + pick(3);
             dd::Stream set[3];
             bool covered = true;
             for (unsigned i = 0; i < n; ++i) {
-                set[i] = {true, Ptr(pick(3)), 16u * pick(2), 32u + 4u * pick(2)};
+                set[i] = {true, Ptr(pick(2)), pick(4) == 0 ? 16u : 0u, pick(4) == 0 ? 36u : 32u};
                 if (first + i < dd::kStreams) {
                     game.streams[first + i] = set[i];
                     covered = covered && shadow.StreamSame(first + i, set[i].buffer, set[i].offset, set[i].stride);
@@ -124,8 +124,11 @@ void Random(std::uint32_t seed) {
                 }
             }
         } else if (kind <= 6) {  // constants, vertex and/or pixel
-            const unsigned which = 1 + pick(3), start = pick(260), n = 1 + pick(20);
-            const float* data = pool[pick(8)][pick(dd::kConstRegs - 20)];
+            const unsigned which = 1 + pick(3), n = 1 + pick(20);
+            // Mostly a few fixed register ranges from two pools (a shader's constants), sometimes anything.
+            const bool fixed = pick(4) != 0;
+            const unsigned start = fixed ? 16 * pick(4) : pick(260);
+            const float* data = fixed ? pool[pick(2)][start] : pool[pick(8)][pick(dd::kConstRegs - 20)];
             auto apply = [&](float (*bank)[4]) {
                 for (unsigned r = 0; r < n && start + r < dd::kConstRegs; ++r) std::memcpy(bank[start + r], data + 4 * r, 16);
             };
@@ -145,12 +148,12 @@ void Random(std::uint32_t seed) {
                 }
             }
         } else if (kind <= 8) {  // a texture with sRGB and maybe sampler states, on a pixel or vertex stage
-            const unsigned stage = pick(2) == 0 ? pick(17) : 257 + pick(5);
+            const unsigned stage = pick(4) == 0 ? (pick(2) == 0 ? pick(17) : 257 + pick(5)) : (pick(2) == 0 ? pick(3) : 257);
             const void* tex = pick(5) == 0 ? nullptr : Ptr(pick(3));
             const std::uint32_t srgb = pick(2);
             const bool withSampler = pick(2) == 0;
             std::uint32_t values[7];
-            for (auto& v : values) v = pick(2);
+            for (auto& v : values) v = pick(8) == 0 ? 1u : 0u;
             game.textures[stage] = tex;
             game.samplers[{stage, dd::kSrgbType}] = srgb;
             bool covered = shadow.TextureSame(stage, tex) && shadow.SamplerSame(stage, dd::kSrgbType, srgb);
@@ -170,7 +173,7 @@ void Random(std::uint32_t seed) {
                     shadow.SetSampler(stage, dd::kVertexSamplerFields[f].type, values[f]);
                 }
             }
-        } else {  // the game's texture-and-sampler path: unknown states set, the stage forgotten
+        } else if (pick(8) == 0) {  // the game's texture-and-sampler path: unknown states set, the stage forgotten
             const unsigned stage = pick(16);
             const void* tex = Ptr(pick(3));
             const unsigned type = 1 + pick(13);
@@ -178,11 +181,21 @@ void Random(std::uint32_t seed) {
             game.textures[stage] = mod.textures[stage] = tex;
             game.samplers[{stage, type}] = mod.samplers[{stage, type}] = v;
             shadow.ForgetStage(stage);
+        } else {
+            const void* ib = Ptr(pick(2));
+            game.indices = ib;
+            if (shadow.IndicesSame(ib)) {
+                ++skipped;
+            } else {
+                mod.indices = ib;
+                shadow.SetIndices(ib);
+            }
         }
         assert(game == mod);
     }
     std::printf("seed %u: %ld calls, %ld skipped (%.1f %%)\n", seed, calls, skipped, 100.0 * skipped / calls);
-    assert(skipped > calls / 20);
+    std::fflush(stdout);
+    assert(skipped > calls / 10);  // the model skips often enough for the skips to be tested
 }
 
 }  // namespace
