@@ -2293,8 +2293,8 @@ its CRC fails. There the module loads the member and the game would not.
 module's decode, and compares the answer and the bytes; the game's writes go to the file and its answer is
 returned. `"on"` does that on every 16th member the module takes (not the first, since a game usually loads one
 save and the check costs the game's own decode), and goes back to the game's function for good after a difference.
-In the lab's first in-game series every game loaded one save, so "on" checked each load and was slower than the
-game (load median 2.676 s off, 2.766 s on). Each member the module takes adds a row to `save_inflate.tsv` (sizes, read, decode,
+(In the lab's first in-game series "on" checked the first member, every game loaded one save, so "on" checked each
+load and was slower than the game: load median 2.676 s off, 2.766 s on.) Each member the module takes adds a row to `save_inflate.tsv` (sizes, read, decode,
 write and game times, the path taken). The test decodes members zlib wrote at levels 0 to 9, as one stream and as
 the chunked streams of `save_compress_threads`, and checks that every failure is reported (a flipped bit, a wrong
 CRC, a short or long size, trailing bytes, a truncated stream). It also checks the header compare against the
@@ -2303,6 +2303,12 @@ module's core and compared it with Python's `zipfile`. The corpus has the base g
 and Meiou and Taxes, as the game wrote them and rebuilt the threads way, 2.34 GB of gamestate. The game's own
 `0x153BCE0` extracted the same members exactly in the lab's emulator. All 42 members were the same, and both
 corrupted controls were refused (wrong CRC, wrong length).
+
+In the game (the lab, 4 December 2026, Steam 1.37.5, the base game's 1719 compressed save loaded and played to
+1720.1.10, the default modules otherwise): `"verify"` compared the gamestate (61.8 MB from 8.95 MB) in two games,
+0 differences; the module took 28 ms where the game's function took 148–151 ms. With the module on, every load took
+the module's path. Over 8 interleaved games per arm, the load's median went from 2.654 s off to 2.529 s on (a
+series verdict of faster, the slowdown at most −1.97 %), and the autosave was not slower.
 
 ### verifypath_session (loading)
 
