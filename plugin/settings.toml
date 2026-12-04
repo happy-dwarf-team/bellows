@@ -621,6 +621,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.transfer_read_check]
+type = "bool"
+default = false
+label = "Check: Transfer chunk read"
+description = "Checks every step against the game's copy and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.save_compress_check]
 type = "bool"
 default = false
