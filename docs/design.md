@@ -2284,6 +2284,54 @@ In the game (the lab, 4 December 2026, Steam 1.37.5, the base game's 1719 save, 
 median 0.631 s off, 0.570 s on, not slower (the lab's verdict: at most +0.16 %); load and the span to 1720 within
 the noise.
 
+### save_inflate (loading, prototype)
+
+Off by default. `0x153BCE0` extracts one member of a save's ZIP archive into a file object. It finds the entry by
+name (the archive's entries at `+0x10`, their count at `+0x32`, each name pointer at `+0x30`; the search ends at an
+entry without a name). It seeks the archive's stream (`+0`) to the member's local header (the entry's `+0x2A`)
+through slot `+0x60` and reads 30 bytes through slot `+0x20`, requiring the signature `0x04034B50`. It reads the
+name and extra fields when their lengths are not 0. Then it compares the local header with the entry: version
+needed, flags, method, time, date and name length, and also the CRC and both sizes unless the entry's flag bit 3
+(a data descriptor) is set. Method 8 inflates with the game's zlib 1.2.8 through the archive's work buffer (`+0x50`,
+50,000,000 bytes by default) in pieces of half of it. Each piece goes to the file object's write (slot `+0x50`), and
+a CRC-32 is taken a byte at a time; the function answers true when it equals the entry's. Loading a compressed save
+goes through it once for the gamestate (the loader keeps the result for the second load step). For a 110 MB Anbennar
+gamestate, the inflate and the byte loop are about 0.4 s of the load's main thread.
+
+The module hooks the entry. It takes a member only when it is method 8, has no data descriptor and is at least
+1 MiB (both sizes positive as 32-bit ints). It does the function's steps through the same slots: the search, the
+seek, the local header, name and extra reads, and the same compare (`save_inflate_core.hpp`). Then it reads the
+compressed bytes whole and decodes them with libdeflate 1.23 into a buffer of the uncompressed size. It requires the
+stream to end exactly at the compressed size, the output to have exactly the uncompressed size and its CRC-32 to be
+the entry's. Then it writes the output through the file's write slot in 4 MiB pieces and answers true. Every other
+member, and any failure on the way (a read, the header, the decode, the length, the CRC, too little free memory:
+both buffers need 1.5 times their size plus 1 GiB of free physical memory), goes to the game's function, which
+seeks to the member again and does all of it itself. A valid DEFLATE stream has one decoding, so the output is the
+game's. The one case where the answers can differ is a stream the game's piecewise loop itself fails on: its inner
+loop stops when a piece's input is used up, so output still held in zlib's state after the last piece is lost and
+its CRC fails. There the module loads the member and the game would not.
+
+`"verify"` runs the game's function into a capture first (a writer whose only valid slot is the write), then the
+module's decode, and compares the answer and the bytes; the game's writes go to the file and its answer is
+returned. `"on"` does that on every 16th member the module takes (not the first, since a game usually loads one
+save and the check costs the game's own decode), and goes back to the game's function for good after a difference.
+(In the lab's first in-game series "on" checked the first member, every game loaded one save, so "on" checked each
+load and was slower than the game: load median 2.676 s off, 2.766 s on.) Each member the module takes adds a row to `save_inflate.tsv` (sizes, read, decode,
+write and game times, the path taken). The test decodes members zlib wrote at levels 0 to 9, as one stream and as
+the chunked streams of `save_compress_threads`, and checks that every failure is reported (a flipped bit, a wrong
+CRC, a short or long size, trailing bytes, a truncated stream). It also checks the header compare against the
+function's branches, written out. Offline, the lab decoded every DEFLATE member of its save corpus with the
+module's core and compared it with Python's `zipfile`. The corpus has the base game, ironman, Anbennar, Ante Bellum
+and Meiou and Taxes, as the game wrote them and rebuilt the threads way, 2.34 GB of gamestate. The game's own
+`0x153BCE0` extracted the same members exactly in the lab's emulator. All 42 members were the same, and both
+corrupted controls were refused (wrong CRC, wrong length).
+
+In the game (the lab, 4 December 2026, Steam 1.37.5, the base game's 1719 compressed save loaded and played to
+1720.1.10, the default modules otherwise): `"verify"` compared the gamestate (61.8 MB from 8.95 MB) in two games,
+0 differences; the module took 28 ms where the game's function took 148–151 ms. With the module on, every load took
+the module's path. Over 8 interleaved games per arm, the load's median went from 2.654 s off to 2.529 s on (a
+series verdict of faster, the slowdown at most −1.97 %), and the autosave was not slower.
+
 ### verifypath_session (loading)
 
 `verifypath_listing` stopped at the ready event, because its answers rest on game and mod files not
