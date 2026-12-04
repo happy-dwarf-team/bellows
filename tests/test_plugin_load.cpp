@@ -693,8 +693,8 @@ int main(int argc, char** argv) {
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (52), each once.
-        assert(g_manifestModules.size() == 52 && g_moduleCalls.size() == 52);
+        // The code asks for exactly plugin.toml's modules (53), each once.
+        assert(g_manifestModules.size() == 53 && g_moduleCalls.size() == 53);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));
