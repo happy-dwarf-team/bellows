@@ -17,8 +17,10 @@
 // would skip against the device before it runs, and counts.
 //
 // The device is the context's (+0x8); it is created without D3DCREATE_PUREDEVICE (0x16D8ED0 passes 0x44), so its
-// Get* calls answer. A call from another thread than the first one the module saw goes to the game and turns the
-// module off for the session: the shadow is single-threaded.
+// Get* calls answer. The shadow follows one thread: the last one to call Present or Reset (the loading screen renders
+// on another thread than the game). A call from any other thread goes to the game, and the owner clears the shadow
+// before its next call. The game does not set state from two threads at once (each would undo the other's state before
+// its draw), so a call of the owner never runs while another thread's changes the device.
 #include "modules.hpp"
 #include "../file_write.hpp"
 #include "d3d9_state_dedup_core.hpp"
@@ -75,15 +77,17 @@ volatile LONG64 g_frames = 0, g_resets = 0, g_otherThread = 0;
 
 dd::Shadow* g_shadow = nullptr;
 IDirect3DDevice9* g_device = nullptr;  // the device the shadow describes
-DWORD g_thread = 0;
+volatile LONG g_thread = 0;   // the thread whose calls the shadow follows: the last one to call Present or Reset
+volatile LONG g_foreign = 0;  // another thread's call changed the device: the owner clears the shadow first
+volatile LONG64 g_handovers = 0;
 bool g_verifyOnly = false;
 LONG g_sample = 0;
 constexpr LONG kCheckEvery = 256;
 std::wstring* g_dir = nullptr;
 constexpr DWORD kWriteEveryMs = 5000;
 
-// The counters are written by the render thread only (a second thread stops the module), so a plain add is
-// enough; the writer thread's 64-bit reads may lag. An interlocked add per call would cost more than a skip saves.
+// The per-call counters are written by the owning thread only (another thread's calls return before them), so a
+// plain add is enough; the writer thread's 64-bit reads may lag. An interlocked add per call would cost more than a skip saves.
 inline void Bump(volatile LONG64* value, LONG64 by = 1) noexcept { *value = *value + by; }
 
 template <class T>
@@ -101,14 +105,15 @@ unsigned char* Master(void* context) noexcept {
     if (st.cacheDisabled != 0 || context == nullptr) return nullptr;
     auto* master = *static_cast<unsigned char**>(context);
     if (master == nullptr) return nullptr;
-    const DWORD self = GetCurrentThreadId();
-    if (g_thread == 0) g_thread = self;
-    if (self != g_thread) {
+    const LONG self = static_cast<LONG>(GetCurrentThreadId());
+    const LONG owner = InterlockedCompareExchange(&g_thread, self, 0);
+    if (owner != 0 && owner != self) {
+        // Another thread's call goes to the game; the owner forgets the whole shadow before its next call.
         sb::Increment(&g_otherThread);
-        if (InterlockedExchange(&st.cacheDisabled, 1) == 0)
-            sb::Log(ANVIL_LOG_WARNING, "d3d9_state_dedup: a renderer state call came from a second thread; back to the game's code");
+        InterlockedExchange(&g_foreign, 1);
         return nullptr;
     }
+    if (g_foreign != 0 && InterlockedExchange(&g_foreign, 0) != 0) g_shadow->Clear();
     auto* device = At<IDirect3DDevice9*>(master, kDevice);
     if (device == nullptr) return nullptr;
     if (device != g_device) {
@@ -395,30 +400,27 @@ void TextureDetour(void* context, unsigned int count, void** textures, int stage
 
 // --- frame boundaries -----------------------------------------------------------------------------------------
 
-// A frame boundary on another thread than the renderer's state calls: the shadow cannot be cleared safely, so the
-// module stops.
-bool OwnThread() noexcept {
-    if (g_shadow == nullptr) return false;
-    const DWORD self = GetCurrentThreadId();
-    if (g_thread == 0 || self == g_thread) return true;
-    sb::Increment(&g_otherThread);
-    if (InterlockedExchange(&EU4SB_D3d9StateDedupStats.cacheDisabled, 1) == 0)
-        sb::Log(ANVIL_LOG_WARNING, "d3d9_state_dedup: Present or Reset on another thread than the state calls; back to the game's code");
-    return false;
+// A frame boundary: the calling thread owns the shadow from here on (the loading screen renders on another thread
+// than the game), and the shadow starts empty.
+void FrameBoundary() noexcept {
+    if (g_shadow == nullptr) return;
+    const LONG self = static_cast<LONG>(GetCurrentThreadId());
+    if (InterlockedExchange(&g_thread, self) != self) sb::Increment(&g_handovers);
+    InterlockedExchange(&g_foreign, 0);
+    g_shadow->Clear();
 }
 
 bool PresentDetour(void* master) {
-    Bump(&g_frames);
-    if (OwnThread()) g_shadow->Clear();
+    sb::Increment(&g_frames);
+    FrameBoundary();
     return g_present(master);
 }
 
 bool ResetDetour(void* master) {
     sb::Increment(&g_resets);
-    const bool own = OwnThread();
-    if (own) g_shadow->Clear();
+    FrameBoundary();
     const bool ok = g_reset(master);
-    if (own) g_shadow->Clear();
+    FrameBoundary();
     return ok;
 }
 
@@ -433,7 +435,7 @@ void WriteFile() {
         }
         const sb::Stats& s = EU4SB_D3d9StateDedupStats;
         out << "# frames\t" << g_frames << "\tresets\t" << g_resets << "\tleft_to_game\t" << s.skips << "\tother_thread\t"
-            << g_otherThread << "\tstopped\t" << s.cacheDisabled << "\tmode\t" << (g_verifyOnly ? "verify" : "on") << "\n";
+            << g_otherThread << "\thandovers\t" << g_handovers << "\tstopped\t" << s.cacheDisabled << "\tmode\t" << (g_verifyOnly ? "verify" : "on") << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\d3d9_state_dedup.tsv", out.str());
     } catch (...) {
     }

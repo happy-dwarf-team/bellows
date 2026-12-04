@@ -1985,15 +1985,17 @@ Why the shadow stays right: the device holds a reference to every bound buffer a
 cannot be freed and reused while it is bound; no other code of the renderer's D3D9 backend calls `SetIndices`,
 `SetStreamSource`, `SetTexture` or the constant setters (a scan of `0x16C0000`–`0x16F0000`); the device is created
 without `D3DCREATE_PUREDEVICE` (`0x16D8ED0` passes 0x44), so its `Get*` calls answer. The check below is what shows it
-in the game. Calls from a second thread, or a Present or Reset on another thread than the state calls, turn the module
-off for the session.
+in the game. The shadow follows one thread, the last one to call Present or Reset: the loading screen renders on
+another thread than the game (the first check run saw the game's first state call from a second thread 12 s in). A
+call from any other thread goes to the game, and the owner clears the shadow before its next call; the game does not
+set state from two threads at once, since each would undo the other's state before its draw.
 
 "on" checks every 256th skip against the device's own state (the device's getters of the index and vertex buffers, textures,
 sampler states and shader constants); a difference puts every call back to the
 game for the session and logs once. The check (`d3d9_state_dedup_check`) skips nothing: it runs every call and checks
 every call "on" would skip. `d3d9_state_dedup.tsv` every 5 s, one row per wrapper: calls, calls the shadow covered,
 skipped, checked, mismatches, device calls and how many of them repeated the shadow (the share a per-call dedup could
-reach), then frames, resets, calls left to the game, calls from another thread and whether the module stopped. The
+reach), then frames, resets, calls left to the game, calls from another thread, owner changes and whether the module stopped. The
 counters are plain adds on the render thread. The module changes nothing the simulation reads.
 
 ### save_compress (saving)
