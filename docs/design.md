@@ -2036,6 +2036,13 @@ lengths, text, binary, flat and random input, and windows of base-game, ironman,
 and Taxes gamestates), all the same value, position and rewind byte; a control that flips one bit of the module's
 value differs in all 216 of its cases.
 
+In the game (the lab, 4 December 2026, Steam 1.37.5, the base game's 1719 save, compressed, observer at speed 5 to
+10 January 1720, Default's modules): verify compared all 6 calls of a load and an autosave, 0 differences. On the
+61.8 MB gamestate the module took 16–20 ms on 7 threads (6 chunks, all met) where the game's function took
+64–67 ms, at each of the two load steps and at the autosave. An interleaved series of 4 games per arm: autosave
+median 0.631 s off, 0.570 s on, not slower (the lab's verdict: at most +0.16 %); load and the span to 1720 within
+the noise.
+
 ### verifypath_session (loading)
 
 `verifypath_listing` stopped at the ready event, because its answers rest on game and mod files not
