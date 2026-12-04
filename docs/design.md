@@ -2291,8 +2291,10 @@ its CRC fails. There the module loads the member and the game would not.
 
 `"verify"` runs the game's function into a capture first (a writer whose only valid slot is the write), then the
 module's decode, and compares the answer and the bytes; the game's writes go to the file and its answer is
-returned. `"on"` does that on the first and every 16th member the module takes, and goes back to the game's function
-for good after a difference. Each member the module takes adds a row to `save_inflate.tsv` (sizes, read, decode,
+returned. `"on"` does that on every 16th member the module takes (not the first, since a game usually loads one
+save and the check costs the game's own decode), and goes back to the game's function for good after a difference.
+In the lab's first in-game series every game loaded one save, so "on" checked each load and was slower than the
+game (load median 2.676 s off, 2.766 s on). Each member the module takes adds a row to `save_inflate.tsv` (sizes, read, decode,
 write and game times, the path taken). The test decodes members zlib wrote at levels 0 to 9, as one stream and as
 the chunked streams of `save_compress_threads`, and checks that every failure is reported (a flipped bit, a wrong
 CRC, a short or long size, trailing bytes, a truncated stream). It also checks the header compare against the

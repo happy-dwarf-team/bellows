@@ -14,9 +14,9 @@
 // the way go to the game's function, which seeks to the member again and does all of it itself.
 //
 // "verify" runs the game's function into a capture first, then the module's decode, and compares the result and
-// the bytes; the game's writes go to the file object and its answer is returned. "on" does that on the first and
-// every 16th member the module takes, and goes back to the game's function for good after a difference. Each
-// member the module takes adds a row to save_inflate.tsv in the data directory.
+// the bytes; the game's writes go to the file object and its answer is returned. "on" does that on every 16th
+// member the module takes (not the first: a game usually loads one save), and goes back to the game's function
+// for good after a difference. Each member the module takes adds a row to save_inflate.tsv in the data directory.
 #include "save_inflate_core.hpp"
 #include "modules.hpp"
 
@@ -218,7 +218,7 @@ bool SaveExtractDetour(void* archive, void* out, const void* name) {
     Row row;
     row.size = c.size;
     row.compressedSize = c.compressedSize;
-    if (g_verifyOnly || (InterlockedIncrement64(&g_checkSequence) % kCheckEvery) == 1) {
+    if (g_verifyOnly || (InterlockedIncrement64(&g_checkSequence) % kCheckEvery) == 0) {
         const bool result = Check(archive, out, name, c, row);
         AppendRow(row);
         return result;
