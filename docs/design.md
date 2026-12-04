@@ -560,6 +560,28 @@ and counts what it would skip. `frame_pacing.tsv` gets `outer_fps`,
 call (`render_skipped`, `alerts_skipped`, `topbar_skipped`,
 `outliner_skipped`, `membership_skipped`).
 
+#### The HUD throttle (`frame_pacing_hud_ms`, since 3.0, off by default)
+
+The same four HUD refreshes run in every frame, also in frames that bring no
+new game day: paused, between the days of speeds 1–4, and the frames drawn
+from inside the daily tick. Paused, they are about 7 ms of an 18 ms frame in
+the lab (the alerts alone 4.8 ms, the top bar 1.3 ms, the outliner 0.8 ms).
+With `frame_pacing_hud_ms` above 0, each of them runs at most every
+`frame_pacing_hud_ms` and at once when a game day ran since its last call, when
+input waits or the session saw input less than 400 ms ago (the outer cadence's
+probe), or in multiplayer; otherwise it returns at once. Its content changes
+with a day, the player's input or a command, so anything that arrives without
+input (a console command, a change of the played country) shows at most
+`frame_pacing_hud_ms` late. At speed 5 every outer frame has a new day, so the
+throttle changes nothing there; the outer cadence decides first, and a frame it
+skips is not counted again.
+
+`frame_pacing_check` decides the same way (100 ms when no interval is set) and
+counts without skipping. `frame_pacing.tsv` gets `hud_ms`, `hud_mode`,
+`hud_checks`, `hud_would_skip`, `hud_skipped`, a counter per reason to refresh
+(`hud_call_first`, `hud_call_new_day`, `hud_call_input`, `hud_call_multiplayer`,
+`hud_call_interval`) and per refresh skipped (`hud_alerts_skipped`, …).
+
 ### pops_pacing (simulation)
 
 The main loop calls `POPS_RunCallbacks` (`pops_api.dll`, Paradox's online services) twice a frame:
@@ -2836,7 +2858,7 @@ needs Anvil 1.0 (`api = 2`, `anvil = ">=1.0.0"`, `affects_gameplay = false`).
 - **Settings.** `plugin/settings.toml`: every setting names its module (`module`):
   `mimalloc_scope` (until the main menu or the whole session), `ram_prefetch_budget_mb`
   (int, 64–8192), `frame_pacing_interval_ms`, `frame_pacing_input`,
-  `frame_pacing_outer_fps` (int, 0–60, 0 off), `save_compress_threads`
+  `frame_pacing_outer_fps` (int, 0–60, 0 off), `frame_pacing_hud_ms` (int, 0–1000, 0 off), `save_compress_threads`
   (bool, `save_compress_parallel` of 1.x, retired) and the Diagnostics settings. All are `restart = true` except
   `frame_pacing_interval_ms` and `frame_pacing_input`, which change while the game runs (see
   frame_pacing). Overrides are `ANVIL_BELLOWS_<NAME>`.

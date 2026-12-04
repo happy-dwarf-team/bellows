@@ -290,6 +290,7 @@ struct Bellows : anvil::Plugin {
                                    cfg::frame_pacing_input.get() == cfg::frame_pacing_input.draw);
         sb::SetFramePacingOuter(static_cast<double>(cfg::frame_pacing_outer_fps.get()),
                                 diagnostics.has_value() && cfg::frame_pacing_check.get());
+        sb::SetFramePacingHud(static_cast<double>(cfg::frame_pacing_hud_ms.get()));
         // restart = false: a change in the overlay applies at the next check of 0x769EA0.
         Guarded("frame_pacing settings", [&] {
             const auto apply = [] {
