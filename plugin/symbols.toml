@@ -4671,6 +4671,7 @@ size = 54
 [symbol.province_calculate_modifier]
 memory = "code"
 signature = "void (void* province)"
+values.province_id_offset = { at = 0x39, size = 1, is = 0x20 }
 note = "0x9F9500: a province's modifier recalculation, whole: the random log line, the stack object's constructor 0x95C560, the move into province + 0x988 (0x9F95D0) and the destructor 0x9D58C0, then 0x960330 when the game state is ready"
 
 [symbol.province_calculate_modifier.build."eu4-1.37.5-steam-win64"]
@@ -5229,3 +5230,118 @@ size = 1196
 rva = 0x77E0D0
 sha256 = "339F175ED0797BB88F8995FB36117532DF9D13B463DB82814886330478611C3C"
 size = 1196
+
+# --- trade_power_skip --------------------------------------------------------------------------
+
+[symbol.trade_power_recalc]
+memory = "code"
+signature = "void (void* province)"
+values.power_offset = { at = 0x41, size = 4, is = 0x890 }
+note = "0xA21650 (one caller: a province's daily update 0x9F52E0, main thread): stores 0xA20CA0(province, out, no description, three zero extras) into province + 0x890. The whole function"
+
+[symbol.trade_power_recalc.build."eu4-1.37.5-steam-win64"]
+rva = 0xA21650
+sha256 = "B4A8FE3C54DE8E4269D99E6B43E80652EEDDE24E5DB1BBE178D719422DC98DE9"
+size = 75
+
+[symbol.trade_power_recalc.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA20630
+sha256 = "B4A8FE3C54DE8E4269D99E6B43E80652EEDDE24E5DB1BBE178D719422DC98DE9"
+size = 75
+
+[symbol.trade_power_recalc.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA20630
+sha256 = "B4A8FE3C54DE8E4269D99E6B43E80652EEDDE24E5DB1BBE178D719422DC98DE9"
+size = 75
+
+[symbol.trade_power_calc]
+memory = "code"
+values.node_offset = { at = 0x42, size = 4, is = 0xE8 }
+values.node_check_slot = { at = 0x54, size = 1, is = 0x40 }
+values.trade_power_country_db = { at = 0x60, rip_relative = 0x64, type = "const unsigned char* const" }
+values.controller_offset = { at = 0x67, size = 4, is = 0x470 }
+values.countries_offset = { at = 0x76, size = 4, is = 0x118 }
+values.technology_offset = { at = 0x81, size = 4, is = 0x2440 }
+values.technology_flag_offset = { at = 0x88, size = 1, is = 0x79 }
+values.company_flags_offset = { at = 0x9A, size = 4, is = 0x958 }
+values.company_bit = { at = 0x9E, size = 1, is = 4 }
+values.owner_offset = { at = 0xA4, size = 4, is = 0x468 }
+values.region_offset = { at = 0xAB, size = 4, is = 0x8A8 }
+values.trade_power_company_lookup = { at = 0xB0, rip_relative = 0xB4, type = "const unsigned char" }
+values.company_flag_offset = { at = 0xBC, size = 1, is = 0x40 }
+note = "0xA20CA0: a province's trade power. Returns 0 when the trade node (+0xE8) is null or its virtual +0x40 is false, or the controller's (+0x470, through the country table +0x118 of the country database) technology byte (+0x2440, +0x79) is 0; else the trade company byte (+0x40 of the entry 0xB3BE30(region +0x8A8, owner +0x468) finds when +0x958 bit 2 is set), province modifier keys 0xF and 0x10 (+0x998), the controller's country modifier key 0x11 (country + 0x28C0), autonomy key 0x10 (+0x2438), the static modifier transformers and a define. Not hooked: its bytes and offsets only. The whole function"
+
+[symbol.trade_power_calc.build."eu4-1.37.5-steam-win64"]
+rva = 0xA20CA0
+sha256 = "2BDD687386B4C1A4AC39041D8CF51A67B477DA546DF9C0FF816FAFB2F5BB24B6"
+size = 2466
+
+[symbol.trade_power_calc.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA1FC80
+sha256 = "9F16096DD7A6FED813B9F2C00CAC5971F4F8AE6A2E57745A15FDC575FCF8487D"
+size = 2466
+
+[symbol.trade_power_calc.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA1FC80
+sha256 = "9F16096DD7A6FED813B9F2C00CAC5971F4F8AE6A2E57745A15FDC575FCF8487D"
+size = 2466
+
+[symbol.country_modifier_tag_read]
+memory = "code"
+values.tag_offset = { at = 3, size = 1, is = 0x20 }
+note = "0x327DC0 (a country's modifier recalculation, the country in rsi) +0x6F: reads the country's tag (+0x20) for its random log line"
+
+[symbol.country_modifier_tag_read.build."eu4-1.37.5-steam-win64"]
+rva = 0x327E2F
+sha256 = "BE3700B0B3D05174EABACE0FB9547C3F83F36E4A4270AF448D7B24B23E881069"
+size = 4
+
+[symbol.country_modifier_tag_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x327DBF
+sha256 = "BE3700B0B3D05174EABACE0FB9547C3F83F36E4A4270AF448D7B24B23E881069"
+size = 4
+
+[symbol.country_modifier_tag_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x327DBF
+sha256 = "BE3700B0B3D05174EABACE0FB9547C3F83F36E4A4270AF448D7B24B23E881069"
+size = 4
+
+[symbol.province_clear_cached]
+memory = "code"
+signature = "void (void* province)"
+note = "0xA2B850: a province's cache reset (callers: 0x9DCC10 and the load's 0x7760B0): a fresh modifier block moved into province + 0x988 (0x9F95D0), the other write of it besides 0x9F9500. The whole function"
+
+[symbol.province_clear_cached.build."eu4-1.37.5-steam-win64"]
+rva = 0xA2B850
+sha256 = "A358711C1132C1E864D1F03DF64A5B1CC3BA50FAAB42DDE2A591082BACABE02C"
+size = 340
+
+[symbol.province_clear_cached.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA2A810
+sha256 = "5DEBD44BA1EDAF523E0A1B855E9577C21636ABFF2D25CA98E704385AD0E5E4FF"
+size = 340
+
+[symbol.province_clear_cached.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA2A810
+sha256 = "5DEBD44BA1EDAF523E0A1B855E9577C21636ABFF2D25CA98E704385AD0E5E4FF"
+size = 340
+
+[symbol.country_clear_cached]
+memory = "code"
+signature = "void (void* country)"
+note = "0x329230: a country's cache reset (callers: 0x2E1A30 and the load's 0x7760B0): a fresh cached-data block, modifiers included, moved into country + 0x28C0. The whole function"
+
+[symbol.country_clear_cached.build."eu4-1.37.5-steam-win64"]
+rva = 0x329230
+sha256 = "1C13B1B39E45B9E241D064E60C1B2D2CDFD6204057D5E2A8CD9F177C3A5A16A0"
+size = 223
+
+[symbol.country_clear_cached.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x3291C0
+sha256 = "F9C90EF24A5072D6060780E2E607713B95209B784612F4B68A67E1AD237A2B74"
+size = 223
+
+[symbol.country_clear_cached.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x3291C0
+sha256 = "F9C90EF24A5072D6060780E2E607713B95209B784612F4B68A67E1AD237A2B74"
+size = 223

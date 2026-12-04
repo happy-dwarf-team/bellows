@@ -75,6 +75,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"timed_modifier_skip report", sb::ReportTimedModifierSkip},
         {"fleet_reach report", sb::ReportFleetReach},
         {"favors_scan report", sb::ReportFavorsScan},
+        {"trade_power_skip report", sb::ReportTradePowerSkip},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -212,6 +213,9 @@ struct Bellows : anvil::Plugin {
             Feature("parfor_pool", sb::InstallParforPool, &cfg::parfor_pool_check),
             // prototype, off by default: an innermost hook of 0x2F99E0 and a hook of its loop 0x77EE90.
             Feature("favors_scan", sb::InstallFavorsScan, &cfg::favors_scan_check),
+            // prototype, off by default: an innermost hook of 0xA21650, hooks of 0x9F9500, 0x327DC0, 0xA2B850
+            // and 0x329230.
+            Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
@@ -357,6 +361,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteProvinceFlagIndexSession();
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
+            sb::NoteTradePowerSkipSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
             if (!ended) sb::ReportTextLexer();  // its counters so far, a save read

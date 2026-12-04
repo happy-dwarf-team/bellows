@@ -1786,6 +1786,34 @@ module's walk against the game's loop written out from `0x2F99E0`, on random
 worlds with dead and special countries, shared ids, out-of-range war entries
 and gains that wrap.
 
+### trade_power_skip (simulation, prototype)
+
+Once a day a province's daily update `0x9F52E0` (main thread) calls `0xA21650`, which stores `0xA20CA0(province)` into
+`+0x890`; `0xA21650` asks for no description, so `0xA20CA0` builds no strings. It returns 0 when the trade node
+(`+0xE8`) is null or its virtual `+0x40` is false, or the controller's (`+0x470`, through the country table `+0x118`
+of the country database) technology byte (`+0x2440`, `+0x79`) is 0. Otherwise it reads the trade company byte (`+0x40`
+of the entry `0xB3BE30(+0x8A8, owner +0x468)` finds, when `+0x958` bit 2 is set), province modifier keys `0xF` and
+`0x10` (`+0x998`), the controller's country modifier key `0x11` (country `+0x28C0`), autonomy key `0x10` (`+0x2438`),
+three static modifier transformers and a define, and combines them in integer arithmetic.
+
+The modifier blocks have a closed writer list: the province's block is written by `0x9F9500` (its move `0x9F95D0` and
+calculation `0x960330` have no other caller) and by `0xA2B850` (its cache reset, from 0x9DCC10 and the load's
+`0x7760B0`); the country's by `0x327DC0` (the one caller of `0x93D130`) and `0x329230` (its cache reset, the same two
+callers). The transformers and the define do not change within a session. So the module keeps, per province id, the
+power the game stored with its key: the node, the controller's country, the trade company byte (read live, as
+`0xA20CA0` reads them), a counter per province and one per country that go up before and after `0x9F9500` and
+`0x327DC0` (odd while one runs), and a generation that goes up around both cache resets and at a session
+change. A call with the same key stores the memo's power; any other call runs the game's function and takes a new
+memo only when no counter moved during it. The early zero by the node or the technology is left to the game.
+
+The recalculation's hook is innermost (Anvil 1.28.0); the four writers' hooks are plain (`0x9F9500` and `0x327DC0`
+are hooked by other modules too). `"verify"` runs the game's function for every call the module would answer and
+compares what it stored. `"on"` does that for every 64th answer and goes back to the game's code for good after a
+mismatch. `trade_power_skip.tsv` gets the counters every 5 s and at exit. `trade_power_skip_core.hpp` holds the key
+and the memo; its test runs them against a model of `0xA20CA0` on random worlds whose blocks change only inside
+counted recalculations (some of them while a province's power is computed) and whose node, controller, technology
+and trade company change freely.
+
 ### knowledge_index (simulation, prototype)
 
 The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
