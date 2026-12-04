@@ -53,6 +53,7 @@ bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by def
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
 bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
@@ -66,11 +67,13 @@ bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by d
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallGovnameSelect(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallTriggerSwitchCache(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteTriggerSwitchCacheSession() noexcept;  // from anvil-game's session event: the kept objects are freed
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallSaveChecksum(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -111,6 +114,10 @@ std::int64_t DayClockCallbackTicks() noexcept;
 void SetFramePacingInterval(std::int64_t milliseconds, bool draw_on_input);
 // The same while the game runs (the overlay, any thread): the next check uses the values.
 void ChangeFramePacing(std::int64_t milliseconds, bool draw_on_input);
+// Before InstallFramePacing: the outer cadence's frames a second (0 = off, not installed), and count-only
+// (Diagnostics' frame_pacing_check: decide and count, skip nothing).
+void SetFramePacingOuter(double fps, bool count_only);
+void NoteFramePacingSession(bool multiplayer) noexcept;  // from anvil-game's session event
 // Before InstallVerifyPathListing: verifypath_session.
 void SetVerifyPathSession(bool on) noexcept;
 // Before InstallSaveCompress: save_compress_parallel, 0 off, 1 on, 2 verify.

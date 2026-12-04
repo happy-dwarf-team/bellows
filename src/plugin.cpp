@@ -183,6 +183,8 @@ struct Bellows : anvil::Plugin {
             Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
             // prototype, off by default: mid hooks at 0x7B29F4 (in 0x7B2940) and 0x7A5B8E (in 0x7A5AE0).
             Feature("reform_validate", sb::InstallReformValidate, &cfg::reform_validate_check),
+            // prototype, off by default: mid hooks at 0x3165D0 and 0x316638 (in 0x316430).
+            Feature("govname_select", sb::InstallGovnameSelect, &cfg::govname_select_check),
             // prototype, off by default: hooks the entries of 0x69EDF0 and 0x69EF60.
             Feature("trigger_switch_cache", sb::InstallTriggerSwitchCache, &cfg::trigger_switch_cache_check),
             // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x63FBC0, 0x7371F0, 0x737390, 0x76E450
@@ -205,11 +207,15 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: hooks the entries of 0x1798A0, 0x17A070 and 0x179E90, and a byte patch
             // in 0x179E90's padding.
             Feature("parfor_tasks", sb::InstallParforTasks, &cfg::parfor_tasks_check),
+            // prototype, off by default: hooks the entries of 0x1798A0 and 0x179E90; its own worker threads.
+            Feature("parfor_pool", sb::InstallParforPool, &cfg::parfor_pool_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
+            // prototype, off by default: hooks the entry of 0x171F3F0.
+            Feature("save_checksum", sb::InstallSaveChecksum, &cfg::save_checksum_check),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -275,6 +281,8 @@ struct Bellows : anvil::Plugin {
         sb::SetRamPrefetchBudget(static_cast<std::uint64_t>(cfg::ram_prefetch_budget_mb.get()));
         sb::SetFramePacingInterval(cfg::frame_pacing_interval_ms.get(),
                                    cfg::frame_pacing_input.get() == cfg::frame_pacing_input.draw);
+        sb::SetFramePacingOuter(static_cast<double>(cfg::frame_pacing_outer_fps.get()),
+                                diagnostics.has_value() && cfg::frame_pacing_check.get());
         // restart = false: a change in the overlay applies at the next check of 0x769EA0.
         Guarded("frame_pacing settings", [&] {
             const auto apply = [] {
@@ -339,6 +347,7 @@ struct Bellows : anvil::Plugin {
             sb::CollectMimalloc(ended ? "session end" : "session start");
             sb::NotePopsSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteNeverThrottleSession(session != nullptr && !ended && session->multiplayer != 0);
+            sb::NoteFramePacingSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteRangeWitnessSession();
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();

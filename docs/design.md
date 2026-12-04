@@ -49,11 +49,13 @@ code only.
 | `month_loops` | Simulation, prototype, off by default: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
+| `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
 | `trigger_switch_cache` | Simulation, prototype, off by default: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
+| `parfor_pool` | Simulation, prototype, off by default: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
@@ -528,6 +530,35 @@ this module, year 1720 at speed 5 through Tongs; lab `docs/bellows-frame-pacing.
 - Not measured: time until the reaction is on screen, other saves and dates.
   This series is from 0.12–0.14, when the module was off by default for that
   median cost; it is on by default since 0.15 (see above).
+
+#### The outer cadence (`frame_pacing_outer_fps`, since 3.0, off by default)
+
+At speed 5 one outer frame (`0x14C25A0` with `outer` = 1, from `0x8137C0`)
+runs one game day: the day is posted by `0x757AD0` inside the frame, and the
+frame then refreshes the HUD and draws. With `frame_pacing_outer_fps` above 0,
+an outer frame skips the screen and the HUD while nobody uses the game: the
+render (`0x8183B0`), the alerts (`0xDF5860`), the top bar (`0x1435530`), the
+outliner (`0x128CD30`) and the membership buttons (`0x80C9F0`) return at once.
+The day itself, the commands and the frames inside the tick run as before; the
+simulation reads none of the skipped calls (the change is checked with the
+repeatability pair and `verify`, see the PR).
+
+A frame is decided at its start and draws when any of these holds: the game is
+in multiplayer, not at speed 5, or ran no day in the last frame (paused, a
+menu, a load); the game window is not the foreground window; input waits in
+the Windows or SDL queue, or the session saw input (`GetLastInputInfo`) less
+than 400 ms ago; the token bucket owes a frame. The bucket earns
+`frame_pacing_outer_fps` tokens a second, holds at most two, and every drawn
+frame takes one, so the screen is drawn at most that often on average, with no
+run of skipped frames longer than the cadence needs (at 15 FPS on 50 ms days:
+three frames of four). Frames slower than the cadence all draw.
+
+`frame_pacing_check` (Diagnostics) decides the same way but draws every frame,
+and counts what it would skip. `frame_pacing.tsv` gets `outer_fps`,
+`outer_mode` and a counter per reason (`outer_frames`, `outer_would_skip`,
+`outer_skipped`, `outer_draw_bucket`, `outer_draw_input`, …) and per skipped
+call (`render_skipped`, `alerts_skipped`, `topbar_skipped`,
+`outliner_skipped`, `membership_skipped`).
 
 ### pops_pacing (simulation)
 
@@ -1259,6 +1290,47 @@ module would have kept) go to `reform_validate.tsv` every 5 s.
 Anbennar, 0.9 % on Ante Bellum and 0.5 % on Meiou and Taxes, about a quarter of it in `0x7A5AE0`. The saving is
 the `potential` part of that quarter.
 
+### govname_select (simulation, prototype)
+
+**What the game does.** `0x316430` sets a country's government name entry (country `+0x2720`). It stores the
+"null" entry, builds one country scope on its stack (`rsp + 0x30`) and walks the government name entries in the
+order they were loaded (the vector of the database `0x79B620` returns, `+0x10` to `+0x18`): for each entry it calls
+slot `+0x40` (a constant true for these entries), then evaluates the entry's triggers (`+0xE0`, count `+0xEC`) as an
+AND through slot `+0x30`, and stores the first entry that holds. On Meiou and Taxes 3.0 that is 1,370 entries per
+country; most fail, and 331 of them first evaluate an OR of a country modifier and a country flag (one of six
+`title_N` pairs) before the `tag` test that rules them out.
+
+**Why entries can be left out.** An entry's trigger list is an AND, so a top-level test (or a test inside a top-level
+AND block, or an OR made only of tests) that answers false makes the entry fail in the game as well. The module
+indexes, once, the tests of ten classes whose evaluation reads only the scope's country, the game's databases and the
+test's own fields: `tag`, `government`, `primary_culture`, `culture`, `culture_group`, `religion` (all categories),
+`religion_group`, `has_reform`, `has_country_flag`, `has_country_modifier` (their vtables come from their factories,
+the sizes are what the factories allocate). Two such tests of one class with equal parameter bytes (the common
+fields at `+0x48..+0x56` and `+0x60`, the class's fields from `+0x68` to its size; not the child array, the second
+vtable or the ranking counter at `+0x58`) are one test. In a call, each test the walk needs is evaluated once, with
+the game's own evaluation of one of the equal objects on the call's scope, and its answer serves every entry. Every
+entry without a false test gets slot `+0x40` and the game's evaluation of its whole trigger list, in order, and the
+first that holds is stored, as in the game.
+
+This gives the game's answer if evaluating a test changes nothing a test reads, the same hypothesis as for the
+other trigger modules: the same blocks run from the interface and on AI worker threads. What differs is how often
+a test runs: tests the game would not have reached run once per call, and repeated equal tests run once. A test that
+wrote an error.log line would write it a different number of times; these tests log only when the scope is not a
+country, and this scope always is.
+
+**How.** A mid hook at `0x3165D0`, where the walk starts (`r13` = the country): the module picks the entry, stores it
+as the game does when one holds, and resumes at `0x316638`, after the walk. The index is built on the first call
+and again when the entry vector moves; published indexes are kept, since another thread may be reading one. A test
+answer is valid for one call (a per-thread stamp).
+
+**Check.** A second mid hook at `0x316638`. `verify` picks the entry, lets the game's walk run and counts a call where
+the game stored another entry. `on` does the same on every 256th call of the thread and runs the game's walk for good
+after a difference. The counters (calls, calls answered, checks, differences, entries left out, entries walked,
+tests run and reused, and the index's size) go to `govname_select.tsv` every 5 s.
+
+**Size.** Lab profiles (main-thread samples, late Meiou and Taxes 1512): `0x316430` is about 1.5 % of the main
+thread and 7.3 % of the 2nd of each month, 0.6 % on Ante Bellum and 0.2 % on Anbennar.
+
 ### trigger_switch_cache (simulation, prototype)
 
 **What the game does.** `0x69EF60` runs a `trigger_switch` effect. The effect holds one trigger object (`+0x38`,
@@ -1638,6 +1710,48 @@ module leaves the game's count alone for good and logs once.
 `parfor_tasks.tsv` every 5 s: loops, loops given fewer tasks, the game's and
 the queued task sums, loops checked, differences.
 
+### parfor_pool (simulation, prototype)
+
+Off by default. The template's start `0x1798A0` allocates the work data and,
+for each of the machine's threads − 1 tasks, a few heap objects, a lock of the
+one short-task queue and a signal, whatever the work; the tasks and the waiting
+caller then claim one index at a time with `lock xadd` on one counter. The
+lab's probe (`parfor_probe`) found the daily loop at `0x424462` (a country's
+opinion cache, about 1 900 items of 0.26 µs) called some 22 000 times a year on
+Anbennar: 15 µs of dispatch and 205 µs of the caller's wait per call for about
+490 µs of item work across 7 threads.
+
+The module hooks the start and the wait. A loop of behaviour 2 with an item
+function, no end function and no work data yet, started on the daily tick's
+thread and not from inside one of the pool's own loops, runs inside the start:
+
+- inline on the caller when its call site's items, measured so far, take less
+  than 4 µs in all (about one wake-up of the workers);
+- else on the pool (`parfor_pool_core.hpp`): the process mask's CPUs − 1
+  threads, created on the first loop, which spin 30 µs after a loop and then
+  park on `WaitOnAddress`. The caller publishes the job and starts on the items
+  at once; each thread claims a chunk of consecutive indices with one
+  compare-and-swap on the job's state (its generation and next index), aiming
+  at 3 µs of work a claim, at most a quarter of an even share and at most 64.
+  A call site not measured yet gets one index a claim, as the game.
+
+The caller returns once every claimed index has finished: a worker that wakes
+late finds the job closed and touches none of it, and nothing is allocated.
+The work set keeps no work data, so the wait returns at once for it (the
+game's would read the work data). Other loops, loops inside items and other
+threads stay with the game's pool.
+
+Every index runs exactly once with the game's item function and index and an
+abort flag of the job, inside the caller's random-draw guard (`0x1FD10C4`). A
+thread runs ascending indices, contiguous within a chunk: an assignment the
+game's own claim can produce, and its multiplayer relies on loops whose
+results do not depend on it (task counts differ between machines). An item
+that sets the abort flag stops the claims; the caller still waits for the
+claimed items. The check counts each index's runs (`"verify"` every loop,
+`"on"` every 64th) and leaves later loops to the game after a difference.
+`parfor_pool.tsv` and `parfor_pool_sites.tsv` (per call site: calls, inline
+and pooled, items, chunks, chunks run by workers, ns per item) every 5 s.
+
 ### knowledge_index (simulation, prototype)
 
 The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
@@ -1904,10 +2018,28 @@ its rename:
 The ranges do not overlap (the lab's verdict: faster by at least 19.8%). The
 games' whole time from load to 10 January 1721 varied more than the setting
 could change it (141–200 s off, 136–159 s on); the threads work only while a
-member is saved. Not tested: a client receiving a save written with
-`save_compress_threads`, cloud saves, and compressed saves of mods in the game
-(their members went through the game's extract function only in the emulator
-above).
+member is saved.
+
+In the game for the M&T 3.0 profile (3 December 2026, same machine and masks):
+the Meiou and Taxes 3.0 save of 1 January 1512 with `compress_autosave = yes`,
+observer at speed 5 to 10 January 1514 (autosaves of 1513 and 1514), `mt3`'s
+modules as Custom. One game with `save_compress_check`: both `gamestate`
+members (287.7 and 288.0 MB, 275 chunks, 7 threads) decoded to their input with
+the one-pass CRC equal to the combined one, the four small members compared
+with the game's function, 0 differences. Its last autosave loaded with Continue
+in a game without Anvil and ran from 1 January to 1 March 1514. Then four games
+each off and on, interleaved as above:
+
+| `save_compress_threads` | Games | Autosave, median | Range | `gamestate` member |
+| --- | ---: | ---: | --- | --- |
+| off | 4 | 4.666 s | 4.587–4.792 s | 2,445–2,535 ms |
+| on | 4 | **2.833 s** | 2.818–2.920 s | 662–698 ms, 7 threads |
+
+Faster by at least 37.6% (the lab's verdict); the time from load to 10 January
+1514 did not resolve (interval −7.4..+3.5%). Not tested: a client receiving a
+save written with `save_compress_threads`, cloud saves, and compressed saves of
+the other mods in the game (their members went through the game's extract
+function only in the emulator above).
 
 ### variable_write (saving, prototype)
 
@@ -2021,6 +2153,49 @@ save (41 ms, the game loaded it).
 Not run: hosted multiplayer (the module leaves it alone; a host in the game
 needs the user present), a client, ironman and cloud saves. Compressed saves are
 not affected.
+
+### save_checksum (saving and loading, prototype)
+
+Off by default. `0x171F3F0` (slot `+0x98` of the memory file's vtable) is the save's 32-bit checksum. With count
+`-1` it covers the inline length (`+0x48`) plus the vector's (`+0x38`, `end - begin` in 32 bits). It rewinds the
+file through slot `+0x70`, then runs two 16-bit sums over the inline buffer (`+0x40`) and after it over the vector:
+per byte `a = a + x` and `b = b + a`, and a sum that passes `0xFFFF` becomes 1. It adds the bytes it summed to the
+position (`+0x4C`) and returns `(a << 16) | b`. The loop is one dependency chain, about 1 ns a byte. The value
+decides the save's checksum line and achievement eligibility (through `0x14E3390`), and is the transfer checksum of
+a hosted game (`0xD7AAD0`). A save is summed once when it is written (the gamestate) and three times when it is
+loaded with "Continue": the gamestate twice, once per load step (`0x97500`), and the file on disk once when the
+session hosts it. On a 250 MB Meiou and Taxes gamestate that is about 0.25 s per pass on one thread.
+
+The module hooks the entry and does the function's work itself. It reads the same fields, rewinds through the same
+slot, sums the same bytes and adds the same amount to the position, all with the function's 32-bit rules. Only the
+sums run differently. `save_checksum_core.hpp` splits them exactly. The first sum does not depend on the second,
+so it is walked alone to every chunk start: a 64-byte block whose total keeps it at or below `0xFFFF` cannot
+overflow inside, so it adds whole, and any other block is stepped byte by byte. Each chunk (at least 1 MiB, up to 8
+threads, the process mask's count) then runs on its own thread from its exact first sum and a guessed second sum
+of 1, keeping its state every 1,024 bytes. In order, the true state runs on from the chunk start until it equals
+the chunk's state at a checkpoint. From there the two runs are the same function of the same bytes, so the chunk's
+end state is the true one. A chunk that never meets is run whole, which is the sequential answer (a run of zero
+bytes from a first sum of 0 never meets). The sequential parts keep the first sum biased by `0xFFFF0000`, so its
+overflow is the carry flag.
+
+`"verify"` runs the game's function after the module's on every call (it rewinds as well, so it sees the same
+bytes) and compares the value and the position. It answers with the game's and counts differences. `"on"` does that
+on the first and every 16th call after it, and goes back to the game's function for good after a difference. Every
+call adds a row to `save_checksum.tsv`: bytes, threads, chunks, chunks that met, bytes replayed, the module's and
+the game's time. The test checks the sums against the game's loop on random, text-like, flat, mostly-zero and zero
+inputs, for 1 to 16 threads, small chunks and checkpoints and random start states. It also checks the count,
+segment and position rules against the function's arithmetic, written out instruction by instruction. Offline,
+the lab ran the module's core against the game's own `0x171F3F0` in its emulator: 5,016 cases (edge counts and
+lengths, text, binary, flat and random input, and windows of base-game, ironman, Anbennar, Ante Bellum and Meiou
+and Taxes gamestates), all the same value, position and rewind byte; a control that flips one bit of the module's
+value differs in all 216 of its cases.
+
+In the game (the lab, 4 December 2026, Steam 1.37.5, the base game's 1719 save, compressed, observer at speed 5 to
+10 January 1720, Default's modules): verify compared all 6 calls of a load and an autosave, 0 differences. On the
+61.8 MB gamestate the module took 16–20 ms on 7 threads (6 chunks, all met) where the game's function took
+64–67 ms, at each of the two load steps and at the autosave. An interleaved series of 4 games per arm: autosave
+median 0.631 s off, 0.570 s on, not slower (the lab's verdict: at most +0.16 %); load and the span to 1720 within
+the noise.
 
 ### verifypath_session (loading)
 
@@ -2595,7 +2770,8 @@ needs Anvil 1.0 (`api = 2`, `anvil = ">=1.0.0"`, `affects_gameplay = false`).
   no `anvil.toml`.
 - **Settings.** `plugin/settings.toml`: every setting names its module (`module`):
   `mimalloc_scope` (until the main menu or the whole session), `ram_prefetch_budget_mb`
-  (int, 64–8192), `frame_pacing_interval_ms`, `frame_pacing_input`, `save_compress_threads`
+  (int, 64–8192), `frame_pacing_interval_ms`, `frame_pacing_input`,
+  `frame_pacing_outer_fps` (int, 0–60, 0 off), `save_compress_threads`
   (bool, `save_compress_parallel` of 1.x, retired) and the Diagnostics settings. All are `restart = true` except
   `frame_pacing_interval_ms` and `frame_pacing_input`, which change while the game runs (see
   frame_pacing). Overrides are `ANVIL_BELLOWS_<NAME>`.

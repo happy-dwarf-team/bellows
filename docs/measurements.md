@@ -308,6 +308,17 @@ its rename ([design](design.md#save_compress-saving)):
 A save written with `save_compress_threads` loaded in a game without Bellows, and Python's
 `zipfile`, Windows `tar`, NanaZip and Etch's save reader read it with the CRCs of its headers.
 
+`save_compress_threads` in the `mt3` profile, 3 December 2026: the Meiou and Taxes 3.0 save of
+1 January 1512 with `compress_autosave = yes`, observer at speed 5 to 10 January 1514, the process
+on processors 1–7, main thread on CPU 4, `mt3`'s modules in both arms; four games per setting,
+interleaved, the mean of each game's two autosaves; the lab's series rule: faster by at least 37.6 %
+([design](design.md#save_compress-saving)):
+
+| `save_compress_threads` | Games | Autosave, median | Range | Gamestate member (288 MB) |
+| --- | ---: | ---: | --- | --- |
+| Off | 4 | 4.666 s | 4.587–4.792 s | 2,445–2,535 ms |
+| On | 4 | **2.833 s** | 2.818–2.920 s | 662–698 ms, 7 threads |
+
 `transfer_skip`, 4 November 2026: Anvil 1.9.0, Tongs 0.26.0, the process on processors 1–7, a warm
 start per run, "Continue" clicked through Tongs; the time from the click to the game ready. Five
 interleaved runs per arm; Bellows defaults otherwise; "No Bellows" is Anvil, anvil-game and Tongs

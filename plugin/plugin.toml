@@ -258,6 +258,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "govname_select"
+name = "Government name shortcut"
+description = "Prototype: skips the government names whose simple tests fail, testing each once. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "trigger_switch_cache"
 name = "Trigger switch cache"
 description = "Prototype: a trigger_switch parses its cases once, not on every run. Same answers."
@@ -338,6 +346,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "parfor_pool"
+name = "Parallel loop pool"
+description = "Prototype: the daily tick's parallel loops run on Bellows' own thread pool, in bigger pieces. Same results."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
@@ -374,6 +390,14 @@ name = "Skip transfer compression"
 description = "In single player, skips compressing a save for a multiplayer transfer nobody receives."
 group = "Saving"
 affects_gameplay = false
+
+[[modules]]
+id = "save_checksum"
+name = "Save checksum"
+description = "Prototype: computes a save's checksum on several threads when saving and loading. Same value."
+group = "Saving"
+affects_gameplay = false
+default = false
 
 [[modules]]
 id = "diagnostics"
