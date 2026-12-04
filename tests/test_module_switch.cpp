@@ -133,9 +133,10 @@ int main() {
     defaultValues.insert("save_compress_threads");
     expect("default", nullptr, base, defaultValues);
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
-    // trigger_switch pulse and its province modifier recalculations.
+    // trigger_switch pulse, its province modifier recalculations and its government names.
     expect("mt3", "2630437525",
-           with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap"}),
+           with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
+                 "govname_select"}),
            defaultValues);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
