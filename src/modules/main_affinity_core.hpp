@@ -9,8 +9,12 @@
 // in the middle of the list: on 8 performance and 16 efficiency cores (32 CPUs) it is CPU 16, the first efficiency
 // core, which then runs the daily tick's serial part.
 //
-// Pick() applies the game's own rule to the CPUs of the top efficiency class in the mask only, and keeps the game's
-// CPU whenever every CPU in the mask is of one class: then the call is the game's, byte for byte.
+// Pick() applies the game's own rule to the CPUs of the top efficiency class in the mask only. Among those, when the
+// CPUs sit behind last-level caches of different sizes (an AMD part with one stacked-cache die: its CCD0 has 96 MB of
+// L3, CCD1 32 MB, and Windows gives both one efficiency class), it keeps the CPUs of the largest cache only. With the
+// whole machine in the mask the game's pick lands on the second die (CPU 16 of 32); the module's on the first. It keeps
+// the game's CPU whenever neither rule narrows the mask: then the call is the game's, byte for byte. Equal caches (two
+// dies of one size, or a single die) never narrow it.
 
 #include <bit>
 #include <cstdint>
@@ -22,6 +26,7 @@ namespace sb::main_affinity {
 struct Cpu {
     std::uint8_t index = 0;            // its bit in an affinity mask
     std::uint8_t efficiencyClass = 0;  // higher = faster (performance cores on hybrid CPUs)
+    std::uint32_t cacheKb = 0;         // the size of its last-level cache in KB; 0 when not known
 };
 
 // The (n / 2 + 1)-th CPU of a mask of n >= 2 CPUs, as a mask; 0 for fewer CPUs.
@@ -46,10 +51,30 @@ inline std::uint64_t GameRule(std::uint64_t processMask) noexcept {
 
 struct Choice {
     std::uint64_t game = 0;       // the game's pick
-    std::uint64_t chosen = 0;     // the module's: the game's when the mask is of one class
+    std::uint64_t chosen = 0;     // the module's: the game's when neither rule narrows the mask
     bool oneClass = true;         // every CPU of the mask has the same efficiency class
     std::uint64_t topMask = 0;    // the mask's CPUs of the top class
+    bool largestCache = false;    // the top class's CPUs had caches of different sizes; cacheMask holds the largest's
+    std::uint64_t cacheMask = 0;  // the CPUs the game's rule was applied to (top class, then largest cache)
 };
+
+// The CPUs of `mask` behind the largest last-level cache, or 0 when every CPU of it has the same known size (or a size
+// is not known).
+inline std::uint64_t LargestCache(std::uint64_t mask, std::span<const Cpu> cpus) noexcept {
+    std::uint32_t big = 0, small = 0xFFFFFFFFu;
+    for (const Cpu& cpu : cpus) {
+        if (cpu.index >= 64 || ((mask >> cpu.index) & 1) == 0) continue;
+        if (cpu.cacheKb == 0) return 0;
+        if (cpu.cacheKb > big) big = cpu.cacheKb;
+        if (cpu.cacheKb < small) small = cpu.cacheKb;
+    }
+    if (big == 0 || big == small) return 0;
+    std::uint64_t out = 0;
+    for (const Cpu& cpu : cpus) {
+        if (cpu.index < 64 && ((mask >> cpu.index) & 1) != 0 && cpu.cacheKb == big) out |= std::uint64_t{1} << cpu.index;
+    }
+    return out;
+}
 
 // The CPU for the main thread. `cpus` lists group 0's CPUs; a CPU of the mask that is not listed leaves the game's
 // pick (the information is incomplete), as does an empty list.
@@ -66,15 +91,21 @@ inline Choice Pick(std::uint64_t processMask, std::span<const Cpu> cpus) noexcep
         if (cpu.efficiencyClass > top) top = cpu.efficiencyClass;
         if (cpu.efficiencyClass < low) low = cpu.efficiencyClass;
     }
-    if (listed != processMask || top == low) return c;
-    c.oneClass = false;
+    if (listed != processMask) return c;
+    c.oneClass = top == low;
     for (const Cpu& cpu : cpus) {
         if (cpu.index < 64 && ((processMask >> cpu.index) & 1) != 0 && cpu.efficiencyClass == top) {
             c.topMask |= std::uint64_t{1} << cpu.index;
         }
     }
-    // The game's rule over the top class; one CPU of it is taken as it is.
-    const std::uint64_t pick = std::popcount(c.topMask) == 1 ? c.topMask : MiddleCpu(c.topMask);
+    c.cacheMask = c.topMask;
+    if (const std::uint64_t largest = LargestCache(c.topMask, cpus); largest != 0) {
+        c.largestCache = true;
+        c.cacheMask = largest;
+    }
+    if (c.cacheMask == processMask) return c;  // nothing narrowed: the game's call
+    // The game's rule over the narrowed CPUs; one CPU of them is taken as it is.
+    const std::uint64_t pick = std::popcount(c.cacheMask) == 1 ? c.cacheMask : MiddleCpu(c.cacheMask);
     if (pick != 0) c.chosen = pick;
     return c;
 }

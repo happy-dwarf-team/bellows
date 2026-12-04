@@ -57,7 +57,7 @@ code only.
 | `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default, on in the Default profile: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
-| `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs), the game's main-thread pin goes to a performance core by the game's own rule (§6a) | not measured |
+| `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | not measured |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
@@ -2052,9 +2052,16 @@ holds the rule and the choice; its test covers the lab's masks, 8 + 16 and
 6 + 8 core hybrids, a symmetric 8-core CPU and incomplete information, and
 prints this machine's choices.
 
-Not covered: AMD's dual-CCD parts report one efficiency class, so they keep
-the game's pick (CPU 16 of 32 lands on the second CCD); which die suits the
-daily tick better was not measured.
+Largest cache. Within the top class the module also reads each CPU's
+level-3 cache (`GetLogicalProcessorInformationEx`, `RelationCache`, level 3,
+group 0). When the class's CPUs sit behind caches of different sizes, it
+applies the game's rule to the CPUs of the largest cache only. That is an
+AMD part with one stacked-cache die, which Windows reports as one efficiency
+class: on 16 cores / 32 CPUs (96 MB on die 0, 32 MB on die 1) the game picks
+CPU 16 on the smaller die, the module CPU 8; on 12 cores / 24 CPUs CPU 12 and
+CPU 6. Two dies with equal caches, a mask on one die, and an unknown size
+leave the game's pick. Not measured: the lab has no such CPU (its i9-13900KF
+has one level-3 cache), so only the test's topologies show the choice.
 
 ### knowledge_index (simulation, prototype)
 
