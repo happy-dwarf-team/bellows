@@ -75,6 +75,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"timed_modifier_skip report", sb::ReportTimedModifierSkip},
         {"fleet_reach report", sb::ReportFleetReach},
         {"favors_scan report", sb::ReportFavorsScan},
+        {"transfer_read report", sb::ReportTransferRead},
         {"trade_power_skip report", sb::ReportTradePowerSkip},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
@@ -225,6 +226,8 @@ struct Bellows : anvil::Plugin {
             Feature("save_checksum", sb::InstallSaveChecksum, &cfg::save_checksum_check),
             // prototype, off by default: hooks the entry of 0x153BCE0.
             Feature("save_inflate", sb::InstallSaveInflate, &cfg::save_inflate_check),
+            // prototype, off by default: replaces a 64-byte block of 0x170B150 at 0x170B456.
+            Feature("transfer_read", sb::InstallTransferRead, &cfg::transfer_read_check),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
