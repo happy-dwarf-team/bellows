@@ -216,6 +216,8 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: an innermost hook of 0xA21650, hooks of 0x9F9500, 0x327DC0, 0xA2B850
             // and 0x329230.
             Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
+            // prototype, off by default: replaces eu4.exe's import of SetThreadAffinityMask (one call, 0x14C2DB4).
+            Feature("main_affinity", sb::InstallMainAffinity, &cfg::main_affinity_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
