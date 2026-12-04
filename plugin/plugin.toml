@@ -364,7 +364,7 @@ default = false
 [[modules]]
 id = "variable_op"
 name = "Variable effect store"
-description = "Prototype: change, subtract, multiply and divide variable effects store their result in the entry they just looked up, without a second lookup. Same values."
+description = "Prototype: the change, subtract, multiply and divide variable effects reuse the entry they found. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
