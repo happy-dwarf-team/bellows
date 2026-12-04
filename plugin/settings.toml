@@ -493,6 +493,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.parfor_pool_check]
+type = "bool"
+default = false
+label = "Check: Parallel loop pool"
+description = "Counts every pooled loop's item runs: each index exactly once. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.ets_lookup_check]
 type = "bool"
 default = false
