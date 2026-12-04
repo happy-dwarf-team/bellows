@@ -49,6 +49,17 @@ description = "React at once draws a frame for every input; waiting skips more f
 module = "frame_pacing"
 restart = false
 
+[setting.frame_pacing_outer_fps]
+type = "int"
+default = 0
+min = 0
+max = 60
+step = 1
+label = "Frames while you watch (FPS)"
+description = "At speed 5, while you do nothing, draws the screen at most this often for more days a second; 0: every day."
+module = "frame_pacing"
+restart = true
+
 [setting.modifier_value_scan]
 type = "bool"
 default = false
@@ -329,6 +340,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.frame_pacing_check]
+type = "bool"
+default = false
+label = "Check: Frame pacing at speed 5"
+description = "Decides which frames at speed 5 the FPS setting would not draw and counts them, but draws every frame."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.pops_pacing_check]
 type = "bool"
 default = false
@@ -482,6 +502,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.parfor_pool_check]
+type = "bool"
+default = false
+label = "Check: Parallel loop pool"
+description = "Counts every pooled loop's item runs: each index exactly once. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.ets_lookup_check]
 type = "bool"
 default = false
@@ -532,6 +561,15 @@ type = "bool"
 default = false
 label = "Check: Script variable save"
 description = "Writes each block as the game does and compares the bytes. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.save_checksum_check]
+type = "bool"
+default = false
+label = "Check: Save checksum"
+description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true
 restart = true
@@ -678,8 +716,8 @@ off = ["off"]
 # should differ from Default for it: Default covers every other mod (the lab checked it on
 # Anbennar, Ante Bellum, Europa Expanded: Renewed and Imperium Universalis as well;
 # modifier_reset_once only on the base game, Anbennar and Meiou and Taxes 3.0; save_compress_threads
-# in the game on the base game, and the saves of Anbennar, Ante Bellum and Meiou and Taxes 3.0 through
-# the game's own extract function in the lab's emulator).
+# in the game on the base game and Meiou and Taxes 3.0, and the saves of Anbennar and Ante Bellum
+# through the game's own extract function in the lab's emulator).
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
@@ -693,5 +731,5 @@ label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
 modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true }
-values = { border_distance_pairs = true, modifier_merge_dense = true }
+values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true }
 
