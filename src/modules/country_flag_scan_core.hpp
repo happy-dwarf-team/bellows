@@ -33,6 +33,14 @@ inline bool HasId(const std::uint16_t* begin, const std::uint16_t* end, std::uin
     return _mm_movemask_epi8(_mm_cmpeq_epi16(v, key)) != 0;
 }
 
+// Verify's length histogram: lengths 0..kLengthBuckets-2 each in their own bucket, longer ones (and a negative
+// length, which a valid vector never has) in the last.
+constexpr std::size_t kLengthBuckets = 128;
+inline std::size_t LengthBucket(std::ptrdiff_t n) noexcept {
+    return n >= 0 && n < static_cast<std::ptrdiff_t>(kLengthBuckets - 1) ? static_cast<std::size_t>(n)
+                                                                          : kLengthBuckets - 1;
+}
+
 // The game's two vectors of a country, read as the game reads them: the flags, then the second vector.
 struct Layout {
     std::size_t flagsBegin = 0;

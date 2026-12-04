@@ -1625,8 +1625,11 @@ invalid tag, a null database, list or country run the game's function.
 
 `"verify"` runs the game's function for every call and compares its answer with the module's for the calls the
 module would answer from `+0x68` (a dynamic name is resolved only once, by the game). `country_flag_scan.tsv`
-gets the counters every 5 s and at exit. `"on"` counts nothing. `country_flag_scan_core.hpp` and its test hold
-the search.
+gets the counters every 5 s and at exit, and `country_flag_scan_lengths.tsv` the verified calls by the length
+of the first vector (0 to 126, then 127 and over) and the game's answer, with the lengths of the second vector.
+Both the game's loop and the module's search cost by length, so those counts times a per-length benchmark of the
+two give the module's net on a save, which no in-game timing of a few nanoseconds a call can show. `"on"` counts
+nothing. `country_flag_scan_core.hpp` and its test hold the search.
 
 ### timed_modifier_skip (simulation, prototype)
 

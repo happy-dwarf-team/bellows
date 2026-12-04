@@ -16,7 +16,7 @@
 //
 // One innermost hook (Anvil 1.28.0): other plugins' hooks of 0xC49DC0 still see every call. "verify" never answers:
 // the game's function runs and its answer is compared with the module's, and country_flag_scan.tsv gets the
-// counters every 5 s. "on" counts nothing: a shared counter would cost more than the search saves.
+// counters every 5 s, country_flag_scan_lengths.tsv the verified calls by vector length. "on" counts nothing: a shared counter would cost more than the search saves.
 #include "modules.hpp"
 #include "../file_write.hpp"
 #include "country_flag_scan_core.hpp"
@@ -45,6 +45,11 @@ std::size_t g_flagId = 0x68, g_dynamicSize = 0x80;
 sb::cfs::Layout g_layout;
 bool g_verifyOnly = false;
 std::wstring* g_dir = nullptr;
+// Verify only: answerable calls by the length of the first vector and the game's answer, and by the length of the
+// second vector (country_flag_scan_lengths.tsv).
+LONG64 g_lengthMiss[sb::cfs::kLengthBuckets] = {};
+LONG64 g_lengthHit[sb::cfs::kLengthBuckets] = {};
+LONG64 g_secondLength[sb::cfs::kLengthBuckets] = {};
 constexpr DWORD kWriteEveryMs = 5000;
 
 template <class T>
@@ -96,6 +101,14 @@ bool SB_CountryFlagVerify(void* trigger, void* scope) {
         InterlockedIncrement64(&s.hits);
         InterlockedIncrement64(&s.verifications);
         if (game != ours) InterlockedIncrement64(&s.mismatches);
+        // The lengths the search read: the cost of the game's loop and of the module's search depend on them, so
+        // these counts times a per-length benchmark give the module's net on a save.
+        const auto len = [country](std::size_t b, std::size_t e) {
+            return At<const std::uint16_t*>(country, e) - At<const std::uint16_t*>(country, b);
+        };
+        const std::size_t first = sb::cfs::LengthBucket(len(g_layout.flagsBegin, g_layout.flagsEnd));
+        InterlockedIncrement64(game ? &g_lengthHit[first] : &g_lengthMiss[first]);
+        InterlockedIncrement64(&g_secondLength[sb::cfs::LengthBucket(len(g_layout.secondBegin, g_layout.secondEnd))]);
     } else {
         InterlockedIncrement64(&s.skips);
     }
@@ -109,6 +122,15 @@ void WriteFile() {
         out << "calls\tanswerable\tverifications\tmismatches\tleft_to_game\n"
             << s.requests << "\t" << s.hits << "\t" << s.verifications << "\t" << s.mismatches << "\t" << s.skips << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\country_flag_scan.tsv", out.str());
+        std::ostringstream lengths;
+        lengths << "length\tfirst_miss\tfirst_hit\tsecond\n";
+        for (std::size_t i = 0; i < sb::cfs::kLengthBuckets; ++i) {
+            const LONG64 miss = g_lengthMiss[i], hit = g_lengthHit[i], second = g_secondLength[i];
+            if (miss == 0 && hit == 0 && second == 0) continue;
+            lengths << i << (i + 1 == sb::cfs::kLengthBuckets ? "+" : "") << "\t" << miss << "\t" << hit << "\t" << second
+                    << "\n";
+        }
+        sb::ReplaceFileWith(*g_dir + L"\\country_flag_scan_lengths.tsv", lengths.str());
     } catch (...) {
     }
 }
