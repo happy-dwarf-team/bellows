@@ -5375,3 +5375,125 @@ size = 1247
 rva = 0x1532BE0
 sha256 = "F97FEBD63A28878501F3C4C275747F3B7F5FCE624BD4708A78A73F75EDA52B66"
 size = 1247
+
+# --- d3d9_state_dedup -------------------------------------------------------------------------
+
+[symbol.d3d9_set_index_buffer]
+memory = "code"
+signature = "void (void* context, void* buffer)"
+note = "0x16D70D0: the renderer's index buffer call (through its function table). For a non-null buffer: SetIndices (device vtable +0x340) of the buffer's native (+0x0) on the device of the master context (*context, +0x8), then the master's field +0x104 from the buffer's +0x8. The whole function"
+
+[symbol.d3d9_set_index_buffer.build."eu4-1.37.5-steam-win64"]
+rva = 0x16D70D0
+sha256 = "339C45C72E4E5292AB908F2F1C95C97BCD38C506C813CA31CD2AB833FA00F8A7"
+size = 57
+
+[symbol.d3d9_set_index_buffer.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16C0F20
+sha256 = "339C45C72E4E5292AB908F2F1C95C97BCD38C506C813CA31CD2AB833FA00F8A7"
+size = 57
+
+[symbol.d3d9_set_index_buffer.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16C0F20
+sha256 = "339C45C72E4E5292AB908F2F1C95C97BCD38C506C813CA31CD2AB833FA00F8A7"
+size = 57
+
+[symbol.d3d9_set_vertex_buffers]
+memory = "code"
+signature = "void (void* context, unsigned int count, void** buffers, unsigned int first_slot, const unsigned int* offsets, const unsigned int* strides)"
+note = "0x16D6890: the renderer's vertex buffer call. For each non-null buffer with a non-null native (+0x0): SetStreamSource (vtable +0x320) of slot first_slot + i with offsets[i] (0 without the array) and strides[i] (the buffer's +0x8 without the array); for slot 0 also the master's field +0x100 from the buffer's +0xC. The whole function"
+
+[symbol.d3d9_set_vertex_buffers.build."eu4-1.37.5-steam-win64"]
+rva = 0x16D6890
+sha256 = "528EF63DE47C5C3BAC4E561C5371AFE84EB223E6D64200E2FB6B66180DCB50C9"
+size = 226
+
+[symbol.d3d9_set_vertex_buffers.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16C06E0
+sha256 = "528EF63DE47C5C3BAC4E561C5371AFE84EB223E6D64200E2FB6B66180DCB50C9"
+size = 226
+
+[symbol.d3d9_set_vertex_buffers.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16C06E0
+sha256 = "528EF63DE47C5C3BAC4E561C5371AFE84EB223E6D64200E2FB6B66180DCB50C9"
+size = 226
+
+[symbol.d3d9_set_constant_buffer]
+memory = "code"
+signature = "void (void* context, void* buffer, int stages, unsigned int unused, unsigned int first_register, int count)"
+note = "0x16D71B0: the renderer's shader constant call. For a non-null buffer: registers = (count + 3) / 4 (signed), or (buffer's float count +0x0, plus 3) >> 2 when count is -1; SetPixelShaderConstantF (vtable +0x368) for stage bit 1 and SetVertexShaderConstantF (+0x2F0) for bit 2, from first_register with the buffer's floats (+0x8). The fourth argument is not read. The whole function"
+
+[symbol.d3d9_set_constant_buffer.build."eu4-1.37.5-steam-win64"]
+rva = 0x16D71B0
+sha256 = "28AA7E1694E56DD1E72A82A53A4AF54C19C8A46F0190C73967720E8F76F373AC"
+size = 154
+
+[symbol.d3d9_set_constant_buffer.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16C1000
+sha256 = "28AA7E1694E56DD1E72A82A53A4AF54C19C8A46F0190C73967720E8F76F373AC"
+size = 154
+
+[symbol.d3d9_set_constant_buffer.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16C1000
+sha256 = "28AA7E1694E56DD1E72A82A53A4AF54C19C8A46F0190C73967720E8F76F373AC"
+size = 154
+
+[symbol.d3d9_set_textures]
+memory = "code"
+signature = "void (void* context, unsigned int count, void** textures, int stages, unsigned int first_stage, void** samplers)"
+note = "0x16D8560: the renderer's texture call. Per entry the stage is first_stage + i, or the sampler's +0x8 with a sampler; a null texture is the master's default (+0xF8). Pixel stages (bit 1): with a sampler other than the master's cached one (+0x140, 8 bytes a stage) 0x16D8360 sets texture and sampler states and the cache takes it; otherwise SetTexture (vtable +0x208) of the native (+0x0) and SetSamplerState (+0x228) sRGB (11) from the texture's byte +0x8. Vertex stages (bit 2, stage + 257): SetTexture, sRGB, and with a sampler the states 1, 2, 5, 7, 6, 8, 10 from its +0x14, +0x18, +0x20, +0x1C, +0x24, +0xC, +0x10. The whole function"
+
+[symbol.d3d9_set_textures.build."eu4-1.37.5-steam-win64"]
+rva = 0x16D8560
+sha256 = "0480DADD6024B07486E6F582FA9EB3EC45C9867E10B9A9B244E2CEF9D3409815"
+size = 699
+
+[symbol.d3d9_set_textures.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16C23B0
+sha256 = "0480DADD6024B07486E6F582FA9EB3EC45C9867E10B9A9B244E2CEF9D3409815"
+size = 699
+
+[symbol.d3d9_set_textures.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16C23B0
+sha256 = "0480DADD6024B07486E6F582FA9EB3EC45C9867E10B9A9B244E2CEF9D3409815"
+size = 699
+
+[symbol.d3d9_present]
+memory = "code"
+signature = "bool (void* master)"
+note = "0x16D4DB0: the renderer's Present: the device's Present (vtable +0x88) of the master context's device (+0x8). The whole function"
+
+[symbol.d3d9_present.build."eu4-1.37.5-steam-win64"]
+rva = 0x16D4DB0
+sha256 = "2C6AD9D3427674C06B1BEB3D0B3BA512E667749A636EA18B80B7A9D167439BDD"
+size = 80
+
+[symbol.d3d9_present.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16BEC00
+sha256 = "2C6AD9D3427674C06B1BEB3D0B3BA512E667749A636EA18B80B7A9D167439BDD"
+size = 80
+
+[symbol.d3d9_present.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16BEC00
+sha256 = "2C6AD9D3427674C06B1BEB3D0B3BA512E667749A636EA18B80B7A9D167439BDD"
+size = 80
+
+[symbol.d3d9_reset]
+memory = "code"
+signature = "bool (void* master)"
+note = "0x16D4A40: the renderer's Reset: the device's Reset (vtable +0x80), then the master's caches cleared (+0x100, +0x108, +0x110..+0x130, the sampler cache +0x140..+0x1BF) and its default rasterizer, depth and blend states set again. The whole function"
+
+[symbol.d3d9_reset.build."eu4-1.37.5-steam-win64"]
+rva = 0x16D4A40
+sha256 = "A5413B67B27E64601EC9F34C4947C70BB25B8B48EF466FA617BAB816CABEAE16"
+size = 212
+
+[symbol.d3d9_reset.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16BE890
+sha256 = "A5413B67B27E64601EC9F34C4947C70BB25B8B48EF466FA617BAB816CABEAE16"
+size = 212
+
+[symbol.d3d9_reset.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16BE890
+sha256 = "A5413B67B27E64601EC9F34C4947C70BB25B8B48EF466FA617BAB816CABEAE16"
+size = 212

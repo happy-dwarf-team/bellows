@@ -378,6 +378,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "d3d9_state_dedup"
+name = "Render state reuse"
+description = "Prototype: skips the renderer's D3D9 state calls that set what the device already holds. Same picture."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "knowledge_index"
 name = "Knowledge refresh index"
 description = "Prototype: the daily knowledge refresh reads cores, claims and culture from indexes, not every province."

@@ -549,6 +549,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.d3d9_state_dedup_check]
+type = "bool"
+default = false
+label = "Check: Render state reuse"
+description = "Skips nothing: runs every call and compares what it would skip with the device's state. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.ets_lookup_check]
 type = "bool"
 default = false

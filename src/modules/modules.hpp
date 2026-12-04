@@ -64,6 +64,8 @@ bool InstallFleetReach(anvil::Host& host, Mode mode);  // prototype, off by defa
 void ReportFleetReach();  // at exit: fleet_reach.tsv once more
 bool InstallFavorsScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportFavorsScan();  // at exit: favors_scan.tsv once more
+bool InstallD3d9StateDedup(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportD3d9StateDedup();  // at exit: d3d9_state_dedup.tsv once more
 bool InstallTradePowerSkip(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportTradePowerSkip();  // at exit: trade_power_skip.tsv once more
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used

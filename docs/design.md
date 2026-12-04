@@ -1962,6 +1962,40 @@ item nobody should hold) is a mismatch. `province_view_leak.tsv` every 5 s: call
 took, items left, checks and mismatches. The module changes no game state the simulation reads: the items belong to
 the interface, and the repeatability pair with the view open for 60 days compares days, random draws and commands.
 
+### d3d9_state_dedup (rendering, prototype)
+
+The renderer sets the D3D9 device's state through wrappers it calls through a function table: index buffer
+`0x16D70D0`, vertex buffers `0x16D6890`, shader constants `0x16D71B0` and textures `0x16D8560`. Each call makes its
+device calls whether the device already holds the value or not: about 28,000 wrapper calls a paused frame on the base
+game, 1.70 ms of a 19 ms frame inclusive (a lab probe, about 8.6 ns of it per call). The shader wrapper `0x16D5E00`
+already skips a repeated shader and is not hooked.
+
+The module hooks the four wrappers and keeps a shadow of the values they applied: the bound index buffer, each
+stream's buffer, offset and stride, each sampler stage's texture and the sampler states the texture wrapper sets
+(sRGB on pixel stages 0–15; sRGB and seven states on vertex stages 257–260), and a copy of the vertex and pixel float
+constants with a bit per register. A wrapper call whose every device call sets a value the shadow already holds is
+skipped; the wrapper's own writes are still made (the index field `+0x104` and slot 0's vertex field `+0x100` of the
+master context). Any other call runs the game's wrapper and the shadow takes what it set. Constants are compared by
+content, never by pointer. A pixel stage whose sampler changes takes the game's own texture-and-sampler path
+`0x16D8360`; the module runs that call as it is and forgets the stages it names. The shadow is cleared before every
+Present `0x16D4DB0` and around Reset `0x16D4A40`, so it never spans two frames, and when the master context's device
+changes.
+
+Why the shadow stays right: the device holds a reference to every bound buffer and texture, so an address in the shadow
+cannot be freed and reused while it is bound; no other code of the renderer's D3D9 backend calls `SetIndices`,
+`SetStreamSource`, `SetTexture` or the constant setters (a scan of `0x16C0000`–`0x16F0000`); the device is created
+without `D3DCREATE_PUREDEVICE` (`0x16D8ED0` passes 0x44), so its `Get*` calls answer. The check below is what shows it
+in the game. Calls from a second thread, or a Present or Reset on another thread than the state calls, turn the module
+off for the session.
+
+"on" checks every 256th skip against the device's own state (the device's getters of the index and vertex buffers, textures,
+sampler states and shader constants); a difference puts every call back to the
+game for the session and logs once. The check (`d3d9_state_dedup_check`) skips nothing: it runs every call and checks
+every call "on" would skip. `d3d9_state_dedup.tsv` every 5 s, one row per wrapper: calls, calls the shadow covered,
+skipped, checked, mismatches, device calls and how many of them repeated the shadow (the share a per-call dedup could
+reach), then frames, resets, calls left to the game, calls from another thread and whether the module stopped. The
+counters are plain adds on the render thread. The module changes nothing the simulation reads.
+
 ### save_compress (saving)
 
 On by default since 0.18.0 (`save_compress_threads` on in the Default profile since 3.0.0). With `compress_autosave = yes` (and for every other compressed
