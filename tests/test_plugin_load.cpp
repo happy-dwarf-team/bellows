@@ -182,6 +182,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"knowledge_index", CFG_KNOWLEDGE_INDEX_CHECK},
     {"save_compress", CFG_SAVE_COMPRESS_CHECK},
     {"transfer_skip", CFG_TRANSFER_SKIP_CHECK},
+    {"save_checksum", CFG_SAVE_CHECKSUM_CHECK},
     {"variable_write", CFG_VARIABLE_WRITE_CHECK},
     {"history_add", CFG_HISTORY_ADD_CHECK},
     {"fixed_read", CFG_FIXED_READ_CHECK},
@@ -680,7 +681,7 @@ int main(int argc, char** argv) {
                              ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=on, loc_index=on, range_profile=" + diag +
                              ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag + ", province_view_leak=on" +
                              ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, month_loops=on, modifier_reset_once=on, reform_validate=on, province_flag_index=on, is_number=on, province_modifier_heap=" + std::string(g_scenario == "refuse" ? "off" : "on") + ", variable_read=on, ets_lookup=on, country_flag_scan=on, timed_modifier_skip=on, fleet_reach=on, parfor_tasks=on, knowledge_index=on, save_compress=on, "
-                             "transfer_skip=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
+                             "transfer_skip=on, save_checksum=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", stat_probe=" + diag + ", parfor_probe=" + diag +
@@ -689,7 +690,7 @@ int main(int argc, char** argv) {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
         // The code asks for exactly plugin.toml's modules (46), each once.
-        assert(g_manifestModules.size() == 46 && g_moduleCalls.size() == 46);
+        assert(g_manifestModules.size() == 47 && g_moduleCalls.size() == 47);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));

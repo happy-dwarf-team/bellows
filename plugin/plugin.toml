@@ -368,6 +368,14 @@ group = "Saving"
 affects_gameplay = false
 
 [[modules]]
+id = "save_checksum"
+name = "Save checksum"
+description = "Prototype: computes a save's checksum on several threads when saving and loading. Same value."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "diagnostics"
 name = "Diagnostics"
 description = "Lab tools: timing profiles and checks against the game's own code. Slower; for testing Bellows."
