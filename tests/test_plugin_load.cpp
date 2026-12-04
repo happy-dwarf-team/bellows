@@ -174,6 +174,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"modifier_reset_once", CFG_MODIFIER_RESET_ONCE_CHECK},
     {"reform_validate", CFG_REFORM_VALIDATE_CHECK},
     {"govname_select", CFG_GOVNAME_SELECT_CHECK},
+    {"trigger_switch_cache", CFG_TRIGGER_SWITCH_CACHE_CHECK},
     {"parfor_tasks", CFG_PARFOR_TASKS_CHECK},
     {"parfor_pool", CFG_PARFOR_POOL_CHECK},
     {"province_flag_index", CFG_PROVINCE_FLAG_INDEX_CHECK},
@@ -682,7 +683,7 @@ int main(int argc, char** argv) {
     const std::string rest = ", metascript_subst=off, metascript_blocks=on, attr_cache=" + std::string(modules ? "on" : "verify") +
                              ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=on, loc_index=on, range_profile=" + diag +
                              ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag + ", province_view_leak=on" +
-                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, month_loops=on, modifier_reset_once=on, reform_validate=on, govname_select=on, province_flag_index=on, is_number=on, province_modifier_heap=" + std::string(g_scenario == "refuse" ? "off" : "on") + ", variable_read=on, ets_lookup=on, country_flag_scan=on, timed_modifier_skip=on, fleet_reach=on, parfor_tasks=on, parfor_pool=on, knowledge_index=on, save_compress=on, "
+                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, month_loops=on, modifier_reset_once=on, reform_validate=on, govname_select=on, trigger_switch_cache=on, province_flag_index=on, is_number=on, province_modifier_heap=" + std::string(g_scenario == "refuse" ? "off" : "on") + ", variable_read=on, ets_lookup=on, country_flag_scan=on, timed_modifier_skip=on, fleet_reach=on, parfor_tasks=on, parfor_pool=on, knowledge_index=on, save_compress=on, "
                              "transfer_skip=on, save_checksum=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
@@ -691,8 +692,8 @@ int main(int argc, char** argv) {
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (49), each once.
-        assert(g_manifestModules.size() == 49 && g_moduleCalls.size() == 49);
+        // The code asks for exactly plugin.toml's modules (50), each once.
+        assert(g_manifestModules.size() == 50 && g_moduleCalls.size() == 50);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));

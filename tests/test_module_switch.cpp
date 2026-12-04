@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 49 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 50 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -176,7 +176,7 @@ int main() {
                                           "fixed_read",     "relation_month",      "province_flag_index",
                                           "variable_read",  "knowledge_index", "text_lexer",
                                           "variable_write", "ets_lookup", "province_view_leak",
-                                          "modifier_reset_once", "reform_validate", "is_number",
+                                          "modifier_reset_once", "reform_validate", "trigger_switch_cache", "is_number",
                                           "country_flag_scan", "month_loops", "province_modifier_heap",
                                           "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum",
                                           "parfor_pool", "govname_select"};

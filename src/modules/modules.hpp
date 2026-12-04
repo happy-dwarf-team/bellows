@@ -68,6 +68,8 @@ bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by d
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallGovnameSelect(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallTriggerSwitchCache(anvil::Host& host, Mode mode);  // prototype, off by default
+void NoteTriggerSwitchCacheSession() noexcept;  // from anvil-game's session event: the kept objects are freed
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by default
