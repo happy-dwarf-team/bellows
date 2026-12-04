@@ -74,6 +74,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"country_flag_scan report", sb::ReportCountryFlagScan},
         {"timed_modifier_skip report", sb::ReportTimedModifierSkip},
         {"fleet_reach report", sb::ReportFleetReach},
+        {"favors_scan report", sb::ReportFavorsScan},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -209,6 +210,8 @@ struct Bellows : anvil::Plugin {
             Feature("parfor_tasks", sb::InstallParforTasks, &cfg::parfor_tasks_check),
             // prototype, off by default: hooks the entries of 0x1798A0 and 0x179E90; its own worker threads.
             Feature("parfor_pool", sb::InstallParforPool, &cfg::parfor_pool_check),
+            // prototype, off by default: an innermost hook of 0x2F99E0 and a hook of its loop 0x77EE90.
+            Feature("favors_scan", sb::InstallFavorsScan, &cfg::favors_scan_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),

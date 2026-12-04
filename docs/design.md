@@ -1752,6 +1752,40 @@ claimed items. The check counts each index's runs (`"verify"` every loop,
 `parfor_pool.tsv` and `parfor_pool_sites.tsv` (per call site: calls, inline
 and pooled, items, chunks, chunks run by workers, ns per item) every 5 s.
 
+### favors_scan (simulation, prototype)
+
+Off by default. Once a month the game runs `0x2F99E0` for every country in a
+parallel loop (`0x77EE90`, called only by the monthly update `0x75D690`; its
+body only calls `0x2F99E0`). For a live country (self) the function walks
+the game state's whole country list (+0x1D08, count +0x1D14), tests each
+country for being live (tag valid, type not 7, id not the rebels', pirates'
+or natives', owned provinces not 0), and for each live other one scans
+self's war list (+0x1548) and rival list (+0x2248, a linked list) before it
+writes favors (+0x20) of other's status row toward self (+0x1510, 0x48 bytes
+per id): 0 for self, a country at war with self or a rival, else the row plus
+self's gain toward other (+0x9980) in 32 bits, clamped to 0..100,000. That is
+countries × (countries + wars + rivals) every month, on the workers.
+
+Every call of the loop writes only favors fields, so which countries are
+live, their ids, lists and gains are the same for the whole loop. The module
+hooks the loop: before it starts, the main thread lists the live countries
+(pointer and id, in the game state's order); a list with an id outside
+0..8191 is not made, and then the loop is the game's. The innermost hook of
+`0x2F99E0` does, with a list, the game's tests on self, marks self's wars and
+rivals in two thread-local bit tables, walks only the listed countries with
+one bit test each for war and rival, writes what the game would, and clears
+the bits again. A call outside the loop runs the game's function.
+
+The check computes every value the module would write, runs the game's
+function, and compares each row the game wrote with it. `"verify"` checks
+every call, `"on"` every 64th; after a difference the module leaves every
+call to the game for good and logs once. `favors_scan.tsv` every 5 s: calls,
+calls the module did, calls outside the loop, calls checked, differing rows,
+calls left to the game, loops left to the game. The unit test runs the
+module's walk against the game's loop written out from `0x2F99E0`, on random
+worlds with dead and special countries, shared ids, out-of-range war entries
+and gains that wrap.
+
 ### knowledge_index (simulation, prototype)
 
 The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
