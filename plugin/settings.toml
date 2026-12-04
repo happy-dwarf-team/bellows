@@ -752,11 +752,12 @@ modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_sca
 values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true }
 
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default plus the
-# modules for its script variables and province flags.
+# modules for its script variables and province flags, and timed_modifier_skip for its many timed
+# province modifiers (Default leaves it out: no "not slower" verdict on the base game yet).
 [profile.mt3]
 label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true, timed_modifier_skip = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true }
 
