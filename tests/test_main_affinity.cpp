@@ -18,7 +18,17 @@ namespace {
 std::vector<ma::Cpu> Hybrid(int performance, int efficiency) {
     std::vector<ma::Cpu> cpus;
     for (int i = 0; i < performance + efficiency; ++i) {
-        cpus.push_back({static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i < performance ? 1 : 0)});
+        cpus.push_back({static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i < performance ? 1 : 0), 36 * 1024});
+    }
+    return cpus;
+}
+
+// Two dies of `perDie` CPUs each, one efficiency class: die 0's last-level cache `first` KB, die 1's `second` KB (an
+// AMD part with a stacked-cache die is 96 MB and 32 MB).
+std::vector<ma::Cpu> TwoDies(int perDie, std::uint32_t first, std::uint32_t second) {
+    std::vector<ma::Cpu> cpus;
+    for (int i = 0; i < 2 * perDie; ++i) {
+        cpus.push_back({static_cast<std::uint8_t>(i), 0, i < perDie ? first : second});
     }
     return cpus;
 }
@@ -42,7 +52,7 @@ std::vector<ma::Cpu> ThisMachine() {
     for (ULONG at = 0; at < length;) {
         const auto* info = reinterpret_cast<const SYSTEM_CPU_SET_INFORMATION*>(buffer.get() + at);
         if (info->Type == CpuSetInformation && info->CpuSet.Group == 0) {
-            cpus.push_back({info->CpuSet.LogicalProcessorIndex, info->CpuSet.EfficiencyClass});
+            cpus.push_back({info->CpuSet.LogicalProcessorIndex, info->CpuSet.EfficiencyClass, 0});
         }
         at += info->Size;
     }
@@ -84,6 +94,35 @@ int main() {
     // Symmetric 8 cores / 16 threads: one class, CPU 8 as the game.
     ma::Choice sym = ma::Pick(Range(0, 15), Hybrid(16, 0));
     assert(sym.oneClass && sym.chosen == (std::uint64_t{1} << 8) && sym.chosen == sym.game);
+
+    // Two dies, the first with the larger cache (16 cores / 32 CPUs, 96 MB + 32 MB): the whole machine gives the game
+    // CPU 16 (the second die), the module CPU 8 (the game's rule over the first die's 16 CPUs).
+    const std::vector<ma::Cpu> stacked = TwoDies(16, 96 * 1024, 32 * 1024);
+    ma::Choice big = ma::Pick(Range(0, 31), stacked);
+    assert(big.oneClass && big.largestCache && big.cacheMask == Range(0, 15));
+    assert(big.game == (std::uint64_t{1} << 16) && big.chosen == (std::uint64_t{1} << 8));
+    // 12 cores / 24 CPUs: the game CPU 12 (the second die), the module CPU 6.
+    ma::Choice big12 = ma::Pick(Range(0, 23), TwoDies(12, 96 * 1024, 32 * 1024));
+    assert(big12.game == (std::uint64_t{1} << 12) && big12.chosen == (std::uint64_t{1} << 6));
+    // The larger cache on the second die: its CPUs.
+    ma::Choice second = ma::Pick(Range(0, 31), TwoDies(16, 32 * 1024, 96 * 1024));
+    assert(second.largestCache && second.chosen == (std::uint64_t{1} << 24));
+    // A mask on one die only, or one die's CPU plus nothing else: unchanged.
+    for (const std::uint64_t mask : {Range(0, 15), Range(16, 31), Range(1, 7), 0xFEull}) {
+        const ma::Choice c = ma::Pick(mask, stacked);
+        assert(!c.largestCache && c.chosen == c.game);
+    }
+    // Two dies of one size (no stacked cache): unchanged, as is an unknown size.
+    ma::Choice equal = ma::Pick(Range(0, 31), TwoDies(16, 32 * 1024, 32 * 1024));
+    assert(!equal.largestCache && equal.chosen == equal.game);
+    ma::Choice unknown = ma::Pick(Range(0, 31), TwoDies(16, 96 * 1024, 0));
+    assert(!unknown.largestCache && unknown.chosen == unknown.game);
+    // A mask with one CPU of the large die and the small die: that CPU.
+    ma::Choice one = ma::Pick(Range(15, 31), stacked);
+    assert(one.largestCache && one.chosen == (std::uint64_t{1} << 15));
+    // Hybrid first, cache second: the lab's CPU has one cache, so the top class alone decides.
+    ma::Choice hyb = ma::Pick(Range(0, 31), Hybrid(16, 16));
+    assert(!hyb.largestCache && hyb.chosen == (std::uint64_t{1} << 8));
 
     // Incomplete information keeps the game's pick: no list, or a CPU of the mask that is not listed.
     assert(ma::Pick(Range(0, 31), {}).chosen == ma::GameRule(Range(0, 31)));
