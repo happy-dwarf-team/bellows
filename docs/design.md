@@ -2668,6 +2668,19 @@ every unit's list with a linear scan per entry, 44,000 compared entries a
 call), which `modifier_merge` targets. The port table was put at 0.5% of the run
 from averages; month by month it is far more on the 1821 save (see `port_table`).
 
+Six functions the ticks call many times are also timed per call, per day
+class and per thread (the thread that runs the daily tick, and the others), as
+rows `<rva> main` and `<rva> workers` of `monthly_probe_days.tsv`: a
+province's modifier recalculation `0x9F9500`, with the fill of its modifier
+object `0x960330` (the rest of the call is the object's reset) and the fill's
+buildings slot `0x95DCC0`, the government reform attribute
+test `0x7A6020`, the same-federation test `0x373DC0` and a region's seasonal
+interval test `0xA5AB80`. Each call pays two `QueryPerformanceCounter` reads;
+the row `qpc_pair_ns` gives what a pair costs, measured once at the start, so
+the time of a short function can be read without it. The merge hook above and
+the inner parts run inside `0x9F9500` too, so its row includes their
+observation.
+
 ### province_loop_probe (diagnostic, simulation)
 
 Off by default. How much of a day the script loops over provinces spend on

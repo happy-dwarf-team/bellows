@@ -140,7 +140,10 @@ int DayClassOf(std::int32_t raw) noexcept {
     return rest == kMonths[month] - 1 ? 2 : 0;
 }
 
+volatile LONG g_mainTid = 0;  // the thread of the daily tick, for the function parts below
+
 void DayDetour(void* state) {
+    InterlockedExchange(&g_mainTid, static_cast<LONG>(GetCurrentThreadId()));
     const unsigned char* root = *g_rootGlobal;
     InterlockedExchange(&g_dayClass, root != nullptr ? DayClassOf(sb::Read<std::int32_t>(root, g_rootDate)) : 0);
     g_dayNext(state);
@@ -177,6 +180,52 @@ SB_DAY_PART(p358ee0, country_day_358ee0, "0x358EE0", (void* a), (a))
 SB_DAY_PART(p3288b0, country_day_3288b0, "0x3288B0", (void* a, void* b), (a, b))
 SB_DAY_PART(modifiers, country_modifiers, "country modifiers 0x93D130", (void* a), (a))
 #undef SB_DAY_PART
+
+// Function parts: functions the ticks call many times (some also from the pool's threads), timed per call and
+// split by thread: the main thread (the one that runs the daily tick) and the others. Each call pays two
+// QueryPerformanceCounter reads; qpc_pair_ns in monthly_probe_days.tsv is what such a pair costs on this machine.
+#define SB_FN_PART(id, symbol, label, ret, params, args)                                  \
+    DayPart g_part_##id##_main{label " main"};                                           \
+    DayPart g_part_##id##_work{label " workers"};                                        \
+    anvil::HookOf<sym::symbol> g_partHook_##id;                                           \
+    ret (*g_partNext_##id) params = nullptr;                                              \
+    ret PartDetour_##id params {                                                          \
+        const LONG64 start = sb::Ticks();                                                 \
+        const ret answer = g_partNext_##id args;                                          \
+        const LONG64 t = sb::Ticks() - start;                                             \
+        (static_cast<LONG>(GetCurrentThreadId()) == g_mainTid ? g_part_##id##_main         \
+                                                              : g_part_##id##_work).Add(t); \
+        return answer;                                                                    \
+    }
+SB_FN_PART(f7a6020, reform_attribute_test, "0x7A6020", bool,
+           (void* a, std::uint64_t b, std::uint64_t c, std::uint64_t d), (a, b, c, d))
+SB_FN_PART(f373dc0, same_federation_test, "0x373DC0", bool,
+           (void* a, std::uint64_t b, std::uint64_t c, std::uint64_t d), (a, b, c, d))
+SB_FN_PART(fa5ab80, region_season_test, "0xA5AB80", bool,
+           (void* a, const void* b, std::uint64_t c, std::uint64_t d), (a, b, c, d))
+#undef SB_FN_PART
+
+// The same split for functions that return nothing: a province's modifier recalculation 0x9F9500, the fill of its
+// modifier object 0x960330 (the rest of 0x9F9500 is the object's reset) and the fill's buildings slot 0x95DCC0.
+#define SB_VOID_PART(id, symbol, label)                                                  \
+    DayPart g_part_##id##_main{label " main"};                                           \
+    DayPart g_part_##id##_work{label " workers"};                                        \
+    anvil::HookOf<sym::symbol> g_partHook_##id;                                           \
+    void (*g_partNext_##id)(void*) = nullptr;                                             \
+    void PartDetour_##id(void* a) {                                                       \
+        const LONG64 start = sb::Ticks();                                                 \
+        g_partNext_##id(a);                                                               \
+        const LONG64 t = sb::Ticks() - start;                                             \
+        (static_cast<LONG>(GetCurrentThreadId()) == g_mainTid ? g_part_##id##_main         \
+                                                              : g_part_##id##_work).Add(t); \
+    }
+SB_VOID_PART(f9f9500, province_calculate_modifier, "0x9F9500")
+SB_VOID_PART(f960330, province_modifiers_fill, "0x960330")
+SB_VOID_PART(f95dcc0, province_building_slot, "0x95DCC0")
+#undef SB_VOID_PART
+
+// The cost of one pair of QPC reads (ns), measured once at install.
+double g_qpcPairNs = 0;
 
 // 0x327DC0 is the modifier calculation (country.cpp, named in the game's own log line): its second argument is
 // the caller's source file. Per call site (return address) and day class: calls, time, and that file.
@@ -298,7 +347,11 @@ std::string FileName(LONG rva) {
     return name;
 }
 DayPart* const kDayParts[] = {&g_part_country, &g_part_armies, &g_part_p93fe30, &g_part_p327dc0, &g_part_fleets,
-                              &g_part_p18e7f0, &g_part_p37c730, &g_part_p358ee0, &g_part_p3288b0, &g_part_modifiers};
+                              &g_part_p18e7f0, &g_part_p37c730, &g_part_p358ee0, &g_part_p3288b0, &g_part_modifiers,
+                              &g_part_f9f9500_main, &g_part_f9f9500_work, &g_part_f960330_main,
+                              &g_part_f960330_work, &g_part_f95dcc0_main, &g_part_f95dcc0_work, &g_part_f7a6020_main,
+                              &g_part_f7a6020_work, &g_part_f373dc0_main, &g_part_f373dc0_work,
+                              &g_part_fa5ab80_main, &g_part_fa5ab80_work};
 
 // Modifier merges: per context and destination/source density, and per call site (return address).
 struct MergeCell {
@@ -556,6 +609,7 @@ void WriteFiles() {
                     << d.calls[1] << "\t" << d.ticks[1] * ms << "\t" << d.calls[2] << "\t" << d.ticks[2] * ms << "\n";
             }
             out << "site_overflow\t" << g_modSiteOverflow << "\t\t\t\t\t\n";
+            out << "qpc_pair_ns\t" << g_qpcPairNs << "\t\t\t\t\t\n";
         });
         Replace(L"monthly_probe_recalc.tsv", [](std::ostream& out, double ms) {
             out << "fn\tsite\tfile\targ\tconvention\tclass\tcalls\tms\trepeats\n";
@@ -685,7 +739,23 @@ bool InstallMonthlyProbe(anvil::Host& host, Mode mode) {
     SB_HOOK_PART(p358ee0, country_day_358ee0)
     SB_HOOK_PART(p3288b0, country_day_3288b0)
     SB_HOOK_PART(modifiers, country_modifiers)
+    SB_HOOK_PART(f9f9500, province_calculate_modifier)
+    SB_HOOK_PART(f960330, province_modifiers_fill)
+    SB_HOOK_PART(f95dcc0, province_building_slot)
+    SB_HOOK_PART(f7a6020, reform_attribute_test)
+    SB_HOOK_PART(f373dc0, same_federation_test)
+    SB_HOOK_PART(fa5ab80, region_season_test)
 #undef SB_HOOK_PART
+    {
+        constexpr int kPairs = 100000;
+        volatile LONG64 sink = 0;
+        const LONG64 begin = sb::Ticks();
+        for (int i = 0; i < kPairs; ++i) {
+            const LONG64 a = sb::Ticks();
+            sink = sink + (sb::Ticks() - a);
+        }
+        g_qpcPairNs = sb::TicksToMs(sb::Ticks() - begin) * 1e6 / kPairs;
+    }
     g_monthly = g_monthlyHook.next_pointer();
     g_country = g_countryHook.next_pointer();
     g_province = g_provinceHook.next_pointer();
