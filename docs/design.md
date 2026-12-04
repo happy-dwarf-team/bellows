@@ -1608,6 +1608,9 @@ the search.
 
 ### timed_modifier_skip (simulation, prototype)
 
+Off by default; on in the `mt3` profile (Meiou and Taxes 3.0), where the walk is largest. Default leaves it out:
+the lab's base-game series gave no verdict ([measurements](measurements.md)).
+
 `0x9F6FD0` runs once a day for every province, from the province's daily update `0x9F52E0` on the main thread (its
 one caller). It walks the province's vector of timed-modifier pointers (`+0x2F0..+0x2F8`) from the back and removes
 an entry iff today (game state `+0x1DD0`) is after the entry's end date (`+0x44`, hours) **and** that date's year is
