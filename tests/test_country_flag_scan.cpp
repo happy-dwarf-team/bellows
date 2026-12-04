@@ -104,6 +104,14 @@ int main() {
     country.flags[1] = flags;  // empty, not null
     assert(!sb::cfs::CountryHasFlag(c, layout, 1) && sb::cfs::CountryHasFlag(c, layout, 500));
 
+    // Verify's length histogram: every length below the last bucket is its own, the rest share the last.
+    for (std::ptrdiff_t n = 0; n < static_cast<std::ptrdiff_t>(sb::cfs::kLengthBuckets - 1); ++n) {
+        assert(sb::cfs::LengthBucket(n) == static_cast<std::size_t>(n));
+    }
+    assert(sb::cfs::LengthBucket(sb::cfs::kLengthBuckets - 1) == sb::cfs::kLengthBuckets - 1);
+    assert(sb::cfs::LengthBucket(100000) == sb::cfs::kLengthBuckets - 1);
+    assert(sb::cfs::LengthBucket(-1) == sb::cfs::kLengthBuckets - 1);
+
     std::printf("country_flag_scan ok (%zu checks, %zu hits)\n", checks, hits);
     return 0;
 }
