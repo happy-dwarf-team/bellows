@@ -179,7 +179,7 @@ int main() {
                                           "modifier_reset_once", "reform_validate", "is_number",
                                           "country_flag_scan", "month_loops", "province_modifier_heap",
                                           "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum"};
-    assert(checks.size() == 19 + since2.size());
+    assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
     // Each module but Diagnostics and the modules new since 2.0 was a mode setting of 1.x (verifypath_session

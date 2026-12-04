@@ -528,6 +528,35 @@ this module, year 1720 at speed 5 through Tongs; lab `docs/bellows-frame-pacing.
   This series is from 0.12–0.14, when the module was off by default for that
   median cost; it is on by default since 0.15 (see above).
 
+#### The outer cadence (`frame_pacing_outer_fps`, since 3.0, off by default)
+
+At speed 5 one outer frame (`0x14C25A0` with `outer` = 1, from `0x8137C0`)
+runs one game day: the day is posted by `0x757AD0` inside the frame, and the
+frame then refreshes the HUD and draws. With `frame_pacing_outer_fps` above 0,
+an outer frame skips the screen and the HUD while nobody uses the game: the
+render (`0x8183B0`), the alerts (`0xDF5860`), the top bar (`0x1435530`), the
+outliner (`0x128CD30`) and the membership buttons (`0x80C9F0`) return at once.
+The day itself, the commands and the frames inside the tick run as before; the
+simulation reads none of the skipped calls (the change is checked with the
+repeatability pair and `verify`, see the PR).
+
+A frame is decided at its start and draws when any of these holds: the game is
+in multiplayer, not at speed 5, or ran no day in the last frame (paused, a
+menu, a load); the game window is not the foreground window; input waits in
+the Windows or SDL queue, or the session saw input (`GetLastInputInfo`) less
+than 400 ms ago; the token bucket owes a frame. The bucket earns
+`frame_pacing_outer_fps` tokens a second, holds at most two, and every drawn
+frame takes one, so the screen is drawn at most that often on average, with no
+run of skipped frames longer than the cadence needs (at 15 FPS on 50 ms days:
+three frames of four). Frames slower than the cadence all draw.
+
+`frame_pacing_check` (Diagnostics) decides the same way but draws every frame,
+and counts what it would skip. `frame_pacing.tsv` gets `outer_fps`,
+`outer_mode` and a counter per reason (`outer_frames`, `outer_would_skip`,
+`outer_skipped`, `outer_draw_bucket`, `outer_draw_input`, …) and per skipped
+call (`render_skipped`, `alerts_skipped`, `topbar_skipped`,
+`outliner_skipped`, `membership_skipped`).
+
 ### pops_pacing (simulation)
 
 The main loop calls `POPS_RunCallbacks` (`pops_api.dll`, Paradox's online services) twice a frame:
@@ -2616,7 +2645,8 @@ needs Anvil 1.0 (`api = 2`, `anvil = ">=1.0.0"`, `affects_gameplay = false`).
   no `anvil.toml`.
 - **Settings.** `plugin/settings.toml`: every setting names its module (`module`):
   `mimalloc_scope` (until the main menu or the whole session), `ram_prefetch_budget_mb`
-  (int, 64–8192), `frame_pacing_interval_ms`, `frame_pacing_input`, `save_compress_threads`
+  (int, 64–8192), `frame_pacing_interval_ms`, `frame_pacing_input`,
+  `frame_pacing_outer_fps` (int, 0–60, 0 off), `save_compress_threads`
   (bool, `save_compress_parallel` of 1.x, retired) and the Diagnostics settings. All are `restart = true` except
   `frame_pacing_interval_ms` and `frame_pacing_input`, which change while the game runs (see
   frame_pacing). Overrides are `ANVIL_BELLOWS_<NAME>`.

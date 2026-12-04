@@ -49,6 +49,17 @@ description = "React at once draws a frame for every input; waiting skips more f
 module = "frame_pacing"
 restart = false
 
+[setting.frame_pacing_outer_fps]
+type = "int"
+default = 0
+min = 0
+max = 60
+step = 1
+label = "Frames while you watch (FPS)"
+description = "At speed 5, while you do nothing, draws the screen at most this often for more days a second; 0: every day."
+module = "frame_pacing"
+restart = true
+
 [setting.modifier_value_scan]
 type = "bool"
 default = false
@@ -325,6 +336,15 @@ type = "bool"
 default = false
 label = "Check: Country range check"
 description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.frame_pacing_check]
+type = "bool"
+default = false
+label = "Check: Frame pacing at speed 5"
+description = "Decides which frames at speed 5 the FPS setting would not draw and counts them, but draws every frame."
 module = "diagnostics"
 advanced = true
 restart = true
