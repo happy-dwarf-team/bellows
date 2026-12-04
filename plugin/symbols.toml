@@ -5798,3 +5798,46 @@ size = 25
 rva = 0x8F4310
 sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
 size = 25
+
+# --- transfer_read (prototype, off by default) -------------------------------------------------
+
+[symbol.transfer_read_join]
+memory = "code"
+values.joined_offset = { at = 4, size = 1, is = 0x30 }
+values.next_offset = { at = 0x15, size = 1, is = 0x70 }
+note = "0x170B150 (the read of a long text value from its 510-character tokens), the join step: `lea rdx,[rsp+30h]` (the text so far), `mov [rsp+70h],rax` ... (an empty new string at rsp+0x70, its size and capacity at rbp-0x80/-0x78 = rsp+0x80/+0x88) through the call of the string's assign with the text up to its first NUL; the game then appends the token to the new string, frees the old one when its capacity at rsp+0x48 is 16 or more, and moves the new one's 32 bytes into rsp+0x30. Replaced as a block"
+
+[symbol.transfer_read_join.build."eu4-1.37.5-steam-win64"]
+rva = 0x170B456
+sha256 = "E0BBB5A0CA719965677305CDBFAC4FE5C607F829B21514C816A5246366FDD985"
+size = 64
+
+[symbol.transfer_read_join.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F5076
+sha256 = "983C76B428B09211EF56B6A9D35FD5CE186BDDDDC0CED061226D350B4358E162"
+size = 64
+
+[symbol.transfer_read_join.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F5076
+sha256 = "983C76B428B09211EF56B6A9D35FD5CE186BDDDDC0CED061226D350B4358E162"
+size = 64
+
+[symbol.transfer_read_function]
+memory = "code"
+values.frame_size = { at = 0x23, size = 4, is = 0x8D0 }
+note = "0x170B150, the whole function: proves the frame transfer_read_join's callback writes (rbp = rsp + 0x100 after `lea rbp,[rsp-7D0h]` and `sub rsp,8D0h`), that the text so far starts inline and empty with r12 holding its capacity, that r12 is read again from rsp+0x48 after the move, that nothing else writes the two strings between the block and the move, and that the return address lies above the frame and the five pushes (rsp + frame_size + 0x28, for the per-caller count)"
+
+[symbol.transfer_read_function.build."eu4-1.37.5-steam-win64"]
+rva = 0x170B150
+sha256 = "AB2848FD6834F690E121D016C71B19FDB124DAD1A0C8AF0482375CC5845AD322"
+size = 1596
+
+[symbol.transfer_read_function.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F4D70
+sha256 = "CCD4C2FCA7475F4F1B4E5DB8904ED5E9C226F3C57E345560CC1D4A67D3E9D341"
+size = 1596
+
+[symbol.transfer_read_function.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F4D70
+sha256 = "CCD4C2FCA7475F4F1B4E5DB8904ED5E9C226F3C57E345560CC1D4A67D3E9D341"
+size = 1596

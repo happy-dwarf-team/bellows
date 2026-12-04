@@ -448,6 +448,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "transfer_read"
+name = "Transfer chunk read"
+description = "Prototype: a joining player reads each chunk of the received save without copying it over and over. Same data."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "diagnostics"
 name = "Diagnostics"
 description = "Lab tools: timing profiles and checks against the game's own code. Slower; for testing Bellows."
