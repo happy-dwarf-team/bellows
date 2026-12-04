@@ -5375,3 +5375,170 @@ size = 1247
 rva = 0x1532BE0
 sha256 = "F97FEBD63A28878501F3C4C275747F3B7F5FCE624BD4708A78A73F75EDA52B66"
 size = 1247
+
+# --- variable_op (prototype, off by default) -------------------------------------------
+# Four variable effects look their target up (the game's hash and bucket walk 0x1FD1A0, the result pair in
+# their frame) and store the new value with 0xD7C450, which looks it up again. Each function is declared up
+# to its store call (so nothing between the walk and the store differs from the bytes read in the lab), and
+# the call is a site of its own. `find_out`: the result pair's offset from rsp; `found_node`: the node's
+# offset in the pair.
+
+[symbol.variable_op_change]
+memory = "code"
+values.find_out = { at = 0x108, size = 1, is = 0x20 }
+values.found_node = { at = 0x111, size = 1, is = 8 }
+note = "0x6636D0 (change_variable): from its entry to its call of the store 0xD7C450; the walk 0x1FD1A0 writes its result pair to [rsp+0x20], the node at +8 of it, and only reads run before the store"
+
+[symbol.variable_op_change.build."eu4-1.37.5-steam-win64"]
+rva = 0x6636D0
+sha256 = "5EF60CAC3ED14CEDA3369EE6E68C38DE7356FEB45C75AD0921F238897B1FC02F"
+size = 376
+
+[symbol.variable_op_change.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x6631A0
+sha256 = "811F0727F73D752EF980D986535B3878C5B15BC1AC9A32C4391B53B44A8C8174"
+size = 376
+
+[symbol.variable_op_change.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x6631A0
+sha256 = "811F0727F73D752EF980D986535B3878C5B15BC1AC9A32C4391B53B44A8C8174"
+size = 376
+
+[symbol.variable_op_change_call]
+memory = "code"
+note = "0x6636D0 (change_variable): its call of the store 0xD7C450"
+
+[symbol.variable_op_change_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x663848
+sha256 = "3C7A14217EF1C3B7A2BFAF00CF177AFE866A40247319E9A08533907C52E9ADA7"
+size = 5
+
+[symbol.variable_op_change_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663318
+sha256 = "D75C6EB2580250A49168B06933DA9E8C0DF0F716ABB82AB610C4420F8BB181DC"
+size = 5
+
+[symbol.variable_op_change_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663318
+sha256 = "D75C6EB2580250A49168B06933DA9E8C0DF0F716ABB82AB610C4420F8BB181DC"
+size = 5
+
+[symbol.variable_op_subtract]
+memory = "code"
+values.find_out = { at = 0x108, size = 1, is = 0x20 }
+values.found_node = { at = 0x111, size = 1, is = 8 }
+note = "0x663C40 (subtract_variable): from its entry to its call of the store 0xD7C450; the walk 0x1FD1A0 writes its result pair to [rsp+0x20], the node at +8 of it, and only reads run before the store"
+
+[symbol.variable_op_subtract.build."eu4-1.37.5-steam-win64"]
+rva = 0x663C40
+sha256 = "31356BEFD6CAB28A941FD28BE93F842DB2BA1E138999367E0B255A76111DAF4D"
+size = 377
+
+[symbol.variable_op_subtract.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663710
+sha256 = "8098CF483CE0A2B5D3E5680EC4838ADBD16CE2D8B9BC6A6B9B6D7B8B297F2575"
+size = 377
+
+[symbol.variable_op_subtract.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663710
+sha256 = "8098CF483CE0A2B5D3E5680EC4838ADBD16CE2D8B9BC6A6B9B6D7B8B297F2575"
+size = 377
+
+[symbol.variable_op_subtract_call]
+memory = "code"
+note = "0x663C40 (subtract_variable): its call of the store 0xD7C450"
+
+[symbol.variable_op_subtract_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x663DB9
+sha256 = "E201BE23D6CB28DCBC2B2E6154146FC3A58233FD2DCAE24ECFCEC9D3C0E7AA12"
+size = 5
+
+[symbol.variable_op_subtract_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663889
+sha256 = "5DEC282352E624F65AEEDB7C4BD8CD9E3D9B0822EFC622BD0F90A9C97E9FF7EB"
+size = 5
+
+[symbol.variable_op_subtract_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663889
+sha256 = "5DEC282352E624F65AEEDB7C4BD8CD9E3D9B0822EFC622BD0F90A9C97E9FF7EB"
+size = 5
+
+[symbol.variable_op_multiply]
+memory = "code"
+values.find_out = { at = 0x108, size = 1, is = 0x20 }
+values.found_node = { at = 0x111, size = 1, is = 8 }
+note = "0x6641B0 (multiply_variable): from its entry to its call of the store 0xD7C450; the walk 0x1FD1A0 writes its result pair to [rsp+0x20], the node at +8 of it, and only reads run before the store"
+
+[symbol.variable_op_multiply.build."eu4-1.37.5-steam-win64"]
+rva = 0x6641B0
+sha256 = "9E260327F4598A6A6273400002A182A8950FAAC83AD0E2CF704604C42EA49168"
+size = 416
+
+[symbol.variable_op_multiply.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663C80
+sha256 = "236DBD1CCFB57D2874E43A2624979316E073246B834662D04A851428431B8DEE"
+size = 416
+
+[symbol.variable_op_multiply.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663C80
+sha256 = "236DBD1CCFB57D2874E43A2624979316E073246B834662D04A851428431B8DEE"
+size = 416
+
+[symbol.variable_op_multiply_call]
+memory = "code"
+note = "0x6641B0 (multiply_variable): its call of the store 0xD7C450"
+
+[symbol.variable_op_multiply_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x664350
+sha256 = "A054FA6B9A222359B348EA11D69EE519D93F80DEC908E43E78DD63DBC55133B4"
+size = 5
+
+[symbol.variable_op_multiply_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663E20
+sha256 = "609FFD40627DE23B79004600AA9D9037829FE225B20E1CD92774DB0C99F3A091"
+size = 5
+
+[symbol.variable_op_multiply_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663E20
+sha256 = "609FFD40627DE23B79004600AA9D9037829FE225B20E1CD92774DB0C99F3A091"
+size = 5
+
+[symbol.variable_op_divide]
+memory = "code"
+values.find_out = { at = 0x155, size = 1, is = 0x20 }
+values.found_node = { at = 0x15e, size = 1, is = 8 }
+note = "0x664740 (divide_variable): from its entry to its call of the store 0xD7C450; the walk 0x1FD1A0 writes its result pair to [rsp+0x20], the node at +8 of it, and only reads run before the store"
+
+[symbol.variable_op_divide.build."eu4-1.37.5-steam-win64"]
+rva = 0x664740
+sha256 = "3B268BD2C14EC849353B4DAD654CC688EC94A3CE849D88CA2EE4BA44C6E3BEA8"
+size = 512
+
+[symbol.variable_op_divide.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x664210
+sha256 = "4B50E9CAD61A9CF69B66CB2B86FF1E2F6E9E6B5293C9D0158E27B3434B68372D"
+size = 512
+
+[symbol.variable_op_divide.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x664210
+sha256 = "4B50E9CAD61A9CF69B66CB2B86FF1E2F6E9E6B5293C9D0158E27B3434B68372D"
+size = 512
+
+[symbol.variable_op_divide_call]
+memory = "code"
+note = "0x664740 (divide_variable): its call of the store 0xD7C450"
+
+[symbol.variable_op_divide_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x664940
+sha256 = "0C2B7A6DFDBC5A9B5375C5758C9405EA215BF6676260793462C62BFCC9ED2EA8"
+size = 5
+
+[symbol.variable_op_divide_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x664410
+sha256 = "86A84A94B741CDB36960A26E830D9C01A8867577C000384E21F34AF5F7965C3F"
+size = 5
+
+[symbol.variable_op_divide_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x664410
+sha256 = "86A84A94B741CDB36960A26E830D9C01A8867577C000384E21F34AF5F7965C3F"
+size = 5

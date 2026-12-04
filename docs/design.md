@@ -1566,6 +1566,34 @@ never turned itself off. The three off runs and one bypassed run end in the same
 `campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
 as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
 
+### variable_op (simulation, prototype)
+
+The effects `change_variable`, `subtract_variable`, `multiply_variable` and `divide_variable` (`0x6636D0`,
+`0x663C40`, `0x6641B0`, `0x664740`) have the same shape: they pick the scope's variables object (`0xD7C9A0`), hash
+the target's name with the inline FNV-1 loop and walk its bucket with `0x1FD1A0`, which leaves its result pair at
+`[rsp+0x20]` of the effect's frame (the node, or null, at `+8`); they read the other operand (`0xD7CE90`, a read),
+compute the new value (saturating add, the fixed-point product or quotient; a division by zero logs its line) and
+store it with `0xD7C450`. That store hashes the same name and walks the same bucket again, then writes the node's
+value (`+0x30`) or inserts a new node. Between the walk and the store only reads of variables run, so the store
+finds the node the walk found.
+
+The module redirects the four calls of `0xD7C450`. When the call comes straight from its site (the return address
+on the stack is the site's) and the effect's walk found a node, the module writes the value to that node; a missing
+node (a new variable) and any other caller go to the game's store. The arithmetic, the operand reads and the log
+lines stay the game's, and the module keeps no state. Each function is declared in `symbols.toml` from its entry to
+its store call, so a build whose code differs anywhere between the walk and the store does not load the module;
+`find_out` and `found_node` are read from the bytes.
+
+`"verify"` runs the game's store on every call: the module first writes the complement of the value into its node,
+and a store that does not leave the value there wrote another node (a mismatch; the node's old value is put back).
+`"on"` does that for every 1024th call and, after a mismatch, leaves every store to the game. `variable_op.tsv`
+every 5 s: stores, the ones written by the module, new variables, checks and mismatches.
+
+What it can take [H]: a static count of MEIOU and Taxes 3.0's census events (`SYS-CensusNew.txt`) has about
+110,000 variable effects, 59,000 of them of these four kinds, so about a quarter of the variable effects' lookups;
+the M&T 2 January pulse spends roughly a sixth of its main-thread samples in the bucket walk. `set_variable` does
+one lookup and is not touched. Other mods run few variable effects.
+
 ### ets_lookup (simulation, prototype)
 
 `0xDF320` is tbb's lookup of the calling thread's element in an `enumerable_thread_specific` (what a `combinable`
