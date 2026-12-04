@@ -49,6 +49,7 @@ code only.
 | `month_loops` | Simulation, prototype, off by default: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
+| `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
@@ -1287,6 +1288,47 @@ module would have kept) go to `reform_validate.tsv` every 5 s.
 **Size.** Lab profiles (main-thread samples, late saves): `0x7B2940` is about 2.7 % of the main thread on
 Anbennar, 0.9 % on Ante Bellum and 0.5 % on Meiou and Taxes, about a quarter of it in `0x7A5AE0`. The saving is
 the `potential` part of that quarter.
+
+### govname_select (simulation, prototype)
+
+**What the game does.** `0x316430` sets a country's government name entry (country `+0x2720`). It stores the
+"null" entry, builds one country scope on its stack (`rsp + 0x30`) and walks the government name entries in the
+order they were loaded (the vector of the database `0x79B620` returns, `+0x10` to `+0x18`): for each entry it calls
+slot `+0x40` (a constant true for these entries), then evaluates the entry's triggers (`+0xE0`, count `+0xEC`) as an
+AND through slot `+0x30`, and stores the first entry that holds. On Meiou and Taxes 3.0 that is 1,370 entries per
+country; most fail, and 331 of them first evaluate an OR of a country modifier and a country flag (one of six
+`title_N` pairs) before the `tag` test that rules them out.
+
+**Why entries can be left out.** An entry's trigger list is an AND, so a top-level test (or a test inside a top-level
+AND block, or an OR made only of tests) that answers false makes the entry fail in the game as well. The module
+indexes, once, the tests of ten classes whose evaluation reads only the scope's country, the game's databases and the
+test's own fields: `tag`, `government`, `primary_culture`, `culture`, `culture_group`, `religion` (all categories),
+`religion_group`, `has_reform`, `has_country_flag`, `has_country_modifier` (their vtables come from their factories,
+the sizes are what the factories allocate). Two such tests of one class with equal parameter bytes (the common
+fields at `+0x48..+0x56` and `+0x60`, the class's fields from `+0x68` to its size; not the child array, the second
+vtable or the ranking counter at `+0x58`) are one test. In a call, each test the walk needs is evaluated once, with
+the game's own evaluation of one of the equal objects on the call's scope, and its answer serves every entry. Every
+entry without a false test gets slot `+0x40` and the game's evaluation of its whole trigger list, in order, and the
+first that holds is stored, as in the game.
+
+This gives the game's answer if evaluating a test changes nothing a test reads, the same hypothesis as for the
+other trigger modules: the same blocks run from the interface and on AI worker threads. What differs is how often
+a test runs: tests the game would not have reached run once per call, and repeated equal tests run once. A test that
+wrote an error.log line would write it a different number of times; these tests log only when the scope is not a
+country, and this scope always is.
+
+**How.** A mid hook at `0x3165D0`, where the walk starts (`r13` = the country): the module picks the entry, stores it
+as the game does when one holds, and resumes at `0x316638`, after the walk. The index is built on the first call
+and again when the entry vector moves; published indexes are kept, since another thread may be reading one. A test
+answer is valid for one call (a per-thread stamp).
+
+**Check.** A second mid hook at `0x316638`. `verify` picks the entry, lets the game's walk run and counts a call where
+the game stored another entry. `on` does the same on every 256th call of the thread and runs the game's walk for good
+after a difference. The counters (calls, calls answered, checks, differences, entries left out, entries walked,
+tests run and reused, and the index's size) go to `govname_select.tsv` every 5 s.
+
+**Size.** Lab profiles (main-thread samples, late Meiou and Taxes 1512): `0x316430` is about 1.5 % of the main
+thread and 7.3 % of the 2nd of each month, 0.6 % on Ante Bellum and 0.2 % on Anbennar.
 
 ### province_flag_index (simulation, prototype)
 

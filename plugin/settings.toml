@@ -448,6 +448,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.govname_select_check]
+type = "bool"
+default = false
+label = "Check: Government name shortcut"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.province_flag_index_check]
 type = "bool"
 default = false
