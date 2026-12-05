@@ -120,7 +120,9 @@ int main() {
     };
     const std::set<std::string> base = {"text_lexer", "fixed_read", "conquer_scan", "diplo_scan", "relation_month",
                                         "knowledge_index", "loc_index", "variable_write", "province_view_leak",
-                                        "modifier_reset_once", "checksum_defer"};
+                                        "modifier_reset_once", "checksum_defer", "timed_modifier_skip",
+                                        "trade_power_skip", "ets_lookup", "month_loops", "is_number",
+                                        "country_flag_scan", "never_throttle"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
         extra.insert(base.begin(), base.end());
@@ -130,8 +132,10 @@ int main() {
     std::set<std::string> defaultValues = baseValues;
     defaultValues.insert("save_compress_threads");
     expect("default", nullptr, base, defaultValues);
-    // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags.
-    expect("mt3", "2630437525", with({"province_flag_index", "variable_read", "ets_lookup", "is_number", "timed_modifier_skip"}),
+    // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
+    // trigger_switch pulse and its province modifier recalculations.
+    expect("mt3", "2630437525",
+           with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap"}),
            defaultValues);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {

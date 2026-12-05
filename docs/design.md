@@ -39,21 +39,21 @@ code only.
 | `modifier_merge` | Simulation: adds large modifier lists with an index instead of a scan per entry (§6a) | year 1720: 20.64 → 19.45 s |
 | `port_table` | Simulation, on by default since 1.4: the country's nearest-port table from one list of its ports (§6a) | measured with the three below, [measurements](measurements.md#a-year-at-speed-5) |
 | `province_modifier_view` | Simulation, on by default since 1.4: reads one value of a province's modifiers without copying the list (§6a) | measured with `port_table`, `army_search_memo` and `pops_pacing`, [measurements](measurements.md#a-year-at-speed-5) |
-| `never_throttle` | Simulation, off by default: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
+| `never_throttle` | Simulation, off by default, on in the Default and M&T 3.0 profiles: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
-| `month_loops` | Simulation, prototype, off by default: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
+| `month_loops` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
-| `trigger_switch_cache` | Simulation, prototype, off by default: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
+| `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
-| `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
-| `province_modifier_heap` | Simulation, prototype, off by default; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
+| `is_number` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
+| `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
@@ -614,6 +614,9 @@ multiplayer session is noticed in the next frame (anvil-game's session event) an
 game's rate. Not tried: a live chat message or a file transfer at speed 5, which needs a second account.
 
 ### never_throttle (simulation)
+
+Off by default; on in the Default and `mt3` profiles since 5 December 2026: a minimized single-player game
+at speed 5 runs at full speed, for the same processor time per game day ([measurements](measurements.md)).
 
 With the window minimized the game runs a year at speed 5 two to four times slower than with the window
 visible. Windows is not the cause (opting out of power throttling changes nothing); the game throttles its
@@ -1602,6 +1605,9 @@ exclusive with `variable_op` or hand its found node to the same frame slot.
 
 ### ets_lookup (simulation, prototype)
 
+Off by default; on in the Default and `mt3` profiles since the lab's series of 5 December 2026
+([measurements](measurements.md)).
+
 `0xDF320` is tbb's lookup of the calling thread's element in an `enumerable_thread_specific` (what a `combinable`
 holds). The object keeps a root array at `+0x08` and a count at `+0x10`; an array is the next (older) array at
 `+0x00`, `lg` at `+0x08` and `1 << lg` slots of 16 bytes from `+0x10`: a 32-bit thread id (0 = empty) and the
@@ -1639,6 +1645,10 @@ nanoseconds and a shared counter would cost more than they save. `ets_lookup_cor
 
 ### country_flag_scan (simulation, prototype)
 
+Off by default; on in the Default and `mt3` profiles since 5 December 2026: a save's net, from the check's
+counts by length and a per-length benchmark, is a gain on late Anbennar (about 1 % of a day) and within
+±0.05 % elsewhere ([measurements](measurements.md)).
+
 `0xC49DC0` is the country flag test (`has_country_flag`). It reads the scope's tag at `+0x44`, or at `+0x2C` when
 the byte at `+0x4B` is 0. A tag whose top byte is 0 is not a country: the function logs a script error and
 answers false. Otherwise it asks the trigger for the flag id through its vtable `+0x80`, takes the country at
@@ -1667,8 +1677,9 @@ nothing. `country_flag_scan_core.hpp` and its test hold the search.
 
 ### timed_modifier_skip (simulation, prototype)
 
-Off by default; on in the `mt3` profile (Meiou and Taxes 3.0), where the walk is largest. Default leaves it out:
-the lab's base-game series gave no verdict ([measurements](measurements.md)).
+Off by default; on in the Default and `mt3` profiles since the lab's series of 5 December 2026: the walk's
+segment is faster on the base game, Anbennar and Meiou and Taxes, and the whole tick not slower
+([measurements](measurements.md)).
 
 `0x9F6FD0` runs once a day for every province, from the province's daily update `0x9F52E0` on the main thread (its
 one caller). It walks the province's vector of timed-modifier pointers (`+0x2F0..+0x2F8`) from the back and removes
@@ -1849,6 +1860,9 @@ worlds with dead and special countries, shared ids, out-of-range war entries
 and gains that wrap.
 
 ### trade_power_skip (simulation, prototype)
+
+Off by default; on in the Default and `mt3` profiles since the lab's series of 5 December 2026
+([measurements](measurements.md)).
 
 Once a day a province's daily update `0x9F52E0` (main thread) calls `0xA21650`, which stores `0xA20CA0(province)` into
 `+0x890`; `0xA21650` asks for no description, so `0xA20CA0` builds no strings. It returns 0 when the trade node
