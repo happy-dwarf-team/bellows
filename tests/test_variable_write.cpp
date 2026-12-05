@@ -3,8 +3,11 @@
 // snprintf of "%d.%03d"). With BELLOWS_VARIABLE_WRITE_CORPUS set, also against the blocks the game's own 0xD7C500
 // wrote under the lab's emulator (scripts/variable_write_corpus.py); without it that part is skipped, as in CI.
 #include "modules/variable_write_core.hpp"
+#include "modules/variable_write_prefetch.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cassert>
 #include <climits>
 #include <cstdio>
@@ -200,11 +203,90 @@ void TestCorpus() {
 
 }  // namespace
 
+// variable_write_threads' session: every listed block taken in list order comes back with the worker's text, blocks
+// the main thread skips are cancelled or waited for, a block outside the list drains the session, and no worker
+// formats a block after the drain. Each order is run with several thread counts and windows.
+void TestPrefetch() {
+    using sb::vw::Prefetch;
+    std::mt19937 random(7);
+    for (int round = 0; round < 60; ++round) {
+        const std::size_t n = 1 + random() % 400;
+        std::vector<int> values(n);
+        std::vector<const void*> order;
+        for (std::size_t i = 0; i < n; ++i) {
+            values[i] = static_cast<int>(random());
+            order.push_back(&values[i]);
+        }
+        int outside = 0;
+        std::atomic<bool> drained{false};
+        std::atomic<int> afterDrain{0};
+        const unsigned threads = static_cast<unsigned>(random() % 8);
+        const std::size_t ahead = 1 + random() % 64;
+        Prefetch p(order, ahead, std::chrono::seconds(5));
+        p.Start(
+            [&](const void* vars, std::string& out, std::size_t& count) {
+                if (drained.load()) afterDrain.fetch_add(1);
+                if (*static_cast<const int*>(vars) % 97 == 0) return false;  // a rare failure, from the value
+                out = std::to_string(*static_cast<const int*>(vars));
+                count = 1;
+                return true;
+            },
+            threads);
+        // The main thread takes most blocks in order, skips some and leaves a tail untaken.
+        const std::size_t tail = random() % 4 == 0 ? random() % (n + 1) : n;
+        std::size_t fromWorkers = 0;
+        for (std::size_t i = 0; i < tail; ++i) {
+            if (random() % 10 == 0) continue;
+            std::string text;
+            std::size_t count = 0;
+            const Prefetch::Take t = p.TakeBlock(order[i], text, count);
+            if (t == Prefetch::Take::Ready || t == Prefetch::Take::Waited) {
+                assert(text == std::to_string(values[i]) && count == 1);
+                ++fromWorkers;
+            }
+            // A second take of the same block is never a worker's text.
+            std::string again;
+            const Prefetch::Take t2 = p.TakeBlock(order[i], again, count);
+            assert(t2 == Prefetch::Take::Self && again.empty());
+        }
+        std::string text;
+        std::size_t count = 0;
+        assert(p.TakeBlock(&outside, text, count) == Prefetch::Take::NotListed);
+        drained = true;
+        assert(p.drained());
+        for (int k = 0; k < 3; ++k) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        assert(afterDrain.load() == 0);
+        if (threads == 0) assert(fromWorkers == 0);
+        p.Stop();
+    }
+    // The fence: with no take for longer than it, the workers start nothing.
+    {
+        std::vector<int> values(50, 1);
+        std::vector<const void*> order;
+        for (int& v : values) order.push_back(&v);
+        std::atomic<int> formatted{0};
+        Prefetch p(order, 64, std::chrono::milliseconds(0));
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        p.Start(
+            [&](const void*, std::string& out, std::size_t& count) {
+                formatted.fetch_add(1);
+                out = "x";
+                count = 1;
+                return true;
+            },
+            4);
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        assert(formatted.load() == 0);
+        p.Stop();
+    }
+}
+
 int main() {
     TestFormat();
     TestBlocks();
     TestPieces();
     TestCorpus();
+    TestPrefetch();
     std::printf("variable_write ok\n");
     return 0;
 }
