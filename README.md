@@ -19,6 +19,8 @@ three times as fast and years pass sooner at speed 5, with no game file or rule 
   settings.
 - **Faster loading and saving:** "Continue" of a 64.5 MB text save in about 9 s instead of 11, and
   compressed autosaves a little faster.
+- **Full speed while minimized:** a single-player game at speed 5 keeps running at full pace with
+  the window minimized; the year 1720 took about 34 s instead of 83.
 - **The same game:** each module gives the game's own answers and compares a sample of them with
   the game's code; after a difference it goes back to the game's code.
 - **Nothing to set up:** one switch per feature in Anvil Manager, and a settings profile picked
@@ -53,6 +55,9 @@ second start. Updating from an older version or from EU4 Startup Boost: see
 
 - **The map redraws less often at speed 5** while you do nothing: about 16 instead of 22 times a
   second. A key press or click still gets a frame at once (`frame_pacing`).
+- **A minimized game at speed 5 uses more processor:** about 1.15 cores instead of 0.5 while it
+  runs, for the same work per game day (`never_throttle`). Paused, in the menu or with the window
+  visible nothing changes.
 - **Online-service messages can arrive up to 500 ms later** in single player at speed 5
   (`pops_pacing`). Achievements, Workshop mods and multiplayer are not affected.
 - **Up to 1 GB of extra memory** during start-up, at most a quarter of the free memory
@@ -79,6 +84,8 @@ default settings unless shown. Every run, the conditions and what was not measur
 | | Bellows 1.3.0 with the defaults of 1.4 | **21.09 s** |
 | The year 1445 of Anbennar at speed 5 | `frame_pacing = "off"` | 55.42 s |
 | | `frame_pacing` on (default) | **48.42 s** |
+| The year 1720 at speed 5, window minimized | `never_throttle` off | 82.94 s |
+| | `never_throttle` on (in both profiles since 3.0) | **34.37 s** |
 
 Your times will differ with your processor, mods and campaign. The **Benchmark** tab of Anvil
 Manager measures your own ([how](https://anvil.happydwarf.dev/plugins/bellows/#measure-your-own)).
