@@ -106,7 +106,7 @@ module = "province_flag_index"
 type = "bool"
 default = false
 label = "Prototype: script variables on several threads"
-description = "Prototype: prepares the provinces' script variable blocks of a save on several threads. The file is the game's, byte for byte."
+description = "Prototype: prepares a save's province script variables on several threads. The file is the game's."
 module = "variable_write"
 restart = true
 
