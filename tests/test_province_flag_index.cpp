@@ -233,6 +233,60 @@ void TestIndex() {
     assert(dup->posOf[2] == 0 && dup->posOf[1] == 2);
 }
 
+// The flag test through the bitsets (province_flag_test): random adds (each seen by the writer hook, Note), clears
+// (unseen: the bit stays) and tests over a stand-in world. A test the bitset answers is false only for a province
+// without the flag; a test it leaves to the game gets the game's answer, and a false one settles the bit.
+void TestFlagTest() {
+    std::mt19937 rng(20261205);
+    constexpr int kProvinces = 300;
+    constexpr std::int16_t kFlags = 6;
+    pfi::Index index;
+    std::vector<std::int32_t> pids;
+    for (int i = 1; i <= kProvinces; ++i) pids.push_back(i);
+    std::shuffle(pids.begin(), pids.end(), rng);
+    pfi::Layout* layout = index.Rebuild(nullptr, kProvinces, nullptr, pids, kProvinces);
+    std::vector<std::vector<std::int16_t>> flags(kProvinces + 1);
+    for (int pid = 1; pid <= kProvinces; ++pid)
+        for (std::int16_t f = 0; f < kFlags; ++f)
+            if (rng() % 4 == 0) flags[static_cast<std::size_t>(pid)].push_back(f);
+    auto holds = [&](int pid, std::int16_t f) {
+        const auto& v = flags[static_cast<std::size_t>(pid)];
+        return std::find(v.begin(), v.end(), f) != v.end();
+    };
+    std::uint64_t absent = 0, asked = 0, settled = 0;
+    for (int step = 0; step < 200000; ++step) {
+        const int pid = 1 + static_cast<int>(rng() % kProvinces);
+        const auto f = static_cast<std::int16_t>(rng() % kFlags);
+        const unsigned op = rng() % 10;
+        if (op == 0) {  // the game adds the flag; the writer hook notes it
+            if (!holds(pid, f)) flags[static_cast<std::size_t>(pid)].push_back(f);
+            index.Note(pid, f);
+        } else if (op == 1) {  // the game clears it; nothing notes that
+            auto& v = flags[static_cast<std::size_t>(pid)];
+            v.erase(std::remove(v.begin(), v.end(), f), v.end());
+        } else {
+            auto has = [&](std::size_t pos) { return holds(layout->pidAt[pos], f); };
+            pfi::Bits* bits = index.Ensure(*layout, f, has);
+            const auto pos = static_cast<std::size_t>(layout->posOf[static_cast<std::size_t>(pid)]);
+            if (pfi::Answer(*bits, pos) == pfi::TestAnswer::kAbsent) {
+                assert(!holds(pid, f));
+                ++absent;
+            } else {
+                ++asked;
+                if (!holds(pid, f)) {
+                    pfi::Settle(*bits, pos, has);
+                    assert(!bits->Test(pos));
+                    ++settled;
+                }
+            }
+        }
+    }
+    // Every kind of answer happened.
+    assert(absent > 0 && asked > 0 && settled > 0);
+    std::printf("flag test: %llu answered absent, %llu asked, %llu settled\n", static_cast<unsigned long long>(absent),
+                static_cast<unsigned long long>(asked), static_cast<unsigned long long>(settled));
+}
+
 // The game refills the province list in place (0x76E450 after map_random, 0x74E660 at setup): same buffer, same
 // count, other provinces at the positions. The address, count and province array still match, so only the
 // invalidation from the refill hooks makes the next walk rebuild the layout.
@@ -468,6 +522,7 @@ void TestCorpus(const char* path) {
 int main() {
     TestBits();
     TestIndex();
+    TestFlagTest();
     TestRefillInPlace();
     TestMissedWriter();
     TestRandom();

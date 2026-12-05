@@ -51,7 +51,7 @@ code only.
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
 | `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
-| `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
+| `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order; with the setting `province_flag_test`, any static province flag test answers false from a clear bit (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
@@ -1455,6 +1455,23 @@ and, with `SB_PROVINCE_WALK_CORPUS`, with the game's own walks: the lab runs `0x
 with the game's flag test under a CPU emulator on generated province lists, with the list's appends placed among
 the other children's calls by its count at each call (20,000 cases, 5,055 of them lists, 3 December 2026: 0
 differences; the index visited 120,167 of 407,323 positions).
+
+The setting `province_flag_test` (off by default) puts the same bitsets in front of the flag test itself. Most
+flag tests are not the first child of a walk the module runs: they sit in the limits of region, area and
+province-group scopes, in `if` limits inside bodies and in triggers. A test that finds nothing reads both of the
+province's vectors to their end. With the setting, a hook of `0xC4DB60` takes, on the main thread, the game's
+flag test with a static name in a scope with a province (id `> 0` at the scope's `+0x28`, as the game reads it),
+finds the province's position in the layout and the flag's bitset (built on the first test of that flag, as for a
+walk), and answers false when the bit is clear: the bits are a superset, so the province does not hold the flag
+and the game's scan would find nothing. A set bit leaves the answer to the game; when the game answers false, the
+bit is cleared after another look at the vectors (and set again if a writer on another thread added the flag),
+so a flag that came and went costs one more scan, not one per test. Anything else (another thread, no province,
+a dynamic name, another trigger class, no layout) goes to the game. `"verify"` (`province_flag_index_check`)
+asks the game for every clear bit and counts a true answer as a mismatch; `"on"` asks for every 64th and gives
+the walks and the test back to the game after a true one. `province_flag_test.tsv` (every 5 s, next to the
+module's file) counts the tests, the answers from a clear bit, the tests left to the game, the bits cleared, the
+checks and the mismatches. The core test drives random adds (seen by the writer hook), clears (unseen) and tests
+over 300 provinces and 6 flags and checks that every answer from a clear bit is false.
 
 ### is_number (simulation, prototype)
 
