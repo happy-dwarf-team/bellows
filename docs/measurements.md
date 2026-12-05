@@ -333,8 +333,14 @@ runs are off / on.
 | `province_modifier_heap` | As above, `0x9F9500` timed per call | As above: faster (at most −9.8 % / −8.0 %); an earlier whole-tick series of the module: not slower (at most +1.69 %) | 2,122 / 1,528 ms | **1,781 / 1,280 ms** | 4 / 4 | 5 Dec 2026 | [design](design.md#province_modifier_heap-simulation-prototype) |
 | `country_flag_scan` | 60 days from the save (30 from Meiou and Taxes): the check's calls by flag-vector length times a per-length benchmark of the game's loop and the module's search | Net per save: Anbennar 1623 −86.0 ms (about −1 % of the tick), Meiou and Taxes 3.0 1512 −4.4 ms, base game 1795 −2.6 ms and 1745 −3.5 ms, Ante Bellum 1597 +0.23 ms (+0.004 %); computed, not timed in the game | — | — | 1 run each | 5 Dec 2026 | [design](design.md#country_flag_scan-simulation-prototype) |
 
+| `parfor_pool` | 364 days from the 1444 start at speed 5, days/s | Anbennar 1444, Default's modules against Default's plus the module (one loop in 64 checked, 0 differences), interleaved B X X B B X X B; the lab's series rule: faster (at least +8.7 %) | 7.318 days/s | **8.305 days/s** | 4 / 4 | 4 Dec 2026 | [design](design.md#parfor_pool-simulation-prototype) |
+| `parfor_pool` | 60 days from the save, serial AI with a fixed `-seed`, `tick_profile` on: the work outside the AI / the whole tick / the tick's work | Base game, 1470 save, Default's modules (Bellows 1ca21d9) against Default's plus the module, interleaved; the lab's series rule: faster on all three (at most −1.53 % / −1.68 % / −1.51 %); the same random-draw count in every run | 2,043 / 3,686 / 3,334 ms | **1,932 / 3,523 / 3,196 ms** | 6 / 6 | 5 Dec 2026 | [design](design.md#parfor_pool-simulation-prototype) |
+| `parfor_pool` | As above | Ante Bellum, 1597 save, as above: faster on all three (at most −6.81 % / −1.49 % / −0.99 %) | 2,422 / 4,553 / 4,020 ms | **2,181 / 4,344 / 3,848 ms** | 4 / 4 | 5 Dec 2026 | [design](design.md#parfor_pool-simulation-prototype) |
+
 The rows of 5 December 2026 put these modules in the profiles: `timed_modifier_skip`, `trade_power_skip`, `ets_lookup`,
-`month_loops`, `is_number`, `country_flag_scan` and `never_throttle` in Default and `mt3`, `trigger_switch_cache` and `province_modifier_heap` in `mt3`.
+`month_loops`, `is_number`, `country_flag_scan` and `never_throttle` in Default and `mt3`, `trigger_switch_cache` and `province_modifier_heap` in `mt3`,
+`parfor_pool` in Default only (no series on Meiou and Taxes yet). An earlier year-long series of `parfor_pool` on Russia
+1719 was inconclusive at n = 8 (runs spread about ±13 % in either arm); the 60-day bench from a fixed seed resolves it.
 The bar: the module's own function or segment faster on a save where it has work, each check 0 differences,
 and the whole tick not slower where a series could resolve it. The Anbennar whole-tick rows of
 `timed_modifier_skip` and `trade_power_skip` are inconclusive at n = 4. The per-call rows ran with a timing
@@ -402,6 +408,7 @@ Each check runs the game's own function on the same input and compares the answe
 | `variable_read` | Meiou and Taxes, 1 January 1360 to 3 January 1361 | 208 million reads |
 | `is_number` | Meiou and Taxes 3.0, 1 January 1512 to 3 February 1513 / Russia 1719, a year | 1,131,204 / 5,084 answers |
 | `timed_modifier_skip`, `trade_power_skip`, `ets_lookup`, `country_flag_scan` | 60 days from Ante Bellum 1597, Anbennar 1623, the base game's 1795 and 1745 saves and 30 days from Meiou and Taxes 3.0 1512 (5 Dec 2026) | 0.15–0.40 M / 0.09–0.32 M / 42–249 M / 0.68–15.8 M answers a run |
+| `parfor_pool` (each index of a loop run exactly once) | A year of the base game 1719, Meiou and Taxes 1360, Anbennar 1444 and Ante Bellum 1444 (4 Dec 2026); 60 days of the base game 1470 and Ante Bellum 1597 (5 Dec 2026) | 8,430 / 23,468 / 36,284 / 22,949 loops; 5,281–5,408 / 4,534–5,893 loops a run |
 | `province_flag_index` with `random_province` lists ([#314](https://github.com/happy-dwarf-team/bellows/pull/314)) | Meiou and Taxes 3.0, 1 January 1512 to 3 February 1513 | 47,341 walks, 13,373 of them lists |
 | `save_compress` | Autosaves of the 1719 save | 10 members |
 

@@ -55,7 +55,7 @@ code only.
 | `is_number` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
-| `parfor_pool` | Simulation, prototype, off by default: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
+| `parfor_pool` | Simulation, prototype, off by default, on in the Default profile: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
@@ -1786,7 +1786,11 @@ the queued task sums, loops checked, differences.
 
 ### parfor_pool (simulation, prototype)
 
-Off by default. The template's start `0x1798A0` allocates the work data and,
+Off by default; on in the Default profile since the lab's series of 5 December 2026: the work outside the AI and
+the whole tick faster on the base game's 1470 save and Ante Bellum 1597, after a faster year on Anbennar 1444
+([measurements](measurements.md)). Not in `mt3`: its check passed on Meiou and Taxes 1360, but no series ran there.
+
+The template's start `0x1798A0` allocates the work data and,
 for each of the machine's threads − 1 tasks, a few heap objects, a lock of the
 one short-task queue and a signal, whatever the work; the tasks and the waiting
 caller then claim one index at a time with `lock xadd` on one counter. The
