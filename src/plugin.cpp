@@ -77,6 +77,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"favors_scan report", sb::ReportFavorsScan},
         {"trade_power_skip report", sb::ReportTradePowerSkip},
         {"variable_op report", sb::ReportVariableOp},
+        {"same_federation report", sb::ReportSameFederation},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -220,6 +221,8 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: an innermost hook of 0xA21650, hooks of 0x9F9500, 0x327DC0, 0xA2B850
             // and 0x329230.
             Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
+            // prototype, off by default: an innermost hook of 0x373DC0.
+            Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),

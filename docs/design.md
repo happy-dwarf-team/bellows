@@ -58,6 +58,7 @@ code only.
 | `parfor_pool` | Simulation, prototype, off by default: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
+| `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
 
 The table's start-up modules are in the order they were ported; §6a has the
@@ -1874,6 +1875,25 @@ mismatch. `trade_power_skip.tsv` gets the counters every 5 s and at exit. `trade
 and the memo; its test runs them against a model of `0xA20CA0` on random worlds whose blocks change only inside
 counted recalculations (some of them while a province's power is computed) and whose node, controller, technology
 and trade company change freely.
+
+### same_federation (simulation, prototype)
+
+`0x373DC0` answers whether a country and the country of a tag are in the same federation. A country's federation
+object (`+0x9A78`, null outside a federation) holds a shared pointer whose object (`+0x48`) stands for the federation.
+The game copies that shared pointer for the country and, when it is not null, for the tag's country (the country
+database's list `+0x118`, indexed by the tag's bits 32-47; a country without a federation object gives null), each
+copy a locked increment and decrement of the control block's counts, and compares the two objects. Members of one
+federation share one control block, so on the pool's threads every test of a member writes the same cache line.
+
+The module reads the same two pointers and compares them without the copies (`same_federation_core.hpp`): the
+answer is the game's. A country without a federation object answers false at once, as the game does. A tag whose
+index is negative or whose country slot is empty, and a null country database, go to the game's function. The
+reads are the ones the game's copies make; no other code is skipped.
+
+One innermost hook (Anvil 1.28.0). `"verify"` never answers: the game's function runs and its answer is compared
+with the module's; `same_federation.tsv` gets the counters every 5 s and at exit. `"on"` counts nothing: a shared
+counter on this function would cost about what the module saves. `same_federation_core.hpp` and its test hold the
+comparison against a model of the game's steps.
 
 ### knowledge_index (simulation, prototype)
 
