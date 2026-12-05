@@ -1594,6 +1594,11 @@ What it can take [H]: a static count of MEIOU and Taxes 3.0's census events (`SY
 the M&T 2 January pulse spends roughly a sixth of its main-thread samples in the bucket walk. `set_variable` does
 one lookup and is not touched. Other mods run few variable effects.
 
+Other modules on the same path: `variable_read` replaces reads (`0xD7CE90`'s callers), not the store, and
+`variable_write` touches only the save writer (`0xD7C500`), so both compose with it. A module that replaces the
+variables map or its lookup (an index over the names) changes what `[rsp+0x20]` holds; such a module must either be
+exclusive with `variable_op` or hand its found node to the same frame slot.
+
 ### ets_lookup (simulation, prototype)
 
 `0xDF320` is tbb's lookup of the calling thread's element in an `enumerable_thread_specific` (what a `combinable`
