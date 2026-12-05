@@ -60,6 +60,7 @@ code only.
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
+| `building_modifier_share` | Simulation, off by default: one shared copy of each building's modifier per thread | see §6a |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -1908,6 +1909,34 @@ One innermost hook (Anvil 1.28.0). `"verify"` never answers: the game's function
 with the module's; `same_federation.tsv` gets the counters every 5 s and at exit. `"on"` counts nothing: a shared
 counter on this function would cost about what the module saves. `same_federation_core.hpp` and its test hold the
 comparison against a model of the game's steps.
+
+### building_modifier_share (simulation, prototype)
+
+`0x95DCC0`, called by a province's recalculation `0x960330`, adds each active building's modifier to the province's
+sum. For every building it allocates a 0x150-byte modifier, copies the building's default (`+0x70`) or variant
+(`+0x1E0`) modifier into it with the copy constructor `0x1EE0F0` (its name, entries and picture strings, each a
+heap block), merges the building's extra modifier (`+0x350`, scale 1000) into the copy when the province qualifies,
+and hands the copy to `0x8EA610`. That wraps it in a `shared_ptr` (a 0x18-byte control block), appends it to the
+sum's owned list (`+0xA8`) and adds its entries with `0x8EA420`, which also records the copy's address in the sum's
+list of added modifiers. The province's previous sum, destroyed at the next recalculation, frees it all again. In
+the lab's probe of a 1512 Meiou and Taxes save `0x95DCC0` took 6.3 % of the main thread's daily tick, and the
+recalculation is repeated on the 1st of every month.
+
+The copy depends only on the building's modifiers, which nothing changes after loading: the same source and extra
+modifier always give the same copy. The module redirects the five calls of `0x95DCC0`. The allocation hands out a
+per-thread placeholder; the copy constructor and the merge only record their source on it; the add takes this
+thread's copy for that pair, made once by the game's own allocation, copy constructor and merge, appends a
+`shared_ptr` to it to the owned list (one more use on a control block of the game's own kind, its vtable read from
+`0x8EA610`) and calls `0x8EA420` with it, as `0x8EA610` does. The sum's two lists then hold the shared copy's
+address instead of a fresh copy's, with the same values. The cache keeps one use of each copy, so a copy lives as
+long as the process. It is per thread: the pool's threads touch only their own control blocks. An add whose copy
+the module did not see made goes to the game.
+
+`"verify"` redirects only the copy constructor, the merge and the add: the game makes and adds its own copy as
+always, and the module compares it with the cached copy field by field (flags, name, added list, entries, owned
+list size and the graphical fields). `building_modifier_share.tsv` gets the counters every 5 s and at exit. The
+module and `province_modifier_heap` combine: the cached copies come from whatever allocator the game's own call
+uses at that moment, and are freed, if ever, through the same ownership test.
 
 ### knowledge_index (simulation, prototype)
 

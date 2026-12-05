@@ -5620,3 +5620,160 @@ size = 744
 rva = 0x373C90
 sha256 = "1208D7B536D142C04DCD359B2235D028760E163038637F82F9187F926B7B3D35"
 size = 744
+
+# --- building_modifier_share -------------------------------------------------------
+
+[symbol.building_modifier_new_a]
+memory = "code"
+note = "0x95DCC0: the allocation of a building's modifier copy (0x150 bytes, the default modifier)"
+
+[symbol.building_modifier_new_a.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DDFE
+sha256 = "5BBA64308EFB859A3A0E892B91C43908ED230146D93443805867DB2CBE45D4F2"
+size = 10
+
+[symbol.building_modifier_new_a.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D02E
+sha256 = "2408EAA785BBF4A483C14A917AE8AE818C83CC1563ADBF0E92AC3CB02E832B73"
+size = 10
+
+[symbol.building_modifier_new_a.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D02E
+sha256 = "2408EAA785BBF4A483C14A917AE8AE818C83CC1563ADBF0E92AC3CB02E832B73"
+size = 10
+
+[symbol.building_modifier_copy_a]
+memory = "code"
+note = "0x95DCC0: the 0x150-byte modifier copy constructor 0x1EE0F0 on that block, from the building's default modifier (+0x70)"
+
+[symbol.building_modifier_copy_a.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DE0F
+sha256 = "9744E51098E8C219FAF455D2D45CA928AF1CE512B9528AF67B62BA13AF3E1653"
+size = 8
+
+[symbol.building_modifier_copy_a.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D03F
+sha256 = "FFAA39E7DEC79BFD26AA3904C263838002386C51BD791280228FC5748B2CDBAD"
+size = 8
+
+[symbol.building_modifier_copy_a.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D03F
+sha256 = "FFAA39E7DEC79BFD26AA3904C263838002386C51BD791280228FC5748B2CDBAD"
+size = 8
+
+[symbol.building_modifier_new_b]
+memory = "code"
+note = "0x95DCC0: the allocation of a building's modifier copy (the variant modifier)"
+
+[symbol.building_modifier_new_b.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DE66
+sha256 = "758DCFD69903C39076CB091A2AD3A9D289FB0765737313C315DB60236AB2810A"
+size = 10
+
+[symbol.building_modifier_new_b.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D096
+sha256 = "0A98FEAD6C8DD67BCAC2413A3DE842A31A5BF3ECBC51DEF4C3AA19D824AD8E8E"
+size = 10
+
+[symbol.building_modifier_new_b.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D096
+sha256 = "0A98FEAD6C8DD67BCAC2413A3DE842A31A5BF3ECBC51DEF4C3AA19D824AD8E8E"
+size = 10
+
+[symbol.building_modifier_copy_b]
+memory = "code"
+note = "0x95DCC0: the copy constructor 0x1EE0F0 from the building's variant modifier (+0x1E0)"
+
+[symbol.building_modifier_copy_b.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DE7A
+sha256 = "B980E4D647BA5B32410DE11392F1802B103C869291096EDB8733928B7BCCFADF"
+size = 8
+
+[symbol.building_modifier_copy_b.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D0AA
+sha256 = "77BE6859A158045F6DB9B42336C89D9EF9151487A9B9F61893DFAF993008B335"
+size = 8
+
+[symbol.building_modifier_copy_b.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D0AA
+sha256 = "77BE6859A158045F6DB9B42336C89D9EF9151487A9B9F61893DFAF993008B335"
+size = 8
+
+[symbol.building_modifier_merge]
+memory = "code"
+note = "0x95DCC0: the merge 0x8EA1E0 of the building's extra modifier (+0x350) into the copy, scale 1000"
+
+[symbol.building_modifier_merge.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DEA6
+sha256 = "55B1F17014E6B5B89D841F9B794E34DC59C758DE57EB6F8F6E7AF866CE08ED34"
+size = 13
+
+[symbol.building_modifier_merge.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D0D6
+sha256 = "55B1F17014E6B5B89D841F9B794E34DC59C758DE57EB6F8F6E7AF866CE08ED34"
+size = 13
+
+[symbol.building_modifier_merge.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D0D6
+sha256 = "55B1F17014E6B5B89D841F9B794E34DC59C758DE57EB6F8F6E7AF866CE08ED34"
+size = 13
+
+[symbol.building_modifier_add]
+memory = "code"
+note = "0x95DCC0: 0x8EA610 adds the copy to the province's sum: it takes the copy into a shared_ptr in the sum's owned list (+0xA8) and adds its entries (0x8EA420)"
+
+[symbol.building_modifier_add.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DECA
+sha256 = "940D8B603C7FD1EEF3F13A96E01E5794F0F5FC4D8B2B45B815181860BB2870C1"
+size = 6
+
+[symbol.building_modifier_add.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D0FA
+sha256 = "940D8B603C7FD1EEF3F13A96E01E5794F0F5FC4D8B2B45B815181860BB2870C1"
+size = 6
+
+[symbol.building_modifier_add.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D0FA
+sha256 = "940D8B603C7FD1EEF3F13A96E01E5794F0F5FC4D8B2B45B815181860BB2870C1"
+size = 6
+
+[symbol.owned_modifier_add]
+memory = "code"
+signature = "void* (void* sum, void** owned)"
+values.owned_ref_count_vtable = { at = 79, rip_relative = 83, type = "const unsigned char* const" }
+note = "adds an owned modifier (unique_ptr) to a modifier: a shared_ptr control block (0x18 bytes, vtable below, counts 1/1), pushed into the owned list (+0xA8), then 0x8EA420"
+
+[symbol.owned_modifier_add.build."eu4-1.37.5-steam-win64"]
+rva = 0x8EA610
+sha256 = "D1FE7E1D590A000B3CD48E4904C9A2D7353A2F80F9180BBEFE8ACF534C45AF8E"
+size = 90
+
+[symbol.owned_modifier_add.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8E9840
+sha256 = "703F2B3E2DE8DDB4F5BB3A3A9B71637D2CE635924667F5DB143BF51207E4BEDD"
+size = 90
+
+[symbol.owned_modifier_add.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8E9840
+sha256 = "703F2B3E2DE8DDB4F5BB3A3A9B71637D2CE635924667F5DB143BF51207E4BEDD"
+size = 90
+
+[symbol.owned_modifier_emplace]
+memory = "code"
+signature = "void* (void* vector, void* where, void* value)"
+note = "std::vector<std::shared_ptr<CModifier>> reallocating insert, moving from value; 0x8EA610 calls it when the owned list is full"
+
+[symbol.owned_modifier_emplace.build."eu4-1.37.5-steam-win64"]
+rva = 0x8F50E0
+sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
+size = 25
+
+[symbol.owned_modifier_emplace.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8F4310
+sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
+size = 25
+
+[symbol.owned_modifier_emplace.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8F4310
+sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
+size = 25

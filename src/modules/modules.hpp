@@ -66,6 +66,8 @@ bool InstallFavorsScan(anvil::Host& host, Mode mode);  // prototype, off by defa
 void ReportFavorsScan();  // at exit: favors_scan.tsv once more
 bool InstallTradePowerSkip(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportTradePowerSkip();  // at exit: trade_power_skip.tsv once more
+bool InstallBuildingModifierShare(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportBuildingModifierShare();  // at exit: building_modifier_share.tsv once more
 bool InstallVariableOp(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportVariableOp();  // at exit: variable_op.tsv once more
 bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0

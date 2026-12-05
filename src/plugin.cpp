@@ -76,6 +76,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"fleet_reach report", sb::ReportFleetReach},
         {"favors_scan report", sb::ReportFavorsScan},
         {"trade_power_skip report", sb::ReportTradePowerSkip},
+        {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
@@ -223,6 +224,8 @@ struct Bellows : anvil::Plugin {
             Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
             // prototype, off by default: an innermost hook of 0x373DC0.
             Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
+            // prototype, off by default: five redirected calls of 0x95DCC0.
+            Feature("building_modifier_share", sb::InstallBuildingModifierShare, &cfg::building_modifier_share_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
