@@ -362,6 +362,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "variable_op"
+name = "Variable effect store"
+description = "Prototype: the change, subtract, multiply and divide variable effects reuse the entry they found. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "trade_power_skip"
 name = "Trade power reuse"
 description = "Prototype: keeps a province's daily trade power while nothing it is computed from changed. Same values."

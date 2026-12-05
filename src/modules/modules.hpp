@@ -66,6 +66,8 @@ bool InstallFavorsScan(anvil::Host& host, Mode mode);  // prototype, off by defa
 void ReportFavorsScan();  // at exit: favors_scan.tsv once more
 bool InstallTradePowerSkip(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportTradePowerSkip();  // at exit: trade_power_skip.tsv once more
+bool InstallVariableOp(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportVariableOp();  // at exit: variable_op.tsv once more
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default

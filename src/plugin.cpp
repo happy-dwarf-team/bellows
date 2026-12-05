@@ -76,6 +76,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"fleet_reach report", sb::ReportFleetReach},
         {"favors_scan report", sb::ReportFavorsScan},
         {"trade_power_skip report", sb::ReportTradePowerSkip},
+        {"variable_op report", sb::ReportVariableOp},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -198,6 +199,9 @@ struct Bellows : anvil::Plugin {
             Feature("province_modifier_heap", sb::InstallProvinceModifierHeap, &cfg::province_modifier_heap_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
+            // prototype, off by default: redirects the calls of 0xD7C450 in 0x6636D0, 0x663C40, 0x6641B0 and
+            // 0x664740.
+            Feature("variable_op", sb::InstallVariableOp, &cfg::variable_op_check),
             // prototype, off by default: innermost hooks of 0xDF320 and 0x93D750.
             Feature("ets_lookup", sb::InstallEtsLookup, &cfg::ets_lookup_check),
             // prototype, off by default: an innermost hook of 0xC49DC0.
