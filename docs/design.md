@@ -1967,6 +1967,34 @@ list size and the graphical fields), and leaves the fresh copy to the caller, wh
 combine: the cached copies come from whatever allocator the game's own call uses at that moment, and are freed, if
 ever, through the same ownership test.
 
+### reform_attr_filter (simulation, prototype)
+
+`0x7A6020` answers whether one government reform has an attribute id; the `has_government_attribute` trigger
+(`0xD135C0`) asks it for each reform of a country's stack from the top and stops at the first yes. A reform and
+each of its conditional entries keep two sets of ids (`+0x500` and `+0x580`: an `unordered_set<int>`, its list
+head at `+0x4F0`/`+0x570`, buckets of first/last node, mask at `+0x518`/`+0x598`, the id at `+0x10` of a node,
+FNV-1a over the id's four bytes, a bucket walked from its last node back). When the reform has entries (count
+`+0x5BC`, pointers `+0x5B0`) and every record of the DLC list that the function's first `lea` names passes, the
+function sets up a trigger scope on its stack and, for each entry, evaluates the entry's triggers (`+0x2A8`, count
+`+0x2B4`, virtual `+0x30`) before it probes that entry's two sets; the reform's own sets come last.
+
+An entry whose sets lack the id cannot make the answer true, so its triggers need not run; when no entry has the
+id, the answer is the reform's own sets and the scope is not needed either. That is the same answer only if the
+skipped triggers only read game state. The detour (one hook at the entry, `reform_attr_core.hpp` for the game's set
+lookup) answers itself when no entry has the id and every trigger of every entry is a kind on a list: the
+`has_dlc`, `has_global_flag` and a bool game-rule trigger's `Evaluate` (`0xCC6140`, `0xC4D500`, `0xD27820`), and
+AND, OR and NOT (`0xB98200`, `0xB985B0`, `0xB98910`, children at `+0x08`, count at `+0x14`) whose children are on
+the list too. The kind is the `Evaluate` in the trigger's vtable slot `+0x30`, compared with the six functions
+declared in `symbols.toml`. Anything else, or an entry with the id, runs the game's function. On Ante Bellum 1597
+and Anbennar 1623 a year asks 59 and 89 million times, 5.5 and 7.9 million with entries, and in 99.7 % of those no
+entry has the id; the triggers met there were only the kinds above.
+
+`"verify"` runs the game's function on every call the module would answer and compares; `"on"` compares every
+1024th and goes back to the game's function for good after a difference. `reform_attr_filter.tsv` (calls, calls
+with entries, answered, sent to the game because an entry has the id or a trigger is not on the list,
+verifications, mismatches, disabled) and `reform_attr_filter_triggers.tsv` (the `Evaluate` RVAs of triggers not on
+the list) every 5 s and at exit. The function and the six `Evaluate`s are declared whole in `symbols.toml`.
+
 ### knowledge_index (simulation, prototype)
 
 The refresh `0x93FE30` of a country S (from the daily country update, and from the owner change `0xA00270` when a
