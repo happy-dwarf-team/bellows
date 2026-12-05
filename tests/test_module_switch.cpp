@@ -134,12 +134,15 @@ int main() {
     // Default also runs the parallel loops on Bellows' pool (series on the base game, Ante Bellum and Anbennar);
     // M&T 3.0 leaves it out until a series there.
     expect("default", nullptr, with({"parfor_pool"}), defaultValues);
+    // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
+    std::set<std::string> mt3Values = defaultValues;
+    mt3Values.insert("province_flag_test");
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
     // trigger_switch pulse, its province modifier recalculations and its government names.
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
                  "govname_select", "building_modifier_share"}),
-           defaultValues);
+           mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
         const toml::table& p = *node.as_table();
