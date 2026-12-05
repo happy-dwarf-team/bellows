@@ -3115,7 +3115,7 @@ values.flags_end_offset = { at = 0x327, size = 4, is = 0x1D0 }
 values.flags_offset = { at = 0x32E, size = 4, is = 0x1C8 }
 values.permanent_flags_end_offset = { at = 0x348, size = 4, is = 0x210 }
 values.permanent_flags_offset = { at = 0x34F, size = 4, is = 0x208 }
-note = "0xC4DB60: the province flag test: a scope without a province (+0x28 == 0) logs an error and answers false; else the flag id from vtable +0x80, then a scan of the province's two int16 vectors (+0x1C8..+0x1D0, then +0x208..+0x210; province = game state + 0x1CA8 base + id * 0x2E10). Not hooked: the module reads its layout; the whole function"
+note = "0xC4DB60: the province flag test: a scope without a province (+0x28 == 0) logs an error and answers false; else the flag id from vtable +0x80, then a scan of the province's two int16 vectors (+0x1C8..+0x1D0, then +0x208..+0x210; province = game state + 0x1CA8 base + id * 0x2E10). Hooked only with province_flag_test (province_flag_index): a clear bit answers false; the whole function"
 
 [symbol.province_flag_test.build."eu4-1.37.5-steam-win64"]
 rva = 0xC4DB60

@@ -84,6 +84,7 @@ bool InstallTriggerSwitchCache(anvil::Host& host, Mode mode);  // prototype, off
 void NoteTriggerSwitchCacheSession() noexcept;  // from anvil-game's session event: the kept objects are freed
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
+void SetProvinceFlagTest(bool on);  // province_flag_test: whether InstallProvinceFlagIndex also hooks the flag test
 bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveChecksum(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveInflate(anvil::Host& host, Mode mode);  // prototype, off by default

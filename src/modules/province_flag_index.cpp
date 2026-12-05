@@ -17,10 +17,16 @@
 //   0x76E450 and 0x74E660 (the two functions that refill the province list in place, keeping its buffer when it is
 //   big enough: the random map, the map_random console command, setup): after the game's function, the layout is
 //   dropped, since the list's address and count may be the same with other provinces at its positions.
+//   0xC4DB60 (the province flag test, has_province_flag), only with the setting province_flag_test: on the main
+//   thread, for the game's flag test with a static name in a province scope, a clear bit in the flag's bitset means
+//   the province holds no such flag, so the answer is false without the scan of its two vectors; a set bit leaves the
+//   answer to the game, and a false answer clears the bit. Any limit, `if` or trigger that tests a province flag gets
+//   it, not only the walks the module runs.
 //
 // "verify" never skips: every province is visited as the game does, and each one the index would have skipped while
 // it holds the flag counts as a mismatch. "on" does that check on every 64th walk and goes back to the game's walks
-// for good after a mismatch. A background thread writes the counters every 5 s to province_flag_index.tsv.
+// for good after a mismatch. The flag test likewise: "verify" asks the game for every clear bit and counts a true
+// answer as a mismatch; "on" asks for every 64th and goes back to the game after a true one. A background thread writes the counters every 5 s to province_flag_index.tsv.
 #include "modules.hpp"
 #include "../file_write.hpp"
 #include "province_flag_index_core.hpp"
@@ -368,6 +374,76 @@ void ReadFlagsDetour(void* flags, void* reader, std::int32_t a3) {
     }
 }
 
+// province_flag_test: the flag test itself (0xC4DB60) answers false from a clear bit. Main thread only; the
+// counters are plain stores of that thread (the writer thread reads them as they are).
+using FlagTestFn = bool (*)(void* trigger, void* scope);
+anvil::HookOf<sym::province_flag_test> g_testHook;
+FlagTestFn g_test = nullptr;
+bool g_testWanted = false;
+std::size_t g_testScopeProvince = 0;
+std::uint64_t g_testSequence = 0;
+volatile std::uint64_t g_tests = 0, g_testAbsent = 0, g_testAsked = 0, g_testSettled = 0, g_testChecked = 0,
+                       g_testMismatches = 0, g_testOther = 0;
+
+bool FlagTestDetour(void* trigger, void* scope) {
+    if (EU4SB_ProvinceFlagIndexStats.cacheDisabled != 0 || !OnMainThread()) return g_test(trigger, scope);
+    g_tests = g_tests + 1;
+    const std::int32_t pid = At<std::int32_t>(scope, g_testScopeProvince);
+    // Only the game's own flag test with a static flag name; a scope without a province takes the game's error path.
+    if (pid <= 0 || At<const void*>(trigger, 0) != g_flagTestVtable || At<std::size_t>(trigger, g_flagDynamicSize) != 0) {
+        g_testOther = g_testOther + 1;
+        return g_test(trigger, scope);
+    }
+    const std::int16_t flag = At<std::int16_t>(trigger, g_flagId);
+    sb::pfi::Bits* bits = nullptr;
+    std::size_t pos = 0;
+    const unsigned char* provinces = nullptr;
+    try {
+        const unsigned char* gs = *g_gameState;
+        sb::pfi::Layout* layout = gs != nullptr ? CurrentLayout(gs) : nullptr;
+        if (layout != nullptr && static_cast<std::size_t>(pid) < layout->posOf.size() &&
+            layout->posOf[static_cast<std::size_t>(pid)] >= 0) {
+            pos = static_cast<std::size_t>(layout->posOf[static_cast<std::size_t>(pid)]);
+            provinces = static_cast<const unsigned char*>(layout->provinces);
+            const sb::pfi::Layout& l = *layout;
+            bits = g_index->Ensure(*layout, flag, [&](std::size_t p) {
+                return HasFlag(provinces + static_cast<std::size_t>(l.pidAt[p]) * g_provinceSize, flag);
+            });
+        }
+    } catch (...) {
+        bits = nullptr;
+    }
+    if (bits == nullptr) {
+        g_testOther = g_testOther + 1;
+        return g_test(trigger, scope);
+    }
+    const unsigned char* province = provinces + static_cast<std::size_t>(pid) * g_provinceSize;
+    if (sb::pfi::Answer(*bits, pos) == sb::pfi::TestAnswer::kAsk) {
+        g_testAsked = g_testAsked + 1;
+        const bool held = g_test(trigger, scope);
+        if (!held) {
+            sb::pfi::Settle(*bits, pos, [&](std::size_t) { return HasFlag(province, flag); });
+            g_testSettled = g_testSettled + 1;
+        }
+        return held;
+    }
+    // A clear bit: the province holds no such flag. "verify" asks the game every time, "on" every 64th time.
+    if (!g_verifyOnly && (++g_testSequence & 63) != 0) {
+        g_testAbsent = g_testAbsent + 1;
+        return false;
+    }
+    g_testChecked = g_testChecked + 1;
+    const bool held = g_test(trigger, scope);
+    if (held) {
+        g_testMismatches = g_testMismatches + 1;
+        InterlockedIncrement64(&EU4SB_ProvinceFlagIndexStats.mismatches);
+        if (!g_verifyOnly) Disable(1);
+    } else {
+        g_testAbsent = g_testAbsent + 1;
+    }
+    return held;
+}
+
 // The province list refilled in place (its buffer and count may stay the same): the next walk starts over.
 void RebuildDetour(void* gameState) {
     g_rebuild(gameState);
@@ -394,6 +470,18 @@ void WriteFile() {
             << "\t" << g_healed << "\t" << g_notes << "\t" << g_readsNoted << "\t" << g_index->rebuilds_ << "\t"
             << g_index->builds_ << "\t" << g_index->drops_ << "\t" << g_layoutRefused << "\t" << g_listRefills << "\t" << g_listWalks << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\province_flag_index.tsv", out.str());
+        if (g_testWanted) {
+            // tests = calls on the main thread; absent = answered false (checked ones included), asked = left to the
+            // game for a set bit, settled = set bits cleared after the game's false, checked = clear bits the game
+            // also answered, mismatches = of those, true (the index goes back to the game), other = calls the
+            // bitsets cannot answer (no province, a dynamic flag name, another trigger class, no layout).
+            std::ostringstream t;
+            t << "mode\ttests\tabsent\tasked\tsettled\tchecked\tmismatches\tother\tdisabled\n"
+              << (g_verifyOnly ? "verify" : "on") << "\t" << g_tests << "\t" << g_testAbsent << "\t" << g_testAsked << "\t"
+              << g_testSettled << "\t" << g_testChecked << "\t" << g_testMismatches << "\t" << g_testOther << "\t"
+              << s.cacheDisabled << "\n";
+            sb::ReplaceFileWith(*g_dir + L"\\province_flag_test.tsv", t.str());
+        }
     } catch (...) {
     }
 }
@@ -402,7 +490,8 @@ DWORD WINAPI WriterThread(void*) {
     LONG64 written = -1;
     for (;;) {
         Sleep(kWriteEveryMs);
-        const LONG64 now = EU4SB_ProvinceFlagIndexStats.requests + EU4SB_ProvinceFlagIndexStats.skips + g_notes;
+        const LONG64 now = EU4SB_ProvinceFlagIndexStats.requests + EU4SB_ProvinceFlagIndexStats.skips + g_notes +
+                           static_cast<LONG64>(g_tests);
         if (now != written) {
             written = now;
             WriteFile();
@@ -500,6 +589,13 @@ bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode) {
     } else {
         Log(ANVIL_LOG_WARNING, "province_flag_index: random_province's list differs from the walks; left to the game");
     }
+    if (g_testWanted) {
+        // The test reads the scope's province where the game does (+0x28) and the flag id as the getter does.
+        g_testScopeProvince = test("scope_province_offset");
+        host.hook(g_testHook, sym::province_flag_test, &FlagTestDetour);
+        undo.add(g_testHook);
+        g_test = g_testHook.next_pointer();
+    }
     host.subscribe(ANVIL_GAME_EVENT_FRAME, [] {
         if (g_mainThread == 0) InterlockedExchange(reinterpret_cast<volatile LONG*>(&g_mainThread), static_cast<LONG>(GetCurrentThreadId()));
     });
@@ -511,9 +607,12 @@ bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode) {
         SetThreadDescription(thread, L"bellows province_flag_index writer");
         CloseHandle(thread);
     }
-    Log(ANVIL_LOG_INFO, "province_flag_index: %s province walks with a flag test first", g_verifyOnly ? "checking" : "indexing");
+    Log(ANVIL_LOG_INFO, "province_flag_index: %s province walks with a flag test first%s", g_verifyOnly ? "checking" : "indexing",
+        g_testWanted ? ", and the flag test (province_flag_test)" : "");
     return true;
 }
+
+void SetProvinceFlagTest(bool on) { g_testWanted = on; }
 
 // A save loaded or left: the main thread drops the layout and every bitset before its next walk.
 void NoteProvinceFlagIndexSession() noexcept {

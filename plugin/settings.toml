@@ -95,6 +95,14 @@ description = "Prototype: works out each pair of countries' border distance once
 module = "port_table"
 restart = true
 
+[setting.province_flag_test]
+type = "bool"
+default = false
+label = "Prototype: province flag tests from the index"
+description = "Prototype: a province flag test answers no from the index when the province never got the flag. Same answers."
+module = "province_flag_index"
+restart = true
+
 [setting.save_compress_threads]
 type = "bool"
 default = false
