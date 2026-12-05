@@ -46,14 +46,14 @@ code only.
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
-| `month_loops` | Simulation, prototype, off by default: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
+| `month_loops` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
-| `trigger_switch_cache` | Simulation, prototype, off by default: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
+| `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order (§6a) | see §6a |
-| `is_number` | Simulation, prototype, off by default: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
-| `province_modifier_heap` | Simulation, prototype, off by default; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
+| `is_number` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
+| `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
@@ -1602,6 +1602,9 @@ exclusive with `variable_op` or hand its found node to the same frame slot.
 
 ### ets_lookup (simulation, prototype)
 
+Off by default; on in the Default and `mt3` profiles since the lab's series of 5 December 2026
+([measurements](measurements.md)).
+
 `0xDF320` is tbb's lookup of the calling thread's element in an `enumerable_thread_specific` (what a `combinable`
 holds). The object keeps a root array at `+0x08` and a count at `+0x10`; an array is the next (older) array at
 `+0x00`, `lg` at `+0x08` and `1 << lg` slots of 16 bytes from `+0x10`: a 32-bit thread id (0 = empty) and the
@@ -1667,8 +1670,9 @@ nothing. `country_flag_scan_core.hpp` and its test hold the search.
 
 ### timed_modifier_skip (simulation, prototype)
 
-Off by default; on in the `mt3` profile (Meiou and Taxes 3.0), where the walk is largest. Default leaves it out:
-the lab's base-game series gave no verdict ([measurements](measurements.md)).
+Off by default; on in the Default and `mt3` profiles since the lab's series of 5 December 2026: the walk's
+segment is faster on the base game, Anbennar and Meiou and Taxes, and the whole tick not slower
+([measurements](measurements.md)).
 
 `0x9F6FD0` runs once a day for every province, from the province's daily update `0x9F52E0` on the main thread (its
 one caller). It walks the province's vector of timed-modifier pointers (`+0x2F0..+0x2F8`) from the back and removes
@@ -1849,6 +1853,9 @@ worlds with dead and special countries, shared ids, out-of-range war entries
 and gains that wrap.
 
 ### trade_power_skip (simulation, prototype)
+
+Off by default; on in the Default and `mt3` profiles since the lab's series of 5 December 2026
+([measurements](measurements.md)).
 
 Once a day a province's daily update `0x9F52E0` (main thread) calls `0xA21650`, which stores `0xA20CA0(province)` into
 `+0x890`; `0xA21650` asks for no description, so `0xA20CA0` builds no strings. It returns 0 when the trade node
