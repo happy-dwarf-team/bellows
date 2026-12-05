@@ -61,6 +61,7 @@ code only.
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
+| `unit_name_index` | Simulation, off by default: a new unit's name is checked against a set of the country's unit names, built once per name, instead of a walk over every unit per candidate | see §6a |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -1973,6 +1974,30 @@ list size and the graphical fields), and leaves the fresh copy to the caller, wh
 `building_modifier_share.tsv` gets the counters every 5 s and at exit. The module and `province_modifier_heap`
 combine: the cached copies come from whatever allocator the game's own call uses at that moment, and are freed, if
 ever, through the same ownership test.
+
+### unit_name_index (simulation, prototype)
+
+`0x2CE9D0` makes the name of a country's new army or navy unit. It tries the names of the country's list (army
+`+0x1140`, navy `+0x1158`, with `$PROVINCE$` replaced), then, once every one is taken, numbered names (the `ORDER`
+key with an ordinal 1, 2, 3, ...). For every candidate it walks the country's whole unit list (head at `+0xD18`; a
+node holds the unit at `+0x0` and the next node at `+0x10`), asks each unit for its name (virtual `+0x40`) and
+compares it with the candidate: `0x2CEB63` for a name of the list, `0x2CED71` for a numbered name. A country with
+N units whose numbered names are taken up to k pays k walks of N units for one new unit. In the lab's sample of a
+1719 save with a played Russia of about 2,000 regiments, this was most of the daily serial province loop
+(`0x9F52E0` → `0x251690` → `0x251DF0` → `0x2CE9D0`); AI countries of a few hundred regiments barely reach it.
+
+The module replaces the two walks (`replace_block`). The first walk of a call reads every unit's name once, in
+list order and through the same virtual call, into a hash set that maps a name to the first node holding it; that
+walk and every later one of the same call answer from the set, and leave the registers as the game's walk leaves
+them for the same answer (the node in `rbx`, the exit the game's branch takes). A hook on `0x2CE9D0` starts a new
+set at every call, so nothing is kept between calls: units created, renamed or removed between two calls need no
+invalidation, and within a call the game changes no unit. If the set cannot be built (out of memory), the game's
+walk answers.
+
+`"verify"` also walks the list as the game does, uses the walk's answer and counts the walks where the set's
+answer differs (found or not, or another first node). `unit_name_index.tsv` gets the calls, walks, sets built, the
+units read into the sets, the units the game's walks read (verify only) and the most walks of one call, every 5 s
+and at exit.
 
 ### knowledge_index (simulation, prototype)
 

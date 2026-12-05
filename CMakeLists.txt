@@ -154,6 +154,7 @@ set(SB_SOURCES
     src/modules/favors_scan.cpp
     src/modules/trade_power_skip.cpp
     src/modules/building_modifier_share.cpp
+    src/modules/unit_name_index.cpp
     src/modules/variable_op.cpp
     src/modules/same_federation.cpp
     src/modules/knowledge_index.cpp
