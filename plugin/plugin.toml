@@ -394,6 +394,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "reform_attr_filter"
+name = "Reform attribute filter"
+description = "Prototype: the reform attribute test skips conditional triggers that cannot change its answer. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
