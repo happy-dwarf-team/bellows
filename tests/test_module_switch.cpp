@@ -138,7 +138,7 @@ int main() {
     // trigger_switch pulse, its province modifier recalculations and its government names.
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
-                 "govname_select"}),
+                 "govname_select", "building_modifier_share"}),
            defaultValues);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
