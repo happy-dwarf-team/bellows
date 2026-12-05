@@ -1849,7 +1849,11 @@ and pooled, items, chunks, chunks run by workers, ns per item) every 5 s.
 
 ### favors_scan (simulation, prototype)
 
-Off by default. Once a month the game runs `0x2F99E0` for every country in a
+Off by default; on in the Default profile since the lab's series of 5–6 December 2026: the monthly loop's own time
+on the main thread faster on Anbennar 1444, the tick's work not slower ([measurements](measurements.md)). Not in
+`mt3`: no series ran there.
+
+Once a month the game runs `0x2F99E0` for every country in a
 parallel loop (`0x77EE90`, called only by the monthly update `0x75D690`; its
 body only calls `0x2F99E0`). For a live country (self) the function walks
 the game state's whole country list (+0x1D08, count +0x1D14), tests each
