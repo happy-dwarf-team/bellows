@@ -145,6 +145,7 @@ set(SB_SOURCES
     src/modules/save_inflate.cpp
     src/modules/province_modifier_heap.cpp
     src/modules/variable_read.cpp
+    src/modules/variable_dense.cpp
     src/modules/ets_lookup.cpp
     src/modules/country_flag_scan.cpp
     src/modules/timed_modifier_skip.cpp
@@ -219,7 +220,7 @@ if(SB_BUILD_TESTS)
         # /UNDEBUG: the tests use assert(), which Release would compile out.
         target_compile_options(sb_test_support PUBLIC /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
-    foreach(test file_write module_switch trigger_intern token_dict_cache text_lexer metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile day_kind province_loop army_search score_probe monthly_probe modifier_merge modifier_lookup port_table trade_downstream border_pairs province_modifier_view army_search_memo modifier_reset_once is_number naval_bases serial_loop diplo_scan relation_month month_loops knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read variable_write rough_travel reform_validate govname_select trigger_switch_cache ets_lookup country_flag_scan parfor_probe timed_modifier_skip fleet_reach parfor_tasks save_checksum parfor_pool favors_scan trade_power_skip variable_op same_federation)
+    foreach(test file_write module_switch trigger_intern token_dict_cache text_lexer metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile day_kind province_loop army_search score_probe monthly_probe modifier_merge modifier_lookup port_table trade_downstream border_pairs province_modifier_view army_search_memo modifier_reset_once is_number naval_bases serial_loop diplo_scan relation_month month_loops knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read variable_write rough_travel reform_validate govname_select trigger_switch_cache ets_lookup country_flag_scan parfor_probe timed_modifier_skip fleet_reach parfor_tasks save_checksum parfor_pool favors_scan trade_power_skip variable_op same_federation variable_dense)
         add_executable(test_${test} tests/test_${test}.cpp)
         target_link_libraries(test_${test} PRIVATE sb_test_support)
         add_test(NAME ${test} COMMAND test_${test})

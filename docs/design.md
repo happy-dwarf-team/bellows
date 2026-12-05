@@ -1588,6 +1588,38 @@ never turned itself off. The three off runs and one bypassed run end in the same
 `campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
 as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
 
+#### variable_dense_probe (a prototype value of variable_read, off by default)
+
+A probe, not a module to ship: does a dense store of the provinces' variables make the variable-heavy days of a
+mod faster than the game's walk? Two indexes of (map, name) → node (the first version above, and a later
+per-province name-id table) were slower than the walk, which is short and warm in the game: a cache of node
+pointers takes as many memory reads as the walk. A store of the **values**, indexed by a name id remembered per
+script node, takes one. The probe answers reads only; the game's maps stay the record and every store still goes
+through the game's code.
+
+- Ids: one per distinct name, for the life of the process. A caller's name (an MSVC `std::string`) maps to its id
+  through a table keyed by the string object's address and its 32 bytes (and, for a name held on the heap, its
+  bytes), so a script node's member costs one table read and a reused temporary gets the right id.
+- Arrays: one `int32` array per province of the game state's province array (`+0x1CA8..+0x1CB0`, 0x2E10 bytes a
+  province), indexed by id, `INT32_MIN` for "no variable" (a province holding that value stays the game's). Every
+  province is filled from its map (`+0x248`) at the first frame after a session starts; a province whose map the
+  game clears (`0x417110`) is filled again when next read. `0xD7C450` (the store by name, hooked whole) writes the
+  stored value into a filled province's array after the game's store. A store or clear of a province's map on
+  another thread, a new province array or a session change drops every array.
+- Reads answered on the main thread: `variable_read`'s read for a scope (a province's map at depth 0) and the walks
+  of the seven arithmetic effects (`0x6636D0` +0x109, `0x663C40` +0x109, `0x6641B0` +0x109, `0x664740` +0x156,
+  `0x664D30` +0x116, `0x665340` +0x78, `0x665B60` +0x156, redirected calls of `0x1FD1A0`). After the walk each
+  effect reads only the found node's value at `+0x30` (null or the map's head meaning "absent"), so the redirected
+  walk answers with the array slot − 0x30 as the node. `variable_op`, which writes into the walk's node, has to be
+  off; the plugin leaves the probe off when it is on.
+- The check: with `variable_read_check` on, every answer is compared with the game's (the walk's node value, or
+  `variable_read`'s own comparison with `0xD7CE90`) and the game's answer is returned; otherwise every 1024th answer
+  is, and the first difference turns the probe off. `variable_dense.tsv` every 5 s: answers by path and effect,
+  checks, differences, fills and their time, the arrays' bytes, drops.
+
+Not supported: saves and loads (the arrays are dropped and filled again; a save reads the game's nodes, which hold
+the same values), countries and a trigger's local sets (the game's walk), multiplayer (not measured).
+
 ### variable_op (simulation, prototype)
 
 The effects `change_variable`, `subtract_variable`, `multiply_variable` and `divide_variable` (`0x6636D0`,

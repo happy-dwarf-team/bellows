@@ -86,8 +86,11 @@ std::int32_t* ReadDetour(std::int32_t* out, const void* scope, const void* name)
     }
     InterlockedIncrement64(&s.requests);
     std::int32_t ours = 0;
+    bool dense = false;
     if (vars == nullptr) {
         InterlockedIncrement64(&g_readNoOwner);
+    } else if (sb::DenseScopeRead(vars, name, &ours)) {
+        dense = true;  // variable_dense_probe: a province's array
     } else if (void* node = GameFind(static_cast<unsigned char*>(vars) + kMap, name)) {
         ours = sb::vr::NodeValue(node);
     } else {
@@ -97,6 +100,7 @@ std::int32_t* ReadDetour(std::int32_t* out, const void* scope, const void* name)
         InterlockedIncrement64(&s.verifications);
         std::int32_t* result = g_read(out, scope, name);
         if (*result != ours) {
+            if (dense) sb::NoteDenseDifference();
             InterlockedIncrement64(&s.mismatches);
             if (!g_verifyOnly && InterlockedExchange(&s.cacheDisabled, 1) == 0)
                 sb::Log(ANVIL_LOG_WARNING, "variable_read: a read for a scope differed from the game's; back to the game's function");
@@ -176,6 +180,7 @@ bool InstallVariableRead(anvil::Host& host, Mode mode) {
         CloseHandle(thread);
     }
     Log(ANVIL_LOG_INFO, "variable_read: %s script variable reads for a scope", g_verifyOnly ? "verifying" : "answering");
+    if (VariableDenseProbeWanted()) InstallVariableDense(host, mode);
     return true;
 }
 

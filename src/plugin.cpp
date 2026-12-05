@@ -78,6 +78,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"trade_power_skip report", sb::ReportTradePowerSkip},
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"variable_op report", sb::ReportVariableOp},
+        {"variable_dense_probe report", sb::ReportVariableDense},
         {"same_federation report", sb::ReportSameFederation},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
@@ -322,6 +323,11 @@ struct Bellows : anvil::Plugin {
         sb::SetModifierMergeDense(cfg::modifier_merge_dense.get());
         sb::SetBorderPairs(cfg::border_distance_pairs.get());
         sb::SetProvinceFlagTest(cfg::province_flag_test.get());
+        // The probe answers the arithmetic effects' walks with its own slots; variable_op writes into the node
+        // the walk found, so the two do not run together.
+        if (cfg::variable_dense_probe.get() && named("variable_op").mode != sb::Mode::Off)
+            sb::Log(ANVIL_LOG_INFO, "variable_dense_probe: needs variable_op off; probe off");
+        sb::SetVariableDenseProbe(cfg::variable_dense_probe.get() && named("variable_op").mode == sb::Mode::Off);
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
                                     : diagnostics && cfg::save_compress_check.get() ? 2
@@ -373,6 +379,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
+            sb::NoteVariableDenseSession();
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteTradePowerSkipSession();
