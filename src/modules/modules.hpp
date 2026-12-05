@@ -51,6 +51,15 @@ bool InstallRoughTravel(anvil::Host& host, Mode mode);  // from InstallArmySearc
 bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
+// variable_dense_probe (a value of variable_read): dense per-province copies of the script variables.
+void SetVariableDenseProbe(bool on);
+bool VariableDenseProbeWanted();
+bool InstallVariableDense(anvil::Host& host, Mode mode);  // from InstallVariableRead
+// variable_read's read for a scope from a province's array (0 when absent); false when the probe does not answer.
+bool DenseScopeRead(const void* vars, const void* name, std::int32_t* value);
+void NoteDenseDifference();  // variable_read's check found an answer of the probe different from the game's
+void NoteVariableDenseSession() noexcept;  // from anvil-game's session event: every array is filled again
+void ReportVariableDense();  // at exit: variable_dense.tsv once more
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default

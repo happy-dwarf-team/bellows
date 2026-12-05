@@ -103,6 +103,14 @@ description = "Prototype: a province flag test answers no from the index when th
 module = "province_flag_index"
 restart = true
 
+[setting.variable_dense_probe]
+type = "bool"
+default = false
+label = "Prototype: province variables from dense arrays"
+description = "Probe: answers province script variable reads from dense copies. Same answers; off after a difference."
+module = "variable_read"
+restart = true
+
 [setting.save_compress_threads]
 type = "bool"
 default = false
