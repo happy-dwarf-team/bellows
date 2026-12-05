@@ -253,9 +253,7 @@ struct Bellows : anvil::Plugin {
             // hooks the entries of 0x1798A0 and 0x179E90 (the game's parallel loops) and only calls on.
             Profile("parfor_probe", sb::InstallParforProbe, cfg::parfor_probe),
         };
-        std::vector<const char*> names;
-        for (const auto& m : modules) names.push_back(m.name);
-        Guarded("benchmark", [&] { sb::bench::Join(host, names); });  // the Benchmark tab, not the modules
+        Guarded("benchmark", [&] { sb::bench::Join(host); });  // the Benchmark tab, not the modules
 
         // What the core turned on (anvil.toml, the modules' `default`), and the values Anvil validated
         // (defaults, the player's file, ANVIL_BELLOWS_* overrides).
@@ -354,8 +352,10 @@ struct Bellows : anvil::Plugin {
             summary += std::string(summary.empty() ? "" : ", ") + m.name + "=" + (mode == "failed" ? "FAILED" : mode);
             sb::bench::SetMode(m.name, mode.c_str());
         }
-        // A module without code of its own, so not in the table; it has no benchmark field (the report is full).
+        // A module without code of its own, so not in the table; its slot of the packed modes, as Diagnostics'.
         summary += std::string(", verifypath_session=") + (verifyPathSession ? "on" : "off");
+        sb::bench::SetMode("verifypath_session", verifyPathSession ? "on" : "off");
+        sb::bench::SetMode("diagnostics", diagnostics ? "on" : "off");
         sb::Log(ANVIL_LOG_INFO, "modules: %s", summary.c_str());
 
         // The plugin.toml dependency makes anvil-game load first (both are early).

@@ -16,11 +16,14 @@
 // the load ("off", "FAILED", a "module off" or "needs Anvil" line, any warning the load logs on its own thread),
 // whatever the reason. It needs
 // no expected line kept by hand, so a module that a new SDK pin turns off cannot pass with CI green.
+// Every scenario also pins src/mode_slots.hpp against plugin.toml: every module has one slot of the packed
+// modes, and the slots of earlier releases keep their place.
 //   test_plugin_load <bellows.dll> <plugin folder> ok|refuse|old|modules|nolisting|checks0..checks4|available
 #include <anvil/anvil_benchmark.h>
 #include <anvil/anvil_game.h>
 #include <anvil/anvil_plugin.h>
 
+#include "mode_slots.hpp"
 #include "settings.gen.h"
 #include "symbols.gen.h"
 
@@ -248,18 +251,68 @@ std::vector<std::string> g_moduleCalls;
 std::set<std::string> g_manifestModules;  // the ids of plugin.toml's [[modules]], as Anvil knows them
 unsigned char g_moduleHandles[64] = {};  // a distinct address per module; the stand-in calls ignore `self`
 
-// The `id` of each [[modules]] table of the built plugin's plugin.toml.
-std::set<std::string> ManifestModules(const fs::path& manifest) {
-    std::set<std::string> out;
+// The `id` of each [[modules]] table of the built plugin's plugin.toml, in its order.
+std::vector<std::string> ManifestModuleList(const fs::path& manifest) {
+    std::vector<std::string> out;
     std::ifstream in(manifest);
     bool in_module = false;
     for (std::string line; std::getline(in, line);) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.starts_with("[")) in_module = line == "[[modules]]";
-        if (in_module && line.starts_with("id = \"") && line.ends_with("\"")) out.insert(line.substr(6, line.size() - 7));
+        if (in_module && line.starts_with("id = \"") && line.ends_with("\"")) out.push_back(line.substr(6, line.size() - 7));
     }
     return out;
 }
+
+// The slots of the Benchmark report's packed modes as Bellows 3.0 shipped them (plugin.toml's order on
+// 5 December 2026). A field's name never changes its meaning: these stay where they are, and a module
+// added later takes a slot after them.
+constexpr const char* kShippedSlots[] = {
+    "mimalloc", "open_warmup", "ram_prefetch", "verifypath_listing", "listing_lookup", "exists_index",
+    "trigger_intern", "metascript_subst", "metascript_blocks", "attr_cache", "token_dict_cache", "text_lexer",
+    "loc_index", "history_add", "fixed_read", "checksum_defer", "verifypath_session", "range_witness",
+    "frame_pacing", "pops_pacing", "never_throttle", "modifier_merge", "port_table", "province_modifier_view",
+    "army_search_memo", "conquer_scan", "diplo_scan", "relation_month", "month_loops", "modifier_reset_once",
+    "reform_validate", "govname_select", "trigger_switch_cache", "province_flag_index", "is_number",
+    "province_modifier_heap", "variable_read", "ets_lookup", "country_flag_scan", "timed_modifier_skip",
+    "fleet_reach", "parfor_tasks", "parfor_pool", "favors_scan", "variable_op", "trade_power_skip",
+    "same_federation", "building_modifier_share", "province_view_leak", "knowledge_index", "save_compress",
+    "variable_write", "transfer_skip", "save_checksum", "save_inflate", "diagnostics"};
+// Modules removed from plugin.toml since: their slots stay and read "off".
+const std::set<std::string> kRemovedModules = {};
+
+// src/mode_slots.hpp against plugin.toml: append-only, one slot per module, no slot for a name that is not one.
+void CheckModeSlots(const std::vector<std::string>& manifest) {
+    const std::size_t shipped = std::size(kShippedSlots);
+    assert(std::size(sb::bench::kModeSlots) >= shipped);
+    for (std::size_t i = 0; i < shipped; ++i) {
+        if (std::string(sb::bench::kModeSlots[i]) != kShippedSlots[i]) {
+            std::printf("mode slot %zu is %s, shipped as %s: slots are append-only\n", i, sb::bench::kModeSlots[i],
+                        kShippedSlots[i]);
+            assert(false);
+        }
+    }
+    std::set<std::string> slots;
+    for (const char* name : sb::bench::kModeSlots) {
+        assert(slots.insert(name).second);  // one slot per module
+        const bool known = std::find(manifest.begin(), manifest.end(), name) != manifest.end();
+        if (!known && !kRemovedModules.contains(name)) {
+            std::printf("mode slot %s is not a module of plugin.toml (a removed one goes in kRemovedModules)\n", name);
+            assert(false);
+        }
+    }
+    for (const auto& id : manifest) {
+        if (!slots.contains(id)) {
+            std::printf("module %s has no mode slot: append it to kModeSlots in src/mode_slots.hpp\n", id.c_str());
+            assert(false);
+        }
+    }
+    // 3 bits a slot below 2^53 in every field.
+    assert(sb::bench::kModesPerField * 3 <= 53);
+}
+
+// The module's mode as the report's packed field `modes.<n>` holds it (the caller holds g_mutex).
+std::string PackedMode(const std::string& module);
 
 AnvilResult Module(AnvilPlugin*, const char* module, AnvilPlugin** out) {
     std::lock_guard lock(g_mutex);
@@ -294,6 +347,20 @@ struct BenchField {
 bool g_loading = false;  // inside anvil_plugin_load
 std::map<std::string, BenchField> g_fields;
 std::map<std::string, std::string> g_values;  // field -> value as text
+
+std::string PackedMode(const std::string& module) {
+    const auto* begin = std::begin(sb::bench::kModeSlots);
+    const auto* end = std::end(sb::bench::kModeSlots);
+    const auto* found = std::find_if(begin, end, [&](const char* name) { return module == name; });
+    assert(found != end);
+    const auto slot = static_cast<std::size_t>(found - begin);
+    const std::string field = "modes." + std::to_string(slot / sb::bench::kModesPerField);
+    const long long value = std::stoll(g_values.at(field));
+    assert(value >= 0 && value < (1LL << 53));
+    const auto code = static_cast<std::size_t>((value >> (3 * (slot % sb::bench::kModesPerField))) & 7);
+    assert(code < std::size(sb::bench::kModeCodes));
+    return sb::bench::kModeCodes[code];
+}
 std::vector<std::string> g_benchErrors;       // calls Anvil would refuse
 int g_declares = 0, g_dones = 0;
 std::string g_learning;
@@ -545,7 +612,9 @@ int main(int argc, char** argv) {
     assert(argc == 4);
     g_scenario = argv[3];
     g_pluginDir = fs::absolute(argv[2]).wstring();
-    g_manifestModules = ManifestModules(fs::absolute(argv[2]) / "plugin.toml");
+    const std::vector<std::string> manifest = ManifestModuleList(fs::absolute(argv[2]) / "plugin.toml");
+    g_manifestModules = std::set<std::string>(manifest.begin(), manifest.end());
+    CheckModeSlots(manifest);
     const fs::path data = fs::temp_directory_path() / ("sb-load-test-" + std::to_string(GetCurrentProcessId()));
     fs::remove_all(data);
     fs::create_directories(data);
@@ -638,7 +707,8 @@ int main(int argc, char** argv) {
         assert(!Live("replace_block " + std::to_string(SYM_VERIFYPATH_STAT_CALL)));
         {
             std::lock_guard lock(g_mutex);
-            assert(g_values.at("listing_lookup.mode") == "off" && g_values.at("verifypath_listing.mode") == "off");
+            assert(PackedMode("listing_lookup") == "off" && PackedMode("verifypath_listing") == "off");
+            assert(PackedMode("verifypath_session") == "off");
         }
         std::printf("plugin load (%s) ok\n", g_scenario.c_str());
         std::fflush(stdout);
@@ -857,7 +927,8 @@ int main(int argc, char** argv) {
             Sleep(50);
         }
         std::lock_guard lock(g_mutex);
-        std::printf("benchmark: %zu fields declared, %zu set\n", g_fields.size(), g_values.size());
+        std::printf("benchmark: %zu fields declared, %zu set, %zu of %u free\n", g_fields.size(), g_values.size(),
+                    ANVIL_BENCHMARK_MAX_FIELDS - g_fields.size(), ANVIL_BENCHMARK_MAX_FIELDS);
         assert(g_benchErrors.empty());
         assert(g_declares >= 1 && g_dones == 1);
         const bool ok = g_scenario == "ok" || g_scenario == "modules";
@@ -869,8 +940,26 @@ int main(int argc, char** argv) {
             {"range_witness", "on"}, {"frame_pacing", "on"}, {"pops_pacing", "on"}, {"never_throttle", "on"}, {"modifier_merge", "on"}, {"port_table", "on"}, {"province_modifier_view", "on"}, {"army_search_memo", "on"}, {"save_compress", "on"}, {"transfer_skip", "on"}, {"history_add", "on"}, {"checksum_defer", "on"},
         };
         if (modules) modes["exists_index"] = modes["never_throttle"] = "off";
-        for (const auto& [module, mode] : modes) assert(g_values.at(module + ".mode") == mode);
-        assert(!g_fields.contains("tick_profile.mode"));  // the diagnostics have no mode field
+        // Modules that had no field before 3.0 (profile modules, prototypes, Diagnostics) have a slot now.
+        modes["text_lexer"] = modes["province_flag_index"] = modes["timed_modifier_skip"] = "on";
+        modes["verifypath_session"] = modes["diagnostics"] = modules ? "off" : "on";
+        for (const auto& [module, mode] : modes) {
+            if (PackedMode(module) != mode) std::printf("%s: packed %s, expected %s\n", module.c_str(), PackedMode(module).c_str(), mode.c_str());
+            assert(PackedMode(module) == mode);
+        }
+        // The readable modes: only the three a player is likely to toggle, beside their slots.
+        std::set<std::string> modeFields;
+        for (const auto& [name, field] : g_fields) {
+            if (name.ends_with(".mode")) modeFields.insert(name);
+            if (name.starts_with("modes.")) assert(field.kind == ANVIL_BENCHMARK_INT);
+        }
+        assert((modeFields == std::set<std::string>{"frame_pacing.mode", "mimalloc.mode", "never_throttle.mode"}));
+        for (const auto& f : modeFields) assert(g_values.at(f) == modes.at(f.substr(0, f.size() - 5)));
+        for (std::size_t n = 0; n < sb::bench::kModeFieldCount; ++n) assert(g_values.contains("modes." + std::to_string(n)));
+        assert(!g_fields.contains("modes." + std::to_string(sb::bench::kModeFieldCount)));
+        // Bellows 2.x declared all 128 fields, 24 of them `.mode`; now 3 `.mode` and kModeFieldCount packed
+        // ones. The line printed above shows the room left for new counters.
+        std::printf("benchmark: %zu module mode fields (2.x: 24)\n", modeFields.size() + sb::bench::kModeFieldCount);
         for (const char* field : {"exists_index.requests", "exists_index.listings", "verifypath_listing.mismatches",
                                   "attr_cache.verifications", "token_dict_cache.entries", "range_profile.checks",
                                   "range_witness.answered"}) {

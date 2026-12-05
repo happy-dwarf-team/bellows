@@ -213,7 +213,7 @@ bool InstallArmySearchMemo(anvil::Host& host, Mode mode) {
 }
 
 void ReportArmySearchMemo() {
-    // No benchmark counters: the report is at its limit of 128 fields; the mode is there, the counters in the log.
+    // No benchmark counters: the mode is in the packed modes.<n>, the counters in the log.
     LogStats("army_search_memo", EU4SB_ArmySearchMemoStats);
     ReportNavalBases();
     ReportRoughTravel();
