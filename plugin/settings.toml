@@ -614,6 +614,12 @@ type = "bool"
 default = false
 label = "Check: Main thread core"
 description = "Logs the core it would choose and keeps the game's."
+
+[setting.unit_name_index_check]
+type = "bool"
+default = false
+label = "Check: Unit name index"
+description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true
 restart = true
