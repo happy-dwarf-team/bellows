@@ -96,6 +96,9 @@ sym::Types::outliner_update::Pointer g_outliner = nullptr;
 sym::Types::membership_update::Pointer g_membership = nullptr;
 int g_outerDepth = 0, g_nestedDepth = 0;
 bool g_skipFrame = false;  // the current outer frame skips its render and HUD refreshes
+bool g_wouldSkip = false;  // the current outer frame was decided as a skip (also in count-only mode)
+// The in-game screen object's autosave request and AUTOSAVING text flags (symbol idler_autosave).
+std::size_t g_autosavePleaseOffset = 0, g_autosaveTextOffset = 0;
 sb::outer::Bucket g_bucket;
 LONG64 g_daysAtFrame = 0;
 double g_lastInputSeenMs = -1e9;
@@ -104,11 +107,11 @@ volatile LONG g_outerSpeed = -1;  // at the last game day
 volatile LONG64 g_outerDays = 0;
 enum OuterCount { kFrames, kWouldSkip, kSkipped, kDrawBucket, kDrawNotRunning, kDrawMultiplayer, kDrawBackground,
                   kDrawInput, kDrawOff, kRenderSkipped, kAlertsSkipped, kTopbarSkipped, kOutlinerSkipped,
-                  kMembershipSkipped, kOuterCounts };
+                  kMembershipSkipped, kDrawAutosave, kOuterCounts };
 constexpr const char* kOuterNames[kOuterCounts] = {
     "outer_frames", "outer_would_skip", "outer_skipped", "outer_draw_bucket", "outer_draw_not_running",
     "outer_draw_multiplayer", "outer_draw_background", "outer_draw_input", "outer_draw_off", "render_skipped",
-    "alerts_skipped", "topbar_skipped", "outliner_skipped", "membership_skipped"};
+    "alerts_skipped", "topbar_skipped", "outliner_skipped", "membership_skipped", "outer_draw_autosave"};
 volatile LONG64 g_outer[kOuterCounts] = {};
 
 // The HUD throttle. Main thread only, unless volatile.
@@ -206,7 +209,8 @@ void DecideOuterFrame(double now, const InputNow& in) {
         case sb::outer::Reason::Input: CountOuter(kDrawInput); break;
         case sb::outer::Reason::Off: CountOuter(kDrawOff); break;
     }
-    g_skipFrame = r == sb::outer::Reason::Skip && !g_outerCountOnly;
+    g_wouldSkip = r == sb::outer::Reason::Skip;
+    g_skipFrame = g_wouldSkip && !g_outerCountOnly;
     if (g_skipFrame) CountOuter(kSkipped);
     InterlockedExchange(&g_dirty, 1);
 }
@@ -228,7 +232,7 @@ void OuterFrameDetour(void* app, bool outer) {
     }
     ++g_outerDepth;
     g_frame(app, outer);
-    if (--g_outerDepth == 0) g_skipFrame = false;
+    if (--g_outerDepth == 0) g_skipFrame = g_wouldSkip = false;
 }
 
 void OuterDayDetour(void* state) {
@@ -271,7 +275,16 @@ bool HudSkipping(Hud which) noexcept {
     return true;
 }
 
+// An autosave the game asked for, or its AUTOSAVING text, draws the frame after all: the player sees the text, as
+// without the cadence. The render gets the in-game screen object, so the flags are read from a live object; the
+// HUD refreshes of this frame that came before it stay skipped.
 void RenderDetour(void* idler) {
+    if (g_wouldSkip && g_nestedDepth == 0 && g_autosavePleaseOffset != 0 &&
+        (sb::Read<std::uint8_t>(idler, g_autosavePleaseOffset) != 0 ||
+         sb::Read<std::uint8_t>(idler, g_autosaveTextOffset) != 0)) {
+        CountOuter(kDrawAutosave);
+        g_skipFrame = g_wouldSkip = false;
+    }
     if (!Skipping(kRenderSkipped)) g_inGameRender(idler);
 }
 void AlertsDetour(void* self) {
@@ -401,6 +414,8 @@ bool InstallFramePacing(anvil::Host& host, Mode mode) {
         host.hook(g_outerDayHook, sym::daily_tick, &OuterDayDetour);
         undo.add(g_outerDayHook);
         g_outerDay = g_outerDayHook.next_pointer();
+        g_autosavePleaseOffset = static_cast<std::size_t>(host.value(sym::idler_autosave, "autosave_please_offset"));
+        g_autosaveTextOffset = static_cast<std::size_t>(host.value(sym::idler_autosave, "autosave_text_offset"));
         host.hook(g_renderHook, sym::ingame_render, &RenderDetour);
         undo.add(g_renderHook);
         g_inGameRender = g_renderHook.next_pointer();
