@@ -159,8 +159,8 @@ std::int32_t Value(anvil::Host& host, const char* name) {
     return static_cast<std::int32_t>(host.value(sym::reform_has_attribute, name));
 }
 
-std::uintptr_t Address(anvil::Host& host, anvil::SymbolId id) {
-    return reinterpret_cast<std::uintptr_t>(host.address(id));
+template <class Symbol> std::uintptr_t Address(anvil::Host& host, const Symbol& symbol) {
+    return reinterpret_cast<std::uintptr_t>(host.address(symbol));
 }
 
 }  // namespace
