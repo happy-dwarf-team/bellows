@@ -30,11 +30,14 @@ static_assert(offsetof(Node, value) == vd::kNodeValue, "node layout");
 // A map: its list head (a sentinel node) at +8, as the game's std::unordered_map keeps it.
 struct Map {
     void* pad = nullptr;
-    Node* head;
+    Node* head = nullptr;  // set in the body: the sentinel is built after it
     std::vector<std::unique_ptr<Node>> nodes;
     std::unique_ptr<Node> sentinel = std::make_unique<Node>();
 
-    Map() : head(sentinel.get()) { head->next = head->prev = head; }
+    Map() {
+        head = sentinel.get();
+        head->next = head->prev = head;
+    }
     void Set(const std::string& key, std::int32_t value) {
         for (auto& n : nodes)
             if (n->key == key) {
