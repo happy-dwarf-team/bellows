@@ -198,7 +198,7 @@ bool InstallPortTable(anvil::Host& host, Mode mode) {
 }
 
 void ReportPortTable() {
-    LogStats("port_table", EU4SB_PortTableStats);  // no Benchmark counters: Anvil takes 128 fields, and they are full
+    LogStats("port_table", EU4SB_PortTableStats);  // no Benchmark counters; the mode is in the packed modes.<n>
     ReportTradeDownstream();
     ReportBorderPairs();
 }

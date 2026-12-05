@@ -3076,8 +3076,11 @@ ready, and reports the times. Bellows takes part through the core service
 `anvil = ">=1.0.0"`, and on an older Anvil the lookup returns nothing and every
 call does nothing.
 
-- **Fields.** `load()` declares them all, whatever the modules' modes: per
-  module `<module>.mode` (enum `off` / `on` / `verify` / `failed`), and the
+- **Fields.** `load()` declares them all, whatever the modules' modes: every
+  module's mode in the packed `int` fields `modes.0`, `modes.1`, …
+  (`src/mode_slots.hpp`), a readable `<module>.mode` (enum `off` / `on` /
+  `verify` / `startup` / `failed`) only for `mimalloc`, `frame_pacing` and
+  `never_throttle`, and the
   numbers of the module's `anvil.log` lines as `int` counters: the LogStats
   counters (`requests`, `hits`, `misses`, `skips`, `verifications`,
   `mismatches`, and the one printed as "extra" under a name of its own, such
@@ -3087,6 +3090,19 @@ call does nothing.
   `ram_prefetch.profile`: `none` / `learned` / `base`). A module that is off
   or did not report leaves its fields `null`. A name keeps its meaning; a new
   meaning gets a new name. The log lines are unchanged.
+- **Packed modes** (Bellows 3.0, #353). Anvil takes at most 128 fields from a
+  plugin, and 2.x used them all with one `.mode` per module, so 30 modules
+  had none. Now every module of `plugin.toml`'s `[[modules]]` has a slot of
+  3 bits: slot *i* is bits `3 × (i mod 17)` of `modes.<i div 17>`, valued
+  0 `off`, 1 `on`, 2 `verify`, 3 `startup`, 4 `failed`; a field written in
+  octal is one digit per module, its last slot first. 17 slots (51 bits) keep
+  a field below 2^53, which a JSON reader parsing numbers as doubles reads
+  exactly. The slot list is append-only: a new module takes the next slot
+  wherever it stands in `plugin.toml`, and a removed module keeps its slot,
+  which reads `off`. `tests/test_plugin_load.cpp` pins the slots of 3.0 and
+  checks that every module has one. The Diagnostics profiles are settings,
+  not modules, and have no slot; `anvil.log`'s `[bellows] modules:` line
+  still names every mode.
 - **When.** The modes are set in `load()`; the other values on the
   ready-report thread, next to each module's log line. `done()` ends that
   thread, after the profiles are saved and every report is made.

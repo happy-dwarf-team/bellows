@@ -200,7 +200,7 @@ bool InstallTransferSkip(anvil::Host& host, Mode mode) {
 }
 
 void ReportTransferSkip() {
-    // No benchmark counters: the report is at its limit of 128 fields; the counters are in the log.
+    // No benchmark counters: the mode is in the packed modes.<n>, the counters in the log.
     LogStats("transfer_skip", EU4SB_TransferSkipStats);
 }
 

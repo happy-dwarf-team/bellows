@@ -1,5 +1,10 @@
 #include "benchmark.hpp"
 
+#include "mode_slots.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -10,7 +15,10 @@ namespace {
 
 anvil::Benchmark g_benchmark;
 
-constexpr const char* kModes[] = {"off", "on", "verify", "startup", "failed"};
+// The modules a player is likely to toggle keep a readable `<module>.mode` enum beside their packed slot.
+constexpr const char* kReadableModes[] = {"mimalloc", "frame_pacing", "never_throttle"};
+// The packed slots (mode_slots.hpp), as the fields `modes.<n>` hold them.
+std::array<std::int64_t, kModeFieldCount> g_packed{};
 constexpr const char* kOpenWarmupProfiles[] = {"learned", "base_and_mods", "all_list"};
 constexpr const char* kRamPrefetchProfiles[] = {"none", "learned", "base"};
 
@@ -44,30 +52,26 @@ constexpr Counter kCounters[] = {
     {"verifications", &Stats::verifications}, {"mismatches", &Stats::mismatches},
 };
 
-// The report's 128 fields are nearly gone: a diagnostic, off for every player, gets no mode field, and neither
-// does a prototype that is off by default (conquer_scan, diplo_scan, relation_month, month_loops, fixed_read,
-// province_flag_index, variable_read, knowledge_index, text_lexer, variable_write, ets_lookup, province_view_leak,
-// modifier_reset_once, reform_validate, trigger_switch_cache, is_number, country_flag_scan, province_modifier_heap,
-// timed_modifier_skip, fleet_reach, parfor_tasks, save_checksum, parfor_pool, govname_select, favors_scan, trade_power_skip,
-// save_inflate, variable_op, same_federation, building_modifier_share).
-constexpr const char* kDiagnostics[] = {"zip_profile",  "token_dict_profile", "range_profile", "tick_profile",
-                                        "army_search_profile", "score_probe", "monthly_probe",
-                                        "province_loop_probe", "alloc_probe", "stat_probe", "parfor_probe", "conquer_scan",
-                                        "diplo_scan", "relation_month", "month_loops", "fixed_read", "province_flag_index",
-                                        "variable_read", "knowledge_index", "text_lexer",
-                                        "variable_write", "ets_lookup", "province_view_leak",
-                                        "modifier_reset_once", "reform_validate", "trigger_switch_cache", "is_number",
-                                        "country_flag_scan", "province_modifier_heap",
-                                        "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum",
-                                        "parfor_pool", "govname_select", "favors_scan", "trade_power_skip", "save_inflate",
-                                        "variable_op",
-                                        "same_federation", "building_modifier_share"};
-
-bool IsDiagnostic(const char* module) {
-    for (const char* name : kDiagnostics) {
+bool IsReadable(const char* module) {
+    for (const char* name : kReadableModes) {
         if (std::string(name) == module) return true;
     }
     return false;
+}
+
+// The module's slot in kModeSlots, or -1 (a profile of the Diagnostics module has none).
+int SlotOf(const char* module) {
+    for (std::size_t i = 0; i < std::size(kModeSlots); ++i) {
+        if (std::string(kModeSlots[i]) == module) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+int CodeOf(const char* mode) {
+    for (std::size_t i = 0; i < std::size(kModeCodes); ++i) {
+        if (std::string(kModeCodes[i]) == mode) return static_cast<int>(i);
+    }
+    return -1;
 }
 
 const CounterModule* FindCounterModule(const char* module) {
@@ -131,17 +135,26 @@ const AnvilBenchmarkField kModuleFields[] = {
 
 }  // namespace
 
-void Join(anvil::Host& host, std::span<const char* const> modules) {
+void Join(anvil::Host& host) {
     g_benchmark = anvil::Benchmark(host);
     if (!g_benchmark.available()) return;
     // Anvil copies the names during declare(); these only have to live until then.
     std::vector<std::string> names;
-    names.reserve(modules.size() + std::size(kCounterModules) * (std::size(kCounters) + 1));
+    std::vector<std::string> labels;
+    names.reserve(std::size(kReadableModes) + kModeFieldCount + std::size(kCounterModules) * (std::size(kCounters) + 1));
+    labels.reserve(kModeFieldCount);
     std::vector<AnvilBenchmarkField> fields;
-    for (const char* module : modules) {
-        if (IsDiagnostic(module)) continue;
+    for (const char* module : kReadableModes) {
         names.push_back(std::string(module) + ".mode");
-        fields.push_back(B::enum_field(nullptr, kModes, "Mode"));
+        fields.push_back(B::enum_field(nullptr, kModeCodes, "Mode"));
+    }
+    // Every module's mode, 3 bits each (mode_slots.hpp); the labels name the slots each field holds.
+    for (std::size_t n = 0; n < kModeFieldCount; ++n) {
+        const std::size_t last = std::min(std::size(kModeSlots), (n + 1) * kModesPerField) - 1;
+        names.push_back("modes." + std::to_string(n));
+        labels.push_back("Modes of modules " + std::to_string(n * kModesPerField) + "-" + std::to_string(last) +
+                         ", 3 bits each: 0 off 1 on 2 verify 3 startup 4 failed");
+        fields.push_back(B::int_field(nullptr, ANVIL_BENCHMARK_UNIT_NONE, nullptr));
     }
     for (const auto& m : kCounterModules) {
         for (const auto& c : kCounters) {
@@ -154,16 +167,28 @@ void Join(anvil::Host& host, std::span<const char* const> modules) {
         }
     }
     for (std::size_t i = 0; i < names.size(); ++i) fields[i].name = names[i].c_str();
+    for (std::size_t n = 0; n < kModeFieldCount; ++n) {
+        fields[std::size(kReadableModes) + n].label = labels[n].c_str();
+    }
     fields.insert(fields.end(), std::begin(kModuleFields), std::end(kModuleFields));
     // A refused declaration is logged by Anvil; the plugin runs on regardless.
     g_benchmark.declare(fields);
+    // Every slot reads "off" until its module sets it.
+    g_packed.fill(0);
+    for (std::size_t n = 0; n < kModeFieldCount; ++n) g_benchmark.set(("modes." + std::to_string(n)).c_str(), std::int64_t{0});
 }
 
 const anvil::Benchmark& Get() { return g_benchmark; }
 
 void SetMode(const char* module, const char* mode) {
-    if (IsDiagnostic(module)) return;
-    g_benchmark.set_enum((std::string(module) + ".mode").c_str(), mode);
+    if (IsReadable(module)) g_benchmark.set_enum((std::string(module) + ".mode").c_str(), mode);
+    const int slot = SlotOf(module);
+    const int code = CodeOf(mode);
+    if (slot < 0 || code < 0) return;
+    const std::size_t n = static_cast<std::size_t>(slot) / kModesPerField;
+    const int shift = 3 * static_cast<int>(static_cast<std::size_t>(slot) % kModesPerField);
+    g_packed[n] = (g_packed[n] & ~(std::int64_t{7} << shift)) | (std::int64_t{code} << shift);
+    g_benchmark.set(("modes." + std::to_string(n)).c_str(), g_packed[n]);
 }
 
 void SetCounters(const char* module, const Stats& s) {

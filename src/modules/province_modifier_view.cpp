@@ -144,7 +144,7 @@ bool InstallProvinceModifierView(anvil::Host& host, Mode mode) {
 }
 
 void ReportProvinceModifierView() {
-    // No benchmark counters: the report is at its limit of 128 fields; the mode is there, the counters in the log.
+    // No benchmark counters: the mode is in the packed modes.<n>, the counters in the log.
     LogStats("province_modifier_view", EU4SB_ProvinceModifierViewStats);
 }
 

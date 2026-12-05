@@ -335,7 +335,7 @@ bool InstallSaveCompress(anvil::Host& host, Mode mode) {
 }
 
 void ReportSaveCompress() {
-    // No benchmark counters: the report is at its limit of 128 fields; the mode is there, the counters in the log.
+    // No benchmark counters: the mode is in the packed modes.<n>, the counters in the log.
     LogStats("save_compress", EU4SB_SaveCompressStats);
 }
 
