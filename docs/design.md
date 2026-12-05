@@ -39,7 +39,7 @@ code only.
 | `modifier_merge` | Simulation: adds large modifier lists with an index instead of a scan per entry (§6a) | year 1720: 20.64 → 19.45 s |
 | `port_table` | Simulation, on by default since 1.4: the country's nearest-port table from one list of its ports (§6a) | measured with the three below, [measurements](measurements.md#a-year-at-speed-5) |
 | `province_modifier_view` | Simulation, on by default since 1.4: reads one value of a province's modifiers without copying the list (§6a) | measured with `port_table`, `army_search_memo` and `pops_pacing`, [measurements](measurements.md#a-year-at-speed-5) |
-| `never_throttle` | Simulation, off by default: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
+| `never_throttle` | Simulation, off by default, on in the Default and M&T 3.0 profiles: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
@@ -614,6 +614,9 @@ multiplayer session is noticed in the next frame (anvil-game's session event) an
 game's rate. Not tried: a live chat message or a file transfer at speed 5, which needs a second account.
 
 ### never_throttle (simulation)
+
+Off by default; on in the Default and `mt3` profiles since 5 December 2026: a minimized single-player game
+at speed 5 runs at full speed, for the same processor time per game day ([measurements](measurements.md)).
 
 With the window minimized the game runs a year at speed 5 two to four times slower than with the window
 visible. Windows is not the cause (opting out of power throttling changes nothing); the game throttles its
@@ -1641,6 +1644,10 @@ runs the game's functions for every call and compares their results with what th
 nanoseconds and a shared counter would cost more than they save. `ets_lookup_core.hpp` and its test hold the probe.
 
 ### country_flag_scan (simulation, prototype)
+
+Off by default; on in the Default and `mt3` profiles since 5 December 2026: a save's net, from the check's
+counts by length and a per-length benchmark, is a gain on late Anbennar (about 1 % of a day) and within
+±0.05 % elsewhere ([measurements](measurements.md)).
 
 `0xC49DC0` is the country flag test (`has_country_flag`). It reads the scope's tag at `+0x44`, or at `+0x2C` when
 the byte at `+0x4B` is 0. A tag whose top byte is 0 is not a country: the function logs a script error and
