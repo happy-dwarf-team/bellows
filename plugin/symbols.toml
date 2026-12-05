@@ -5761,7 +5761,7 @@ size = 90
 [symbol.owned_modifier_emplace]
 memory = "code"
 signature = "void* (void* vector, void* where, void* value)"
-note = "std::vector<std::shared_ptr<CModifier>> reallocating insert, moving from value; 0x8EA610 calls it when the owned list is full"
+note = "the owned list's reallocating insert of one shared_ptr, moving from value; 0x8EA610 calls it when the list is full"
 
 [symbol.owned_modifier_emplace.build."eu4-1.37.5-steam-win64"]
 rva = 0x8F50E0

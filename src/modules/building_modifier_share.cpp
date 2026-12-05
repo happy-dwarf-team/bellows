@@ -11,21 +11,30 @@
 // destroyed at the next recalculation, frees all of it again.
 //
 // The copy depends only on the building's modifiers, which the game never changes after loading: the same
-// (source, extra modifier) pair always gives the same copy. The module redirects the five calls. The allocation
-// hands out a per-thread placeholder, the copy constructor and the merge only record their source on it, and the
-// add takes this thread's copy for that pair (made once, by the game's own allocation, copy constructor and merge),
-// appends a shared_ptr to it to the owned list (one more use on its control block, which is the game's own kind:
-// vtable from 0x8EA610) and calls 0x8EA420 with it, as 0x8EA610 does. The sum's lists then hold the shared copy's
-// address instead of a fresh copy's; its values are the same. The cache keeps one use of each copy, so a copy
-// lives as long as the process; per thread, so the pool's threads write only their own control blocks.
+// (source, extra modifier) pair always gives the same copy. The module redirects the six call sites. The two
+// allocations hand out a per-thread placeholder, the two copy constructors and the merge only record their source
+// on it, and the add takes this thread's copy for that pair (made once, by the game's own allocation, copy
+// constructor and merge), appends a shared_ptr to it to the owned list (one more use on its control block, which is
+// the game's own kind: vtable from 0x8EA610) and calls 0x8EA420 with it, as 0x8EA610 does. The sum's lists then
+// hold the shared copy's address instead of a fresh copy's; its values are the same. The cache holds one use of
+// each copy. The use count is changed with interlocked operations: a sum holding the copy can be destroyed on
+// another thread. The placeholder never reaches the game: a call the module did not expect on it ends the process
+// (__fastfail) instead of letting the game read an empty object.
 //
-// "verify" redirects only the copy constructor, the merge and the add: the game makes and adds its own copy as
-// always, and the module compares that copy with the cached one field by field (flags, name, added list, entries,
-// owned list size, the graphical fields). building_modifier_share.tsv gets the counters every 5 s and at exit.
+// A save loaded or left (the session event) bumps a generation; each thread drops its cache at its next add after
+// that, releasing the cache's use of each copy. A copy no sum holds any more stays allocated (a few hundred bytes
+// per pair and thread, once per session).
+//
+// "verify" takes the same path for the sum, but lets the game allocate and copy as always: the add puts the
+// shared copy into the sum, compares the game's fresh copy with it field by field (flags, name, added list,
+// entries, owned list size, the graphical fields) and leaves the fresh copy to the caller, which deletes it.
+// building_modifier_share.tsv gets the counters every 5 s and at exit. In "on", adds are counted per thread and
+// added to the totals every 1024 adds and when the thread drops its cache; copies made and mismatches at once.
 #include "modules.hpp"
 #include "../file_write.hpp"
 
 #include <cstring>
+#include <intrin.h>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -46,7 +55,8 @@ using AddEntriesFn = void* (*)(void* dest, void* src);
 using EmplaceFn = void* (*)(void* vector, void* where, void* value);
 
 constexpr std::size_t kModifierSize = 0x150;
-constexpr std::size_t kOwnedList = 0xA8;  // CArray<std::shared_ptr<CModifier>>: first, last, end
+constexpr std::size_t kOwnedList = 0xA8;  // the owned list: first, last, end of 16-byte shared_ptr entries
+constexpr LONG64 kFlushEvery = 1024;
 
 anvil::FunctionHook<void*(std::size_t)> g_newA, g_newB;
 anvil::FunctionHook<void*(void*, const void*)> g_copyA, g_copyB;
@@ -60,6 +70,7 @@ AddEntriesFn g_addEntries = nullptr;
 EmplaceFn g_emplace = nullptr;
 const void* g_refCountVtable = nullptr;
 bool g_verifyOnly = false;
+volatile LONG g_generation = 0;  // bumped at every session event
 std::wstring* g_dir = nullptr;
 constexpr DWORD kWriteEveryMs = 5000;
 
@@ -76,7 +87,7 @@ struct KeyHash {
         return static_cast<std::size_t>((a * 0x9E3779B97F4A7C15ull) ^ (b + static_cast<std::uintptr_t>(k.scale)));
     }
 };
-struct ControlBlock {  // the game's std::_Ref_count<CModifier>
+struct ControlBlock {  // the game's control block of a shared_ptr to one modifier
     const void* vtable;
     volatile LONG uses;
     volatile LONG weaks;
@@ -98,6 +109,8 @@ struct alignas(16) Pending {
 struct ThreadState {
     Pending pending{};
     std::unordered_map<Key, Shared, KeyHash> cache;
+    LONG generation = 0;
+    LONG64 adds = 0, shared = 0, skips = 0, verifications = 0;  // not yet in the totals
 };
 thread_local ThreadState* t_state = nullptr;
 
@@ -105,6 +118,31 @@ ThreadState* State() {
     if (t_state == nullptr) t_state = new ThreadState();
     return t_state;
 }
+
+void Flush(ThreadState& st) {
+    sb::Stats& s = EU4SB_BuildingModifierShareStats;
+    if (st.adds != 0) InterlockedAdd64(&s.requests, st.adds);
+    if (st.shared != 0) InterlockedAdd64(&s.hits, st.shared);
+    if (st.skips != 0) InterlockedAdd64(&s.skips, st.skips);
+    if (st.verifications != 0) InterlockedAdd64(&s.verifications, st.verifications);
+    st.adds = st.shared = st.skips = st.verifications = 0;
+}
+
+// Releases the cache's use of each copy, if another holder is left; a copy only the cache still holds stays
+// allocated rather than be destroyed here.
+void DropCache(ThreadState& st) {
+    for (auto& entry : st.cache) {
+        volatile LONG* uses = &entry.second.control->uses;
+        for (LONG seen = *uses; seen > 1;) {
+            const LONG before = InterlockedCompareExchange(uses, seen - 1, seen);
+            if (before == seen) break;
+            seen = before;
+        }
+    }
+    st.cache.clear();
+}
+
+[[noreturn]] void Unexpected() { __fastfail(FAST_FAIL_INVALID_ARG); }
 
 // This thread's copy for a key: made once by the game's own functions, kept with one use.
 Shared CachedCopy(ThreadState& st, const Key& key) {
@@ -148,6 +186,7 @@ void* SB_BmsNew(std::size_t size) {
 void* SB_BmsCopy(void* dst, const void* src, CopyFn next) {
     ThreadState* st = State();
     if (!g_verifyOnly && dst == st->pending.block) {
+        if (st->pending.key.source != nullptr) Unexpected();  // a second copy into the placeholder
         st->pending.key = Key{src, nullptr, 0};
         return dst;
     }
@@ -166,6 +205,7 @@ void* SB_BmsMerge(void* dst, const void* src, const int* scale) {
         st->pending.key.scale = *scale;
         if (!g_verifyOnly && dst == st->pending.block) return dst;
     } else {
+        if (!g_verifyOnly && dst == st->pending.block) Unexpected();  // a second merge into the placeholder
         st->pending.made = nullptr;  // not a copy the module can name: leave the add to the game
     }
     return g_gameMerge(dst, src, scale);
@@ -188,10 +228,9 @@ std::size_t Count(const unsigned char* vec) {
     return static_cast<std::size_t>(last - first) / sizeof(T);
 }
 
-bool SameBytes(const unsigned char* a, const unsigned char* b, std::size_t elementSize) {
+bool SameBytes(const unsigned char* a, const unsigned char* b) {
     const std::size_t n = Count<unsigned char>(a);
     if (n != Count<unsigned char>(b)) return false;
-    (void)elementSize;
     return n == 0 || std::memcmp(*reinterpret_cast<const void* const*>(a), *reinterpret_cast<const void* const*>(b), n) == 0;
 }
 
@@ -212,7 +251,7 @@ bool SameModifier(const void* game, const void* cached) {
     const auto* b = static_cast<const unsigned char*>(cached);
     if (std::memcmp(a + 0x10, b + 0x10, 3) != 0) return false;  // dense, religious, syncretic
     if (!SameString(a + 0x18, b + 0x18)) return false;          // name
-    if (!SameBytes(a + 0x38, b + 0x38, 8)) return false;        // added modifiers (pointers)
+    if (!SameBytes(a + 0x38, b + 0x38)) return false;        // added modifiers (pointers)
     const int count = *reinterpret_cast<const int*>(a + 0x64);  // entries: (type, value) pairs
     if (count != *reinterpret_cast<const int*>(b + 0x64)) return false;
     if (count > 0 && std::memcmp(*reinterpret_cast<const void* const*>(a + 0x58),
@@ -220,30 +259,57 @@ bool SameModifier(const void* game, const void* cached) {
         return false;
     if (Count<Shared>(a + kOwnedList) != Count<Shared>(b + kOwnedList)) return false;
     if (a[0xC0] != b[0xC0]) return false;                                   // religion sub-modifier
-    if (!SameBytes(a + 0xC8, b + 0xC8, 4)) return false;                    // modifier types
+    if (!SameBytes(a + 0xC8, b + 0xC8)) return false;                    // modifier types
     if (!SameStrings(a + 0xE0, b + 0xE0) || !SameStrings(a + 0xF8, b + 0xF8)) return false;  // pictures, icons
     return SameString(a + 0x110, b + 0x110) && SameString(a + 0x130, b + 0x130);
 }
 
+// The game's own steps for a copy the module recorded but could not take from the cache (out of memory there).
+void* GameCopyAdd(void* sum, void** owned, const Key& key) {
+    void* object = g_gameNew(kModifierSize);
+    g_gameCopy(object, key.source);
+    if (key.extra != nullptr) g_gameMerge(object, key.extra, &key.scale);
+    *owned = object;
+    return g_gameAdd(sum, owned);
+}
+
 void* SB_BmsAdd(void* sum, void** owned) {
-    sb::Stats& s = EU4SB_BuildingModifierShareStats;
-    InterlockedIncrement64(&s.requests);
     ThreadState* st = State();
+    const LONG generation = g_generation;
+    if (st->generation != generation) {
+        DropCache(*st);
+        Flush(*st);
+        st->generation = generation;
+    }
+    ++st->adds;
     const bool known = *owned != nullptr && *owned == st->pending.made && st->pending.key.source != nullptr;
     if (!known) {
-        InterlockedIncrement64(&s.skips);
+        if (*owned == st->pending.block) Unexpected();  // the placeholder without a recorded copy
+        ++st->skips;
+        if (g_verifyOnly || st->adds >= kFlushEvery) Flush(*st);
         return g_gameAdd(sum, owned);
     }
     const Key key = st->pending.key;
     st->pending.made = nullptr;
-    const Shared shared = CachedCopy(*st, key);
-    InterlockedIncrement64(&s.hits);
-    if (g_verifyOnly) {
-        InterlockedIncrement64(&s.verifications);
-        if (!SameModifier(*owned, shared.object)) InterlockedIncrement64(&s.mismatches);
-        return g_gameAdd(sum, owned);
+    st->pending.key = Key{nullptr, nullptr, 0};
+    Shared shared{};
+    try {
+        shared = CachedCopy(*st, key);
+    } catch (...) {
+        ++st->skips;
+        if (g_verifyOnly) return g_gameAdd(sum, owned);  // the game's fresh copy is in *owned
+        return GameCopyAdd(sum, owned, key);
     }
-    *owned = nullptr;  // the caller then deletes nothing
+    ++st->shared;
+    if (g_verifyOnly) {
+        ++st->verifications;
+        if (!SameModifier(*owned, shared.object)) InterlockedIncrement64(&EU4SB_BuildingModifierShareStats.mismatches);
+        Flush(*st);
+        // *owned stays: the caller deletes the game's fresh copy.
+    } else {
+        *owned = nullptr;  // the placeholder: the caller then deletes nothing
+        if (st->adds >= kFlushEvery) Flush(*st);
+    }
     Append(static_cast<unsigned char*>(sum), shared);
     return g_addEntries(sum, shared.object);
 }
@@ -315,13 +381,16 @@ bool InstallBuildingModifierShare(anvil::Host& host, Mode mode) {
         SetThreadDescription(thread, L"bellows building_modifier_share writer");
         CloseHandle(thread);
     }
-    Log(ANVIL_LOG_INFO, "building_modifier_share: %s building modifiers (five call sites of 0x95DCC0)",
-        g_verifyOnly ? "checking cached copies of" : "sharing");
+    Log(ANVIL_LOG_INFO, "building_modifier_share: %s building modifiers (%s call sites of 0x95DCC0)",
+        g_verifyOnly ? "sharing and checking" : "sharing", g_verifyOnly ? "four" : "six");
     return true;
 }
 
 void ReportBuildingModifierShare() {
     if (g_dir != nullptr) WriteFile();
 }
+
+// A save loaded or left: each thread drops its cached copies at its next add.
+void NoteBuildingModifierShareSession() noexcept { InterlockedIncrement(&g_generation); }
 
 }  // namespace sb

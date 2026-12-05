@@ -1923,20 +1923,28 @@ the lab's probe of a 1512 Meiou and Taxes save `0x95DCC0` took 6.3 % of the main
 recalculation is repeated on the 1st of every month.
 
 The copy depends only on the building's modifiers, which nothing changes after loading: the same source and extra
-modifier always give the same copy. The module redirects the five calls of `0x95DCC0`. The allocation hands out a
-per-thread placeholder; the copy constructor and the merge only record their source on it; the add takes this
-thread's copy for that pair, made once by the game's own allocation, copy constructor and merge, appends a
+modifier always give the same copy. The module redirects six call sites of `0x95DCC0`. The two allocations hand
+out a per-thread placeholder; the two copy constructors and the merge only record their source on it; the add takes
+this thread's copy for that pair, made once by the game's own allocation, copy constructor and merge, appends a
 `shared_ptr` to it to the owned list (one more use on a control block of the game's own kind, its vtable read from
 `0x8EA610`) and calls `0x8EA420` with it, as `0x8EA610` does. The sum's two lists then hold the shared copy's
-address instead of a fresh copy's, with the same values. The cache keeps one use of each copy, so a copy lives as
-long as the process. It is per thread: the pool's threads touch only their own control blocks. An add whose copy
-the module did not see made goes to the game.
+address instead of a fresh copy's, with the same values. The cache is per thread and holds one use of each copy;
+use counts change with interlocked operations, since a sum holding a copy can be destroyed on another thread. An
+add whose copy the module did not see made goes to the game. The placeholder never reaches the game: a copy, merge
+or add on it that the module did not expect ends the process with `__fastfail` rather than let the game read an
+empty object. If the cache cannot take a copy (out of memory), the add makes the copy with the game's own steps.
 
-`"verify"` redirects only the copy constructor, the merge and the add: the game makes and adds its own copy as
-always, and the module compares it with the cached copy field by field (flags, name, added list, entries, owned
-list size and the graphical fields). `building_modifier_share.tsv` gets the counters every 5 s and at exit. The
-module and `province_modifier_heap` combine: the cached copies come from whatever allocator the game's own call
-uses at that moment, and are freed, if ever, through the same ownership test.
+A save loaded or left (the session event) bumps a generation, and each thread drops its cache at its next add,
+releasing the cache's use of each copy; a copy no sum holds any more stays allocated (a few hundred bytes per pair
+and thread, once per session). In `"on"` the adds are counted per thread and added to the totals every 1024 adds,
+so the module adds no shared write per building.
+
+`"verify"` takes the same path for the sum but lets the game allocate and copy as always: the add puts the shared
+copy into the sum, compares the game's fresh copy with it field by field (flags, name, added list, entries, owned
+list size and the graphical fields), and leaves the fresh copy to the caller, which deletes it.
+`building_modifier_share.tsv` gets the counters every 5 s and at exit. The module and `province_modifier_heap`
+combine: the cached copies come from whatever allocator the game's own call uses at that moment, and are freed, if
+ever, through the same ownership test.
 
 ### knowledge_index (simulation, prototype)
 
