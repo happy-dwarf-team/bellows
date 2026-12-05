@@ -18,10 +18,21 @@
 // "verify" never writes: the game's function runs, and the module rebuilds the block and compares it with the bytes
 // the game wrote. "on" does the same for every 1024th block and goes back to the game's function for good after a
 // difference. A background thread writes the counters every 5 s to variable_write.tsv in the data directory.
+//
+// With the value variable_write_threads, the provinces' blocks (nine tenths of a M&T save's variable text) are
+// formatted ahead on worker threads (variable_write_prefetch.hpp): at the first block of a save the module lists the
+// provinces whose maps are not empty, in id order, the order and the set of the game's calls; the main thread then
+// takes each finished block instead of building it. The pieces around each line are those of the session's first
+// call; a call with other pieces builds its block itself. "verify" and the sampled check compare the taken blocks with
+// the game's bytes as before.
 #include "modules.hpp"
 #include "../file_write.hpp"
 #include "variable_write_core.hpp"
+#include "variable_write_prefetch.hpp"
 
+#include <algorithm>
+#include <bit>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -65,6 +76,29 @@ volatile LONG64 g_bytes = 0, g_moduleTicks = 0, g_gameTicks = 0, g_gameBlocks = 
 volatile LONG g_firstMismatchLogged = 0;
 std::wstring* g_dir = nullptr;
 constexpr DWORD kWriteEveryMs = 5000;
+
+// variable_write_threads: the world the provinces come from, the session of the save being written and its counters.
+bool g_threadsWanted = false;
+unsigned g_threads = 0;
+const unsigned char* const* g_gameState = nullptr;
+std::size_t g_provincePtrsBegin = 0, g_provincePtrsEnd = 0, g_provinceVars = 0;
+constexpr std::size_t kMapSize = 0x20;            // the map's element count inside the variables object
+constexpr std::size_t kAhead = 512;               // blocks the workers may finish past the main thread's last take
+constexpr std::size_t kMaxProvinces = 1u << 20;   // a sanity bound on the province list
+constexpr double kSessionSeconds = 60.0;          // a session never outlives this, whatever the file positions say
+constexpr auto kFence = std::chrono::milliseconds(100);  // a run of provinces without variables takes tens of ms
+struct Session {
+    std::unique_ptr<sb::vw::Prefetch> prefetch;
+    const void* file = nullptr;
+    std::int32_t lastPosition = 0;
+    std::int64_t started = 0;
+    DWORD thread = 0;
+    sb::vw::Pieces pieces;
+};
+Session* g_session = nullptr;
+volatile LONG g_sessionBusy = 0;
+volatile LONG64 g_sessions = 0, g_listed = 0, g_ready = 0, g_waited = 0, g_self = 0, g_failed = 0, g_notListed = 0;
+volatile LONG64 g_otherPieces = 0, g_waitTicks = 0, g_startTicks = 0, g_cancelled = 0;
 
 template <class T>
 T At(const void* base, std::size_t offset) noexcept {
@@ -112,6 +146,103 @@ void Collect(const void* vars, std::vector<sb::vw::Entry>& entries) {
         const unsigned char* key = node + l.nodeKey;
         entries.push_back(sb::vw::MakeEntry(sb::vw::StringText(key), At<std::int32_t>(key, l.keyValue)));
     }
+}
+
+double Seconds(std::int64_t ticks) noexcept {
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    return static_cast<double>(ticks) / static_cast<double>(f.QuadPart);
+}
+
+bool SamePieces(const sb::vw::Pieces& a, const sb::vw::Pieces& b) noexcept {
+    return a.indent == b.indent && a.equals == b.equals && a.newline == b.newline;
+}
+
+// A new session for the save that writes to `file`: the provinces with variables, in id order, and the workers.
+Session* StartSession(const void* file, const sb::vw::Pieces& pieces, std::int64_t now) {
+    const unsigned char* state = *g_gameState;
+    if (state == nullptr) return nullptr;
+    const auto begin = At<const unsigned char* const*>(state, g_provincePtrsBegin);
+    const auto end = At<const unsigned char* const*>(state, g_provincePtrsEnd);
+    if (begin == nullptr || end < begin || static_cast<std::size_t>(end - begin) > kMaxProvinces) return nullptr;
+    std::vector<const void*> order;
+    order.reserve(static_cast<std::size_t>(end - begin));
+    for (auto p = begin; p != end; ++p) {
+        if (*p == nullptr) continue;
+        const unsigned char* vars = *p + g_provinceVars;
+        if (At<std::uint64_t>(vars, kMapSize) != 0) order.push_back(vars);
+    }
+    auto session = std::make_unique<Session>();
+    session->file = file;
+    session->started = now;
+    session->thread = GetCurrentThreadId();
+    session->pieces = pieces;
+    session->prefetch = std::make_unique<sb::vw::Prefetch>(std::move(order), kAhead, kFence);
+    const sb::vw::Pieces shared = pieces;
+    session->prefetch->Start(
+        [shared](const void* vars, std::string& out, std::size_t& count) {
+            thread_local std::vector<sb::vw::Entry> entries;
+            Collect(vars, entries);
+            sb::vw::Sort(entries);
+            sb::vw::Emit(entries, shared, out);
+            count = entries.size();
+            return true;
+        },
+        g_threads);
+    InterlockedIncrement64(&g_sessions);
+    InterlockedAdd64(&g_listed, static_cast<LONG64>(session->prefetch->size()));
+    return session.release();
+}
+
+void EndSession() {
+    if (g_session == nullptr) return;
+    InterlockedAdd64(&g_cancelled, static_cast<LONG64>(g_session->prefetch->cancelled()));
+    delete g_session;  // stops and joins the workers
+    g_session = nullptr;
+}
+
+// The block of `vars` from the save's session, true with `text` and `count` filled; false to build it here.
+bool TakePrefetched(const void* vars, const void* file, const sb::vw::Pieces& pieces, std::string& text, std::size_t& count) {
+    if (InterlockedCompareExchange(&g_sessionBusy, 1, 0) != 0) return false;  // another thread is in a save
+    bool taken = false;
+    try {
+        const std::int64_t now = Ticks();
+        const std::int32_t position = At<std::int32_t>(file, g_layout.filePosition);
+        Session* s = g_session;
+        if (s != nullptr && (s->file != file || position < s->lastPosition || s->thread != GetCurrentThreadId() ||
+                             Seconds(now - s->started) > kSessionSeconds)) {
+            EndSession();
+            s = nullptr;
+        }
+        if (s == nullptr) {
+            g_session = s = StartSession(file, pieces, now);
+            InterlockedAdd64(&g_startTicks, Ticks() - now);
+        }
+        if (s != nullptr) {
+            s->lastPosition = position;
+            if (!SamePieces(s->pieces, pieces)) {
+                InterlockedIncrement64(&g_otherPieces);
+            } else {
+                const std::int64_t t0 = Ticks();
+                switch (s->prefetch->TakeBlock(vars, text, count)) {
+                    case sb::vw::Prefetch::Take::Ready: InterlockedIncrement64(&g_ready); taken = true; break;
+                    case sb::vw::Prefetch::Take::Waited:
+                        InterlockedIncrement64(&g_waited);
+                        InterlockedAdd64(&g_waitTicks, Ticks() - t0);
+                        taken = true;
+                        break;
+                    case sb::vw::Prefetch::Take::Self: InterlockedIncrement64(&g_self); break;
+                    case sb::vw::Prefetch::Take::Failed: InterlockedIncrement64(&g_failed); break;
+                    case sb::vw::Prefetch::Take::NotListed: InterlockedIncrement64(&g_notListed); break;
+                }
+            }
+        }
+    } catch (...) {
+        InterlockedIncrement64(&g_failures);
+        taken = false;
+    }
+    InterlockedExchange(&g_sessionBusy, 0);
+    return taken;
 }
 
 // The bytes [position, position + size) of the memory file: below the capacity in its buffer, above it in its blob.
@@ -180,10 +311,14 @@ void WriteMembersDetour(void* vars, void* writer) {
     }
     const bool check = g_verifyOnly || (InterlockedIncrement64(&g_checkSequence) & 1023) == 0;
     const std::int64_t t0 = Ticks();
+    std::size_t count = 0;
     try {
-        Collect(vars, entries);
-        sb::vw::Sort(entries);
-        sb::vw::Emit(entries, pieces, text);
+        if (!g_threadsWanted || !TakePrefetched(vars, file, pieces, text, count)) {
+            Collect(vars, entries);
+            sb::vw::Sort(entries);
+            sb::vw::Emit(entries, pieces, text);
+            count = entries.size();
+        }
     } catch (...) {
         InterlockedIncrement64(&g_failures);
         InterlockedIncrement64(&s.skips);
@@ -191,7 +326,7 @@ void WriteMembersDetour(void* vars, void* writer) {
     }
     const std::int64_t t1 = Ticks();
     InterlockedIncrement64(&s.requests);
-    InterlockedAdd64(&s.hits, static_cast<LONG64>(entries.size()));
+    InterlockedAdd64(&s.hits, static_cast<LONG64>(count));
     InterlockedAdd64(&g_bytes, static_cast<LONG64>(text.size()));
     InterlockedAdd64(&g_moduleTicks, t1 - t0);
     if (!check) {
@@ -230,10 +365,17 @@ void WriteFile() {
         QueryPerformanceFrequency(&f);
         const auto ms = [&f](LONG64 ticks) { return static_cast<double>(ticks) * 1000.0 / static_cast<double>(f.QuadPart); };
         std::ostringstream out;
-        out << "mode\tblocks\tvariables\tbytes\tmodule_ms\tgame_blocks\tgame_ms\tnot_ready\tleft_to_game\tverifications\tmismatches\tdisabled\tfailures\n"
+        // threads..start_ms: variable_write_threads (0 threads = the value is off). listed = province blocks the
+        // sessions listed; ready/waited = blocks taken from a worker (waited: the main thread waited for it, wait_ms in
+        // all); self = listed blocks the main thread built; not_listed = blocks of a session outside its list
+        // (countries); other_pieces = calls whose indent or tokens differed from the session's first call.
+        out << "mode\tblocks\tvariables\tbytes\tmodule_ms\tgame_blocks\tgame_ms\tnot_ready\tleft_to_game\tverifications\tmismatches\tdisabled\tfailures"
+            << "\tthreads\tsessions\tlisted\tready\twaited\tself\tworker_failed\tnot_listed\tother_pieces\tcancelled\twait_ms\tstart_ms\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << s.hits << "\t" << g_bytes << "\t" << ms(g_moduleTicks)
             << "\t" << g_gameBlocks << "\t" << ms(g_gameTicks) << "\t" << s.misses << "\t" << s.skips << "\t" << s.verifications << "\t"
-            << s.mismatches << "\t" << s.cacheDisabled << "\t" << g_failures << "\n";
+            << s.mismatches << "\t" << s.cacheDisabled << "\t" << g_failures << "\t" << (g_threadsWanted ? g_threads : 0) << "\t"
+            << g_sessions << "\t" << g_listed << "\t" << g_ready << "\t" << g_waited << "\t" << g_self << "\t" << g_failed << "\t"
+            << g_notListed << "\t" << g_otherPieces << "\t" << g_cancelled << "\t" << ms(g_waitTicks) << "\t" << ms(g_startTicks) << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\variable_write.tsv", out.str());
     } catch (...) {
     }
@@ -254,6 +396,8 @@ DWORD WINAPI WriterThread(void*) {
 }  // namespace
 
 namespace sb {
+
+void SetVariableWriteThreads(bool on) { g_threadsWanted = on; }
 
 bool InstallVariableWrite(anvil::Host& host, Mode mode) {
     if (mode == Mode::Off) return false;
@@ -288,6 +432,24 @@ bool InstallVariableWrite(anvil::Host& host, Mode mode) {
     g_newlineGuard = host.data(sym::newline_guard);
     g_newlineText = host.data(sym::newline_text);
     g_writeData = host.function(sym::variable_write_file_data);
+    if (g_threadsWanted) {
+        // The game state's province pointers (+0x1C90..+0x1C98) and a province's variables object (+0x238); without
+        // them the module still writes every block on the main thread.
+        try {
+            g_gameState = host.data(sym::game_root);
+            g_provincePtrsBegin = static_cast<std::size_t>(host.value(sym::knowledge_core_lists, "province_ptrs_begin_offset"));
+            g_provincePtrsEnd = static_cast<std::size_t>(host.value(sym::knowledge_core_lists, "province_ptrs_end_offset"));
+            g_provinceVars = static_cast<std::size_t>(host.value(sym::variable_read_owner, "province_variables_offset"));
+        } catch (...) {
+            g_threadsWanted = false;
+            Log(ANVIL_LOG_WARNING, "variable_write: the province list is not available; variable_write_threads off");
+        }
+        // One CPU of the process mask stays the main thread's; at most seven workers.
+        DWORD_PTR process = 0, system = 0;
+        const unsigned cpus = GetProcessAffinityMask(GetCurrentProcess(), &process, &system) ? std::popcount(process) : 1;
+        g_threads = std::clamp(cpus, 1u, 8u) - 1;
+        if (g_threads == 0) g_threadsWanted = false;
+    }
     Undo undo;
     host.hook(g_hook, sym::variable_write_members, &WriteMembersDetour);
     undo.add(g_hook);
@@ -300,7 +462,8 @@ bool InstallVariableWrite(anvil::Host& host, Mode mode) {
         SetThreadDescription(thread, L"bellows variable_write writer");
         CloseHandle(thread);
     }
-    Log(ANVIL_LOG_INFO, "variable_write: %s the script variable blocks of saves", g_verifyOnly ? "verifying" : "writing");
+    Log(ANVIL_LOG_INFO, "variable_write: %s the script variable blocks of saves%s", g_verifyOnly ? "verifying" : "writing",
+        g_threadsWanted ? (", province blocks ahead on " + std::to_string(g_threads) + " threads").c_str() : "");
     return true;
 }
 
