@@ -49,7 +49,7 @@ constexpr Counter kCounters[] = {
 // province_flag_index, variable_read, knowledge_index, text_lexer, variable_write, ets_lookup, province_view_leak,
 // modifier_reset_once, reform_validate, trigger_switch_cache, is_number, country_flag_scan, province_modifier_heap,
 // timed_modifier_skip, fleet_reach, parfor_tasks, save_checksum, parfor_pool, govname_select, favors_scan, trade_power_skip,
-// save_inflate, variable_op, same_federation).
+// save_inflate, variable_op, same_federation, building_modifier_share).
 constexpr const char* kDiagnostics[] = {"zip_profile",  "token_dict_profile", "range_profile", "tick_profile",
                                         "army_search_profile", "score_probe", "monthly_probe",
                                         "province_loop_probe", "alloc_probe", "stat_probe", "parfor_probe", "conquer_scan",
@@ -61,7 +61,7 @@ constexpr const char* kDiagnostics[] = {"zip_profile",  "token_dict_profile", "r
                                         "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum",
                                         "parfor_pool", "govname_select", "favors_scan", "trade_power_skip", "save_inflate",
                                         "variable_op",
-                                        "same_federation"};
+                                        "same_federation", "building_modifier_share"};
 
 bool IsDiagnostic(const char* module) {
     for (const char* name : kDiagnostics) {

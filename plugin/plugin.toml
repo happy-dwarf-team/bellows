@@ -386,6 +386,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "building_modifier_share"
+name = "Building modifier sharing"
+description = "Prototype: shares one copy of each building's modifier instead of copying it per recalculation. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
