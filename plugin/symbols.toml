@@ -1310,6 +1310,57 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x3288B0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x328840 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x328840 }
 
+# monthly_probe's function parts: functions the daily and monthly ticks call many times, timed per call.
+[symbol.reform_attribute_test]
+sha256 = "735CAFA117E936D0024F9077684CB01307A8EC1D866D686F5355D6A4C875453C"
+size = 16
+memory = "code"
+signature = "bool (void* owner, uint64_t attribute, uint64_t a3, uint64_t a4)"
+note = "0x7A6020: whether a country's government reforms have an attribute (the trigger 0xD135C0 and others call it); the attribute and two flags are packed in the second argument"
+build."eu4-1.37.5-steam-win64" = { rva = 0x7A6020 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x7A5390 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x7A5390 }
+
+[symbol.same_federation_test]
+sha256 = "0980DBF5B147262EAED3B57A530B7E53BB52255A7BA5C30BB05744588B7396CB"
+size = 15
+memory = "code"
+signature = "bool (void* country, uint64_t tag, uint64_t a3, uint64_t a4)"
+note = "0x373DC0: whether a country and the country of a tag are in the same federation (copies two shared pointers)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x373DC0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x373C90 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x373C90 }
+
+[symbol.province_modifiers_fill]
+sha256 = "9446E6BC9E0624F00DD9D24C4A65B25ADE46EEB49EB6A523B42E2BC53720D752"
+size = 14
+memory = "code"
+signature = "void (void* modifiers)"
+note = "0x960330: fills a province's modifier object (province + 0x988) through its table of slots; called by 0x9F9500 after the object's reset"
+build."eu4-1.37.5-steam-win64" = { rva = 0x960330 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95F560 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95F560 }
+
+[symbol.province_building_slot]
+sha256 = "94C38A1D378AF24246728ED9C8CF8CB30CB7E59D295FBF08DD32D5B0146971A3"
+size = 16
+memory = "code"
+signature = "void (void* context)"
+note = "0x95DCC0: the buildings slot of 0x960330's table; copies each building's modifier to the heap and adds it to the province's object"
+build."eu4-1.37.5-steam-win64" = { rva = 0x95DCC0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95CEF0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95CEF0 }
+
+[symbol.region_season_test]
+sha256 = "50831D485EEFD1C799DE6A49BDF07AFBAEFF3488D281DB0FCA518F7B92AC413C"
+size = 15
+memory = "code"
+signature = "bool (void* region, const void* date, uint64_t a3, uint64_t a4)"
+note = "0xA5AB80: whether a date falls in one of a region's seasonal intervals (the region's interval vector at +0xD8, its count at +0xE4)"
+build."eu4-1.37.5-steam-win64" = { rva = 0xA5AB80 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA59B40 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA59B40 }
+
 [symbol.country_modifiers]
 sha256 = "C8B38B9201635DE7981835CFC2D591D521CD9D6A2C326BE08F4D735D7BD35896"
 size = 16
