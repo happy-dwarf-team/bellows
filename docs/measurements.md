@@ -201,6 +201,32 @@ not: the ranges overlap by one run (54.60 s with against 53.42 s without), p = 0
 - **Not measured:** the first start after a reboot or on a slow disk (the margin before the menu
   is smallest on the base game), other mod sets, multiplayer with the module on.
 
+### Again at 3.0's defaults (5 December 2026)
+
+| Condition | Value |
+| --- | --- |
+| Setup | Warm starts to the main menu from a copy of the game folder on processors 1–7, a private game profile per mod set; Anvil 1.28.0; Bellows main `1ca21d9` with the modules of each set's profile (Default, or M&T 3.0) |
+| Arms | `"verify"` (the same hooks, times only) and `"on"`, interleaved D P P D D P P D after one warm-up start |
+| Metrics | The database load (from the task's start to the end of the databases, the module's own log), and the time to the game being ready in the main menu |
+| Verdict | 90 % bootstrap interval of the difference of medians, 2 % tolerance, starts of each arm interleaved |
+
+| Mod set | Starts per arm | Databases, verify → on | Ready, verify → on | Verdict |
+| --- | ---: | --- | --- | --- |
+| Base game | 4 | 3.24 → 3.01 s | 13.07 → 12.84 s | both faster |
+| Anbennar | 8 | 5.52 → 4.88 s | 20.03 → 19.83 s | both faster |
+| Ante Bellum | 8 | 3.31 → 2.93 s | 13.10 → 13.03 s | databases faster, ready not slower |
+| Meiou and Taxes 3.0 | 4 | 6.35 → 6.34 s | 24.25 → 24.26 s | both not slower, no gain |
+
+- The checksum was done 2.0–2.5 s before the menu was ready on the base game, 2.1–2.3 s on Ante
+  Bellum, 4.9–5.2 s on Anbennar and 10.5–10.9 s on Meiou and Taxes, in every `"on"` start. No
+  `TIMEOUT`.
+- Every capture of the main menu showed the same version code in both arms: `(491d)` on the base
+  game, `(1824)` on Anbennar, `(cfda)` on Meiou and Taxes 3.0, and one code on Ante Bellum.
+- On Meiou and Taxes the task waits the whole database load and the load does not get shorter:
+  today's other loading modules have already taken the contention there.
+- Hence `checksum_defer` is on in the Default and M&T 3.0 profiles. Not measured: a cold start, a
+  slow disk, Europa Expanded: Renewed and Imperium Universalis, multiplayer.
+
 ## PhysFS lookups from listings
 
 `listing_lookup` off and `"on"`, in the same conditions as the checksum series, 10 November 2026:

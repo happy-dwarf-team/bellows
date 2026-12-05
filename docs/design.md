@@ -59,7 +59,7 @@ code only.
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
-| `checksum_defer` | Loading, off by default: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Anbennar: −1.11 and −1.01 s to the menu (two series); base game: in the noise |
+| `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -2512,6 +2512,9 @@ before on Anbennar and 1.1–1.3 s on the base game, warm file cache), and the m
 `Calculating Version...` a little longer, as on a slow disk, and multiplayer and ironman would wait for it as the
 game makes them wait; the checksum itself would not change. With `-threads=1` the game does not queue the task on
 the pool, the body hook never runs and the database hook only sets the event.
+
+In the Default and M&T 3.0 profiles since the series of 5 December 2026 (measurements, "The checksum after the
+databases").
 
 GOG: `0x217890`, `0x2085E0`, `0x2110C0` on 1.37.5.2, the same on 1.37.5.0.
 
