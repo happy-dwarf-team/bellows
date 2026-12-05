@@ -5593,3 +5593,30 @@ size = 5
 rva = 0x664410
 sha256 = "86A84A94B741CDB36960A26E830D9C01A8867577C000384E21F34AF5F7965C3F"
 size = 5
+# same_federation: 0x373DC0, whether a country and the country of a tag are in the same federation. It copies two
+# shared pointers (the federation object of each country) with their reference-count updates and compares them.
+[symbol.same_federation]
+memory = "code"
+signature = "bool (void* country, uint64_t tag)"
+values.federation_offset = { at = 0x22, size = 4, is = 0x9A78 }
+values.federation_key_offset = { at = 0x51, size = 1, is = 0x48 }
+values.federation_country_db = { at = 0x183, rip_relative = 0x187, type = "const unsigned char* const" }
+values.federation_country_list_offset = { at = 0x192, size = 4, is = 0x118 }
+values.other_federation_offset = { at = 0x19D, size = 4, is = 0x9A78 }
+values.other_federation_key_offset = { at = 0x1BA, size = 1, is = 0x48 }
+note = "0x373DC0: whole function; the country's federation object (+0x9A78) and its +0x48, then the same for the tag's country (country database +0x118, indexed by the tag's bits 32-47), compared"
+
+[symbol.same_federation.build."eu4-1.37.5-steam-win64"]
+rva = 0x373DC0
+sha256 = "1DBD44F79AB1B5019A41459B9D2CF53F96448C585E9BD7B8CB6BE88562C2406B"
+size = 744
+
+[symbol.same_federation.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x373C90
+sha256 = "1208D7B536D142C04DCD359B2235D028760E163038637F82F9187F926B7B3D35"
+size = 744
+
+[symbol.same_federation.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x373C90
+sha256 = "1208D7B536D142C04DCD359B2235D028760E163038637F82F9187F926B7B3D35"
+size = 744
