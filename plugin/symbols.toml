@@ -5777,3 +5777,154 @@ size = 25
 rva = 0x8F4310
 sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
 size = 25
+
+# --- reform_attr_filter (prototype, off by default) -----------------------------
+# The reform attribute test, the whole function: the hook at its entry, the layouts it reads as values, and
+# the DLC list's bounds from the two rip-relative `lea`s at +0x48 and +0x4F.
+
+[symbol.reform_has_attribute]
+memory = "code"
+signature = "bool (void* reform, int32_t id)"
+values.entry_count = { at = 0x28, size = 4, is = 0x5bc }
+values.entries = { at = 0x123, size = 4, is = 0x5b0 }
+values.triggers = { at = 0x13a, size = 4, is = 0x2a8 }
+values.trigger_count = { at = 0x141, size = 4, is = 0x2b4 }
+values.set_a_mask = { at = 0x1b4, size = 4, is = 0x518 }
+values.set_a_buckets = { at = 0x1c2, size = 4, is = 0x500 }
+values.set_a_head = { at = 0x1cd, size = 4, is = 0x4f0 }
+values.set_b_mask = { at = 0x202, size = 4, is = 0x598 }
+values.set_b_buckets = { at = 0x210, size = 4, is = 0x580 }
+values.set_b_head = { at = 0x21b, size = 4, is = 0x570 }
+note = "0x7A6020 (has_government_attribute's per-reform test, called from 0xD135C0): evaluates each conditional entry's triggers, then probes the entry's two id sets; the reform's own sets last"
+
+[symbol.reform_has_attribute.build."eu4-1.37.5-steam-win64"]
+rva = 0x7A6020
+sha256 = "175CB18D795883893B5FCCC5B1E177D00F0ADAF63DBECC110D7B339F83EFAFD5"
+size = 1569
+
+[symbol.reform_has_attribute.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x7A5390
+sha256 = "BEA3EC59BF42755F2128D92B6D96C49FE46A1077554D9D383C63E8FC9F1DF485"
+size = 1569
+
+[symbol.reform_has_attribute.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x7A5390
+sha256 = "BEA3EC59BF42755F2128D92B6D96C49FE46A1077554D9D383C63E8FC9F1DF485"
+size = 1569
+
+# The triggers reform_attr_filter may skip (vtable slot +0x30). Their Evaluate only reads game state, so a
+# reform entry whose triggers are all of these kinds can be skipped with the same answer.
+
+[symbol.trigger_has_dlc_eval]
+memory = "code"
+note = "has_dlc trigger, Evaluate (vtable slot +0x30): reads the DLC flags"
+
+[symbol.trigger_has_dlc_eval.build."eu4-1.37.5-steam-win64"]
+rva = 0xCC6140
+sha256 = "0B8E043F4350C9C5D4F7C1702A93316E8F18D21E8BC11263F377A5C4B33CFBF0"
+size = 750
+
+[symbol.trigger_has_dlc_eval.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xCC48F0
+sha256 = "696EB23552DF5A12F8D10F6DC23173E8BBFBB28FB99D50559FE645C536237EC4"
+size = 750
+
+[symbol.trigger_has_dlc_eval.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xCC48F0
+sha256 = "696EB23552DF5A12F8D10F6DC23173E8BBFBB28FB99D50559FE645C536237EC4"
+size = 750
+
+[symbol.trigger_has_global_flag_eval]
+memory = "code"
+note = "has_global_flag trigger, Evaluate: scans the global flag list"
+
+[symbol.trigger_has_global_flag_eval.build."eu4-1.37.5-steam-win64"]
+rva = 0xC4D500
+sha256 = "BE4F3BD70E570E6CF31FD97209C864F9C63E8D8CC402DE2B8197651DC8E1BA23"
+size = 67
+
+[symbol.trigger_has_global_flag_eval.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC4BCB0
+sha256 = "37EC104550953CE494C58437D044CA05A2AA993C2E741944B9C0A8F3C1D22410"
+size = 67
+
+[symbol.trigger_has_global_flag_eval.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC4BCB0
+sha256 = "37EC104550953CE494C58437D044CA05A2AA993C2E741944B9C0A8F3C1D22410"
+size = 67
+
+[symbol.trigger_end_game_tags_eval]
+memory = "code"
+note = "end_game_tags_blocked-style bool trigger, Evaluate: compares a game rule with its value (leaf)"
+
+[symbol.trigger_end_game_tags_eval.build."eu4-1.37.5-steam-win64"]
+rva = 0xD27820
+sha256 = "616348A353C76BF7A9048F65D9336F1480FA5DDA07E602C533308CD74B7EE4C2"
+size = 28
+
+[symbol.trigger_end_game_tags_eval.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD25FD0
+sha256 = "E9CDF34525AD2D193C6C3C463DD543324DD641A9FD8679731A3FE2582F5A6C28"
+size = 28
+
+[symbol.trigger_end_game_tags_eval.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD25FD0
+sha256 = "E9CDF34525AD2D193C6C3C463DD543324DD641A9FD8679731A3FE2582F5A6C28"
+size = 28
+
+[symbol.trigger_and_eval]
+memory = "code"
+note = "AND trigger, Evaluate: children at +0x08, count at +0x14"
+
+[symbol.trigger_and_eval.build."eu4-1.37.5-steam-win64"]
+rva = 0xB98200
+sha256 = "D31ED85E65CD0F72127FCD79BC5F99AFDA4A973339A07B335CA77897DFF0FEED"
+size = 96
+
+[symbol.trigger_and_eval.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB969B0
+sha256 = "D31ED85E65CD0F72127FCD79BC5F99AFDA4A973339A07B335CA77897DFF0FEED"
+size = 96
+
+[symbol.trigger_and_eval.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB969B0
+sha256 = "D31ED85E65CD0F72127FCD79BC5F99AFDA4A973339A07B335CA77897DFF0FEED"
+size = 96
+
+[symbol.trigger_or_eval]
+memory = "code"
+note = "OR trigger, Evaluate: children at +0x08, count at +0x14"
+
+[symbol.trigger_or_eval.build."eu4-1.37.5-steam-win64"]
+rva = 0xB985B0
+sha256 = "79F05A35D5806935DAEDF97D7130F26CB3AD85CB20702F6ECA50EF54728226BD"
+size = 96
+
+[symbol.trigger_or_eval.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB96D60
+sha256 = "79F05A35D5806935DAEDF97D7130F26CB3AD85CB20702F6ECA50EF54728226BD"
+size = 96
+
+[symbol.trigger_or_eval.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB96D60
+sha256 = "79F05A35D5806935DAEDF97D7130F26CB3AD85CB20702F6ECA50EF54728226BD"
+size = 96
+
+[symbol.trigger_not_eval]
+memory = "code"
+note = "NOT trigger, Evaluate: children at +0x08, count at +0x14"
+
+[symbol.trigger_not_eval.build."eu4-1.37.5-steam-win64"]
+rva = 0xB98910
+sha256 = "05B1A79557266E0CDA80AFF6A36396A0904B599985AF5071CB839E6A2AA9566E"
+size = 96
+
+[symbol.trigger_not_eval.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB970C0
+sha256 = "05B1A79557266E0CDA80AFF6A36396A0904B599985AF5071CB839E6A2AA9566E"
+size = 96
+
+[symbol.trigger_not_eval.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB970C0
+sha256 = "05B1A79557266E0CDA80AFF6A36396A0904B599985AF5071CB839E6A2AA9566E"
+size = 96
