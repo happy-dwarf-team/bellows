@@ -79,6 +79,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
+        {"modifier_add_calc_once report", sb::ReportModifierAddCalcOnce},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -230,6 +231,9 @@ struct Bellows : anvil::Plugin {
             Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
             // prototype, off by default: six redirected call sites of 0x95DCC0.
             Feature("building_modifier_share", sb::InstallBuildingModifierShare, &cfg::building_modifier_share_check),
+            // prototype, off by default: hooks of 0x9F9500 and 0x327DC0, redirects of the calls at 0x60C5B8 and
+            // 0x60C5CD.
+            Feature("modifier_add_calc_once", sb::InstallModifierAddCalcOnce, &cfg::modifier_add_calc_once_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),

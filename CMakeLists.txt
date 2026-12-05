@@ -157,6 +157,7 @@ set(SB_SOURCES
     src/modules/building_modifier_share.cpp
     src/modules/variable_op.cpp
     src/modules/same_federation.cpp
+    src/modules/modifier_add_calc_once.cpp
     src/modules/knowledge_index.cpp
     src/modules/variable_write.cpp
     src/modules/save_compress.cpp

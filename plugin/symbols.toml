@@ -4798,6 +4798,7 @@ size = 54
 memory = "code"
 signature = "void (void* province)"
 values.province_id_offset = { at = 0x39, size = 1, is = 0x20 }
+values.block_offset = { at = 0x6D, size = 4, is = 0x988 }
 note = "0x9F9500: a province's modifier recalculation, whole: the random log line, the stack object's constructor 0x95C560, the move into province + 0x988 (0x9F95D0) and the destructor 0x9D58C0, then 0x960330 when the game state is ready"
 
 [symbol.province_calculate_modifier.build."eu4-1.37.5-steam-win64"]
@@ -5852,3 +5853,45 @@ size = 25
 rva = 0x8F4310
 sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
 size = 25
+
+# --- modifier_add_calc_once (prototype, off by default) ---------------------------------------
+# 0x60C230, the add-province-modifier effect, ends in province scope with three calls on the same province:
+# 0x9F9DE0 (adds the timed modifier and ends with the province's modifier recalculation 0x9F9500 at 0x9F9F56; its two
+# early exits add nothing and recalculate nothing), 0xA255D0 (the province's rebel faction) and 0x9F9500 again.
+[symbol.modifier_add_calc_once_add_call]
+memory = "code"
+note = "0x60C230: the call of 0x9F9DE0(province, modifier, days, 0, hidden), step 1, then the argument set-up and the call of 0xA255D0(province, 0, 1), step 2, up to the call of modifier_add_calc_once_recalc_call"
+
+[symbol.modifier_add_calc_once_add_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x60C5B8
+sha256 = "90F55B2CA6D1947041A98F77988A64D11998BCFEE29D8EA5445DAFDD5071D548"
+size = 21
+
+[symbol.modifier_add_calc_once_add_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x60C088
+sha256 = "F33122D855C9DAF351BDAED09E6DA08720C4DD6F7CA7491545D566EC5DBDFE3A"
+size = 21
+
+[symbol.modifier_add_calc_once_add_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x60C088
+sha256 = "F33122D855C9DAF351BDAED09E6DA08720C4DD6F7CA7491545D566EC5DBDFE3A"
+size = 21
+
+[symbol.modifier_add_calc_once_recalc_call]
+memory = "code"
+note = "0x60C230: step 3, the call of 0x9F9500(province) right after modifier_add_calc_once_add_call"
+
+[symbol.modifier_add_calc_once_recalc_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x60C5CD
+sha256 = "5B02CAF37624DC4139067C1F1D2590694D68112E2B5864618A04F888D67328F4"
+size = 5
+
+[symbol.modifier_add_calc_once_recalc_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x60C09D
+sha256 = "C6614579969102DD9E7E2EB1C861F228722921A1DC6B66B6E794F56967DCABAF"
+size = 5
+
+[symbol.modifier_add_calc_once_recalc_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x60C09D
+sha256 = "C6614579969102DD9E7E2EB1C861F228722921A1DC6B66B6E794F56967DCABAF"
+size = 5

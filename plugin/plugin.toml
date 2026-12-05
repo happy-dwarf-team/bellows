@@ -402,6 +402,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "modifier_add_calc_once"
+name = "Single add recalculation"
+description = "Prototype: leaves out a province modifier recalculation that repeats the one just done. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."

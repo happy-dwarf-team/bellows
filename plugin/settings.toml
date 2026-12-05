@@ -600,6 +600,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.modifier_add_calc_once_check]
+type = "bool"
+default = false
+label = "Check: Single add recalculation"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.ets_lookup_check]
 type = "bool"
 default = false

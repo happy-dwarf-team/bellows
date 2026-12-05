@@ -756,7 +756,7 @@ int main(int argc, char** argv) {
     const std::string rest = ", metascript_subst=off, metascript_blocks=on, attr_cache=" + std::string(modules ? "on" : "verify") +
                              ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=on, loc_index=on, range_profile=" + diag +
                              ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag + ", province_view_leak=on" +
-                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, month_loops=on, modifier_reset_once=on, modifier_reset_in_place=on, reform_validate=on, govname_select=on, trigger_switch_cache=on, province_flag_index=on, is_number=on, province_modifier_heap=" + std::string(g_scenario == "refuse" ? "off" : "on") + ", variable_read=on, variable_op=on, ets_lookup=on, country_flag_scan=on, timed_modifier_skip=on, fleet_reach=on, parfor_tasks=on, parfor_pool=on, favors_scan=on, trade_power_skip=on, same_federation=on, building_modifier_share=on, knowledge_index=on, save_compress=on, "
+                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, month_loops=on, modifier_reset_once=on, modifier_reset_in_place=on, modifier_add_calc_once=on, reform_validate=on, govname_select=on, trigger_switch_cache=on, province_flag_index=on, is_number=on, province_modifier_heap=" + std::string(g_scenario == "refuse" ? "off" : "on") + ", variable_read=on, variable_op=on, ets_lookup=on, country_flag_scan=on, timed_modifier_skip=on, fleet_reach=on, parfor_tasks=on, parfor_pool=on, favors_scan=on, trade_power_skip=on, same_federation=on, building_modifier_share=on, knowledge_index=on, save_compress=on, "
                              "transfer_skip=on, save_checksum=on, save_inflate=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
@@ -765,8 +765,8 @@ int main(int argc, char** argv) {
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (57), each once.
-        assert(g_manifestModules.size() == 57 && g_moduleCalls.size() == 57);
+        // The code asks for exactly plugin.toml's modules (58), each once.
+        assert(g_manifestModules.size() == 58 && g_moduleCalls.size() == 58);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));
@@ -821,6 +821,10 @@ int main(int argc, char** argv) {
                    SYM_BUILDING_MODIFIER_COPY_B, SYM_BUILDING_MODIFIER_MERGE, SYM_BUILDING_MODIFIER_ADD}) {
         assert(Live("redirect_call " + std::to_string(s)));
     }
+    // modifier_add_calc_once: redirects of steps 1 and 3 of the add effect (the two recalculations are hooked by
+    // other modules too).
+    assert(Live("redirect_call " + std::to_string(SYM_MODIFIER_ADD_CALC_ONCE_ADD_CALL)));
+    assert(Live("redirect_call " + std::to_string(SYM_MODIFIER_ADD_CALC_ONCE_RECALC_CALL)));
     if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));
