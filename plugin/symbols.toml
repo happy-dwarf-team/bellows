@@ -4300,6 +4300,39 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x93D15B }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x93C38B }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x93C38B }
 
+# --- modifier_reset_in_place (off by default) -----------------------------------------------
+# Also redirects modifier_first_reset_call, modifier_second_reset_destroy_call and
+# modifier_second_reset_construct_call above.
+
+[symbol.modifier_first_reset_destroy_call]
+memory = "code"
+note = "0x327DC0: the destructor 0x93AE10(object) of the country's modifier object at country + 0x28C8, right before modifier_first_reset_call"
+
+[symbol.modifier_first_reset_destroy_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x327F8A
+sha256 = "07F2484B949CBC87B87BB47D365DE0341F6B4B75A3A222CD834F4923AE434A59"
+size = 5
+
+[symbol.modifier_first_reset_destroy_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x327F1A
+sha256 = "E55111040E7AE23EEB271820330B1B69ABF53D89B2DAA700840E7806BC85A5CD"
+size = 5
+
+[symbol.modifier_first_reset_destroy_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x327F1A
+sha256 = "E55111040E7AE23EEB271820330B1B69ABF53D89B2DAA700840E7806BC85A5CD"
+size = 5
+
+[symbol.modifier_clear]
+sha256 = "5B30804C857E63094677AAD790F88774460FC09ED28542A36A7FC7CC295FF1D0"
+size = 14
+memory = "code"
+signature = "void (void* modifier)"
+note = "0x8E6190: empties a modifier sub-object (entry count 0, the value array sized again when the sub-object is one, its two lists emptied), keeping its heap blocks; the modifier object's constructor 0x939EF0 ends with it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x8E6190 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x8E53C0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x8E53C0 }
+
 # --- is_number (prototype, off by default) --------------------------------------------------
 
 [symbol.is_number_match]

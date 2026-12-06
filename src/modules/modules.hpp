@@ -78,6 +78,7 @@ void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallModifierResetInPlace(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallGovnameSelect(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallTriggerSwitchCache(anvil::Host& host, Mode mode);  // prototype, off by default

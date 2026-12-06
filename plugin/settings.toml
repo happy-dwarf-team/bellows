@@ -458,6 +458,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.modifier_reset_in_place_check]
+type = "bool"
+default = false
+label = "Check: Modifier reset in place"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.reform_validate_check]
 type = "bool"
 default = false

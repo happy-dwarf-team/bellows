@@ -187,7 +187,7 @@ int main() {
                                           "fixed_read",     "relation_month",      "province_flag_index",
                                           "variable_read",  "knowledge_index", "text_lexer",
                                           "variable_write", "ets_lookup", "province_view_leak",
-                                          "modifier_reset_once", "reform_validate", "trigger_switch_cache", "is_number",
+                                          "modifier_reset_once", "modifier_reset_in_place", "reform_validate", "trigger_switch_cache", "is_number",
                                           "country_flag_scan", "month_loops", "province_modifier_heap",
                                           "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum",
                                           "parfor_pool", "govname_select", "favors_scan", "trade_power_skip", "save_inflate",

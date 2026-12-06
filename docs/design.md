@@ -48,6 +48,7 @@ code only.
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `month_loops` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
+| `modifier_reset_in_place` | Simulation, prototype, off by default: resets a country's modifier object in place, keeping its heap blocks, instead of freeing it and building it again (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
 | `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
@@ -1280,6 +1281,38 @@ the game's reset; `on` compares every 64th and runs the game's reset for good af
 **Size.** On the base game the second reset ran about 4,600 times a year (16 % of the recalculations), at about
 25,000 instructions and two dozen heap calls each: well under 0.1 % of a year. It is in Bellows because the work
 is redundant, not for its share; the redirects cost a few ns per recalculation.
+
+### modifier_reset_in_place (simulation, prototype)
+
+**What the game does.** Each reset of the modifier object (above: `0x327F8A`/`0x327F96` in `0x327DC0`, and
+`0x93D150`/`0x93D15B` in `0x93D130`) frees every heap block of the object with the destructor `0x93AE10` and
+allocates them again with the constructor `0x939EF0`. On mods whose events add and remove country modifiers in
+bulk every month, each of those changes runs a full recalculation, and in a profile of an M&T 3.0 monthly tick
+the destructor and constructor took about a quarter of the time inside `0x327DC0`.
+
+**Layout.** Apart from five fields of its own (a state word at `+0x0`, a list of pointers at `+0x6440`, a byte at
+`+0x6458`, a 4-byte value at `+0x645C`, the parent at `+0x6DF0`), the object is 70 modifier sub-objects of 0xC0
+bytes and 39 of 0x178 bytes (the same 0xC0 bytes followed by descriptive fields:
+`src/modules/modifier_reset_in_place_core.hpp` lists them). The constructor leaves each sub-object empty with its
+three flags clear, gives the 0x178-byte ones fixed names or none, and at the end sets the first flag of the
+sub-object at `+0x8` (the value array) and empties it with `0x8E6190`. `0x8E6190`, the sub-object's own emptying
+function, sets the entry count to 0, sizes the value array again to its 0x287 entries when the flag is set, and
+empties the list of added modifiers and the list of owned sub-modifiers (destroying those), keeping every heap block.
+
+**How.** Four call redirects. At a reset's destructor call the thread remembers the object and leaves the call
+out; at the constructor call that follows, for the same object, the module writes the five own fields as the
+constructor does, clears each sub-object's flags and calls `0x8E6190` on it, and last marks and empties the value
+array, as the constructor ends. Names and descriptive fields are left as they are; the check below compares them.
+`modifier_reset_once` redirects three of the same calls and installs first, so its redirects are the outer ones:
+when it leaves the second reset out, the calls never reach this module.
+
+**Check.** After the reset in place the module builds a second object beside it with the game's constructor and
+compares the two as the game reads them: each sub-object's vtable, token, flags, name, the length and contents of
+its lists, its entries up to the count, and the descriptive fields; not heap addresses or capacities. `verify`
+does that on every reset and then runs the game's destructor and constructor on the object, so the game goes on
+with its own reset; `on` compares every 64th and runs the game's reset for good after a difference. The counters
+(resets, in place, comparisons, differences, the first difference's sub-object and field) go to
+`modifier_reset_in_place.tsv` every 5 s.
 
 ### reform_validate (simulation, prototype)
 
