@@ -1993,11 +1993,15 @@ list order and through the same virtual call, into a hash set that maps a name t
 from the set, and leave the registers as the game's walk leaves them for the same answer (the node in `rbx`, the
 exit the game's branch takes). A hook on `0x2CE9D0` starts every call without a set, so nothing is kept between
 calls: units created, renamed or removed between two calls need no invalidation, and within a call the game
-changes no unit. If the set or the module's per-thread state cannot be allocated, the plain walk answers; nothing
+changes no unit. The set is emptied before the call returns, while its keys (views of the units' names) are
+valid, and each key keeps its text's hash, so the table never reads a name again to place it: a first build
+without either crashed inside the table on Russia 1719 (MSVC's `clear()` of a small set in a table grown for a
+large one hashes every key, and the views from an earlier call pointed at units since removed or renamed). If the
+set or the module's per-thread state cannot be allocated, the plain walk answers; nothing
 the module runs throws into the game's frames. The set, the walk and the check's logic are in
 `unit_name_index_core.hpp`, tested in `tests/test_unit_name_index.cpp` on lists laid out as the game's (duplicate
 names, the empty name, an empty list, names on both sides of the 16-byte inline limit, UTF-8, CJK and Latin-1
-bytes, case-only differences, random lists).
+bytes, case-only differences, random lists, and emptying a set whose units were renamed or freed).
 
 `"verify"` replaces nothing: mid hooks at the two walks' starts record whether the set finds the candidate, and
 the game's own walk runs. What the game does next tells what its walk found: after a found candidate it tries
@@ -2009,7 +2013,7 @@ answered from a set, the sets built and failed, the units read into the sets, th
 most walks of one call, the walks checked and the mismatches, every 5 s and at exit.
 
 **Not in a profile yet.** Before `unit_name_index` can join one: a run on the Russia save of 1719 in `"on"` that
-advances (the build of 6 December stopped the game after two days), `"verify"` with 0 mismatches against the
+advances (the first build crashed after two days, see above), `"verify"` with 0 mismatches against the
 game's walks on the profile's saves, and the lab's bar A series on the profile's pre-registered target with the
 whole tick not slower.
 
