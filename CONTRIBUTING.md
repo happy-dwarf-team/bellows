@@ -44,13 +44,15 @@ Performance claims in a pull request follow the measurement rules of the lab:
 same save/mod set, interleaved runs, median and spread, and what was not
 measured.
 
-## A new module and its profiles
+## A new module or value and its profiles
 
 A new module comes in one pull request together with its entries in the
 profiles of `plugin/settings.toml`: `default` (the base game and every mod
-without a profile of its own, measured on the base game, Anbennar and Ante
-Bellum) and `mt3` (Meiou and Taxes 3.0). The same applies to a pull request
-that puts an existing module into a profile.
+without a profile of its own) and `mt3` (Meiou and Taxes 3.0). The same applies
+to a setting value a profile sets (an entry of `values`, such as
+`modifier_merge_dense`, or a number, such as `save_compress_threads`), to a pull
+request that puts an existing module or value into a profile, and to one that
+changes a value a profile already sets. Below, "module" means either.
 
 The draft opens with a module card:
 
@@ -59,24 +61,53 @@ The draft opens with a module card:
 - **Where a gain is expected:** mod sets, late game (more countries, provinces,
   units or script data), player actions (open views, the ledger, map modes),
   weaker computers (fewer cores).
+- **How it is checked:** the module's own check, or the stand-in of condition 1
+  below.
 - **Per profile:** the saves, the target measurement chosen before any run, and
   the number of runs per side. Plan wide from the start: add a late save when
   the gain should grow with game age, and a run on fewer cores when the module
   concerns threads.
 
-A profile entry is merged only when that profile's evidence shows all three:
+A profile entry is merged only when that profile's evidence shows all three, on
+every save the card names for it:
 
-1. **Exact:** the module's check, comparing it with the game's own code over
-   that profile's saves, finds 0 differences.
+1. **Exact:** the module's check, comparing each of its answers with the game's
+   own code over the save's load and the measured days, finds 0 differences.
+   Where a module has no such check (a start-up, loading or save-time module, or
+   a value that changes only timing), the stand-in is a fixed-seed pair: the same
+   save played with the same `-seed` and the same commands, with the module and
+   without it, ends every measured span with the same random draw count and the
+   same game checksum. A save-time module also writes a save that the game loads
+   back to the same checksum as the save written without it.
 2. **Faster on its target:** the measurement named in the card is faster, with
    the whole interval of the difference below zero, not only the median.
-3. **Not slower overall:** the whole daily tick (or the whole start-up, for a
-   start-up module) is at most 2 % slower anywhere in its interval.
+3. **Not slower overall:** the whole daily tick over the measured days is at
+   most 2 % slower anywhere in its interval. A start-up module is also judged on
+   the start-up time to the main menu, a loading module on the load time, and a
+   save-time module on the whole save (from the save command until the file is
+   written) and on the days around an autosave.
 
-The runs are interleaved, at least four per side, and the evidence is in the
-pull request's body and in a row of [docs/measurements.md](docs/measurements.md).
-A profile that fails is taken out of the pull request before the merge, and the
-module's section in [docs/design.md](docs/design.md) says which profile, on what
+**Saves for `default`.** Default has to hold for any mod, so its evidence covers
+at least three sets: the base game, Anbennar and Ante Bellum. Conditions 1 and 3
+hold on each of them. Condition 2 holds on each set where the card expects a
+gain, and on at least one set. A set where the module has too little work for
+the target to be resolved is named as such in the card before the runs, with
+the target's size there; on it the target must not be slower (at most 2 %). A
+set that does not resolve and was not named before the runs counts as failed.
+`mt3` needs a Meiou and Taxes 3.0 save.
+
+**How a verdict is computed.** The two arms' runs are interleaved (B, X, X, B,
+…, never more than two runs of one arm in a row) on one computer, with at least
+four valid runs per arm. The difference is X's median against B's median, in %
+of B's median, with a 90 % bootstrap interval. Faster: the whole interval is
+below 0. Not slower: the interval's upper end is at most +2 %. Anything else is
+inconclusive: add runs or leave the profile out, and never call it "in the
+noise".
+
+The evidence, with n per arm and each interval, is in the pull request's body
+and in a row of [docs/measurements.md](docs/measurements.md). A profile that
+fails is taken out of the pull request before the merge, and the module's
+section in [docs/design.md](docs/design.md) says which profile, on what
 measurement, and what is missing.
 
 A module that is off in every profile is an exception: a diagnostic, a probe,

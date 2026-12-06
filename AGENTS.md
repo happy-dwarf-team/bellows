@@ -10,12 +10,15 @@
   `ctest` before finishing a change; CI runs them.
 - Performance claims follow the measurement rules in CONTRIBUTING.md: same save and mod set,
   interleaved runs, median and spread, and what was not measured.
-- A new module comes in one PR with its profile entries and a module card (what it solves, where
-  a gain is expected, and per profile the saves, the target chosen before the runs, and n). A
-  profile entry merges only with evidence that the module finds 0 differences against the game's
-  own code, that its target is faster, and that the whole tick is not slower; a profile that fails
-  leaves the PR before the merge. Off in every profile only for a diagnostic, a probe, or with the
-  reason in docs/design.md (CONTRIBUTING.md, "A new module and its profiles").
+- A new module or profile value comes in one PR with its profile entries and a module card
+  (what it solves, where a gain is expected, how it is checked, and per profile the saves, the
+  target chosen before the runs, and n). A profile entry merges only with evidence that the module
+  finds 0 differences against the game's own code (or, without a check, a fixed-seed pair with the
+  same draw count and checksum), that its target is faster, and that the whole tick is not slower,
+  each from interleaved runs with a 90 % bootstrap interval; Default needs the base game, Anbennar
+  and Ante Bellum. A profile that fails leaves the PR before the merge. Off in every profile only
+  for a diagnostic, a probe, or with the reason in docs/design.md (CONTRIBUTING.md, "A new module or
+  value and its profiles").
 - The Workshop item's content changes only through `workshop-publish.yml`, from `main` or
   a release tag, from the release's attested zip: never a hand upload or a local build.
   `pdx-ws init` only with placeholder content (no `anvil/`), client mode only for texts.
