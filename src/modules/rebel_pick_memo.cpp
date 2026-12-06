@@ -21,6 +21,8 @@
 #include "rebel_pick_memo_core.hpp"
 #include "variable_read_core.hpp"
 
+#include <anvil/anvil_game.h>
+
 #include <map>
 #include <sstream>
 #include <string>
