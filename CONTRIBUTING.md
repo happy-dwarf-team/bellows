@@ -44,6 +44,45 @@ Performance claims in a pull request follow the measurement rules of the lab:
 same save/mod set, interleaved runs, median and spread, and what was not
 measured.
 
+## A new module and its profiles
+
+A new module comes in one pull request together with its entries in the
+profiles of `plugin/settings.toml`: `default` (the base game and every mod
+without a profile of its own, measured on the base game, Anbennar and Ante
+Bellum) and `mt3` (Meiou and Taxes 3.0). The same applies to a pull request
+that puts an existing module into a profile.
+
+The draft opens with a module card:
+
+- **What it solves:** the game function it answers (by address), when the game
+  calls it, and what makes that call cost more.
+- **Where a gain is expected:** mod sets, late game (more countries, provinces,
+  units or script data), player actions (open views, the ledger, map modes),
+  weaker computers (fewer cores).
+- **Per profile:** the saves, the target measurement chosen before any run, and
+  the number of runs per side. Plan wide from the start: add a late save when
+  the gain should grow with game age, and a run on fewer cores when the module
+  concerns threads.
+
+A profile entry is merged only when that profile's evidence shows all three:
+
+1. **Exact:** the module's check, comparing it with the game's own code over
+   that profile's saves, finds 0 differences.
+2. **Faster on its target:** the measurement named in the card is faster, with
+   the whole interval of the difference below zero, not only the median.
+3. **Not slower overall:** the whole daily tick (or the whole start-up, for a
+   start-up module) is at most 2 % slower anywhere in its interval.
+
+The runs are interleaved, at least four per side, and the evidence is in the
+pull request's body and in a row of [docs/measurements.md](docs/measurements.md).
+A profile that fails is taken out of the pull request before the merge, and the
+module's section in [docs/design.md](docs/design.md) says which profile, on what
+measurement, and what is missing.
+
+A module that is off in every profile is an exception: a diagnostic, a probe,
+or a module whose section in docs/design.md says what is missing before it can
+join a profile.
+
 ## Versions and releases
 
 [release-please](https://github.com/googleapis/release-please) maintains a
