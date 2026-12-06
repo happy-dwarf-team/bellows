@@ -144,7 +144,8 @@ int main() {
     // resets (modifier_reset_in_place: series on M&T 1512; on Anbennar it stayed inconclusive, so not in Default).
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
-                 "govname_select", "building_modifier_share", "modifier_reset_in_place"}),
+                 "govname_select", "building_modifier_share", "modifier_reset_in_place",
+                 "modifier_add_calc_once"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
