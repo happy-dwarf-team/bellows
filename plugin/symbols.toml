@@ -5911,3 +5911,28 @@ size = 5
 rva = 0xD52EB0
 sha256 = "DA1507EC7635EFA383EC2E14C0BD16F0BDBED8E6EA03419599C6F2D62E0713B1"
 size = 5
+
+# --- save_wake (save, load and rebuild helper thread) -----------------------------------------
+
+[symbol.save_update_func]
+memory = "code"
+signature = "bool (void* functor)"
+values.target_offset = { at = 0xC, size = 1, is = 0x58 }
+values.update_slot = { at = 0x12, size = 1, is = 0x40 }
+values.sleep_ms = { at = 0x14, size = 4, is = 0x32 }
+note = "the update of the helper thread that keeps the loading screen alive while the main thread saves, loads or rebuilds its cached data: calls slot 0x40 of [[functor] + 0x58] with 0, then Sleep(50), returns true; the helper's loop calls it until the main thread sets its stop byte and joins it. The whole function; the Sleep import's displacement differs between the builds"
+
+[symbol.save_update_func.build."eu4-1.37.5-steam-win64"]
+rva = 0x5C4460
+sha256 = "C5636DB8916EE7CE46D77762BDB2EF10AE5E2BEF2C5EE04A517D2BB691448A57"
+size = 37
+
+[symbol.save_update_func.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x5C3EF0
+sha256 = "E3F0EA78A9D29E47F2A07C3FD0EA5381189CE4BB6D90D017FD5024F9BD90A226"
+size = 37
+
+[symbol.save_update_func.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x5C3EF0
+sha256 = "E3F0EA78A9D29E47F2A07C3FD0EA5381189CE4BB6D90D017FD5024F9BD90A226"
+size = 37
