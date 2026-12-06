@@ -11,10 +11,20 @@
 //
 // 0x8E6190 (the sub-object's own emptying function) sets the entry count to 0, sizes the value array again when the
 // sub-object is the value array, and empties both lists (destroying the owned sub-modifiers), keeping every heap
-// block. So an object reset in place is: the five fields as the constructor writes them, each sub-object's flags
-// cleared and 0x8E6190 called on it, then the flag of 0x8 set and 0x8E6190 called on it last, as the constructor does.
-// Names and descriptive fields are left as they are: the comparison below checks that they still read as the
-// constructor's.
+// block. It leaves names and descriptive fields as they are, and the recalculation writes them: entries of the
+// recalculation table that 0x93D130 runs copy a static modifier, with its name, lists and strings, into a 0x178-byte
+// sub-object with the static modifier's assignment 0x329EE0 (0x933C30 into 0x4268,
+// others into 0xD70, 0x62C8, 0x43E0 and 0x4558), and copy modifiers with their names into 0xC0-byte sub-objects with
+// the modifier's assignment 0x8EA2D0 (into 0x2488, 0x26C8, 0x2788, 0x2848 and the sub-objects after it, 0x6460, ...).
+// So the reset assigns back from an object the constructor built (the pattern), with the same two functions: 0x329EE0
+// for every 0x178-byte sub-object (the name, the owned list, the descriptive flag, lists and strings and the bytes at
+// 0x150), and 0x8EA2D0 for a 0xC0-byte one whose name differs from the pattern's (the rest of what 0x8EA2D0 writes,
+// entry count 0 and the owned list emptied, 0x8E6190 writes too). Both reuse the destination's heap blocks.
+//
+// An object reset in place is: the five fields as the constructor writes them; each sub-object's flags cleared (before
+// an assignment, which copies the entries when the destination's first flag is set), the pattern's sub-object assigned
+// to it as above and 0x8E6190 called on it; then the flag of 0x8 set and 0x8E6190 called on it last, as the
+// constructor does. The comparison below checks the result against a built object.
 #pragma once
 
 #include <cstddef>
@@ -178,20 +188,24 @@ inline Difference Compare(const void* objectA, const void* objectB) noexcept {
     return d;
 }
 
-// The in-place reset, with the sub-object's emptying function as a parameter (0x8E6190 in the game, a stand-in in
-// the tests).
-template <class Clear>
-void ResetInPlace(void* object, const void* parent, Clear&& clear) {
+// The in-place reset. `pattern` is an object the constructor built (any parent); `clear` empties a sub-object
+// (0x8E6190 in the game), `assign(to, from)` is the modifier's assignment (0x8EA2D0) and `assignStatic(to, from)` the
+// static modifier's (0x329EE0); the tests pass stand-ins.
+template <class Clear, class Assign, class AssignStatic>
+void ResetInPlace(void* object, const void* parent, const void* pattern, Clear&& clear, Assign&& assign,
+                  AssignStatic&& assignStatic) {
     auto* o = static_cast<std::uint8_t*>(object);
+    const auto* p = static_cast<const std::uint8_t*>(pattern);
     const std::uint32_t zero = 0;
     std::memcpy(o + kState, &zero, 4);
     for (std::uint32_t at : kPlain) {
-        if (at == kValueArray) continue;
         std::memset(o + at + kFlags, 0, 3);
-        clear(o + at);
+        if (!SameString(o + at + kName, p + at + kName)) assign(o + at, p + at);
+        if (at != kValueArray) clear(o + at);
     }
     for (std::uint32_t at : kDescribed) {
         std::memset(o + at + kFlags, 0, 3);
+        assignStatic(o + at, p + at);
         clear(o + at);
     }
     std::memcpy(o + kSubjectList + 8, o + kSubjectList, 8);  // end = begin

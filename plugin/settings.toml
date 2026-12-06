@@ -819,8 +819,9 @@ off = ["off"]
 # it only starts the checksum task later, and the menu showed the same checksum in every start of the
 # base game, Anbennar, Ante Bellum and Meiou and Taxes 3.0 with it and without it. parfor_pool is in
 # Default only: its series ran on the base game, Ante Bellum and Anbennar, not yet on Meiou and Taxes 3.0.
-# modifier_reset_in_place is in both: its check and series ran on the base game, Anbennar and Meiou
-# and Taxes 3.0.
+# modifier_reset_in_place is in a profile only with its check and series there (bellows#364: the base
+# game, Anbennar and Ante Bellum for Default, Meiou and Taxes 3.0 for mt3); a profile whose series
+# does not pass is taken out before the merge.
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
@@ -830,7 +831,7 @@ values = { border_distance_pairs = true, modifier_merge_dense = true, save_compr
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default (less
 # parfor_pool, not measured there yet) plus the modules for its script variables and province flags,
 # the trigger_switch cache for its yearly script pulse, and province_modifier_heap for its province
-# modifier recalculations. modifier_reset_in_place is in both profiles (Default and mt3).
+# modifier recalculations. modifier_reset_in_place: see Default.
 [profile.mt3]
 label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."

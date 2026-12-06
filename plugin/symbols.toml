@@ -4333,6 +4333,27 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x8E6190 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x8E53C0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x8E53C0 }
 
+[symbol.modifier_assign]
+sha256 = "5C2EC20712204E1AA3591C0DD659530BA26AC93663D1D68731F96619CDDE709B"
+size = 23
+memory = "code"
+signature = "void* (void* to, const void* from)"
+note = "0x8EA2D0: assigns a modifier sub-object (0xC0 bytes): the name, entry count 0, the owned list, and the entries when the destination's first flag is set; the recalculation table that 0x93D130 runs uses it to copy modifiers into the modifier object's sub-objects"
+build."eu4-1.37.5-steam-win64" = { rva = 0x8EA2D0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x8E9500 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x8E9500 }
+
+[symbol.modifier_static_assign]
+sha256 = "796CD937E66FBDE02F42DD18B7CDFE7F98D6A86EDA6A68B97E6372405D2BF022"
+size = 21
+any = [17, 18, 19, 20]
+memory = "code"
+signature = "void* (void* to, const void* from)"
+note = "0x329EE0: assigns a 0x178-byte modifier sub-object: 0x8EA2D0's part, then the descriptive flag, lists and strings and the bytes at 0x150, reusing the destination's heap blocks; the recalculation table copies static modifiers into the modifier object with it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x329EE0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x329E70 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x329E70 }
+
 # --- is_number (prototype, off by default) --------------------------------------------------
 
 [symbol.is_number_match]

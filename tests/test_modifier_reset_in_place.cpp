@@ -103,6 +103,55 @@ void Clear(void* modifier) {
     std::memcpy(m + kOwned + 8, m + kOwned, 8);
 }
 
+// A list assigned from another of `element`-byte items, the destination's block reused when it has room, as the
+// game's vector assignment does; strings are copied as strings.
+void AssignList(std::uint8_t* to, const std::uint8_t* from, std::size_t element, bool strings) {
+    const std::size_t bytes = U64(from + 8) - U64(from);
+    if (bytes > U64(to + 16) - U64(to)) PutList(to, nullptr, 0, bytes);
+    auto* data = const_cast<std::uint8_t*>(Ptr(to));
+    for (std::size_t i = 0; i < bytes / element; ++i) {
+        if (strings) {
+            const StringView s = ReadString(Ptr(from) + i * element);
+            PutString(data + i * element, std::string(s.data, s.size));
+        } else {
+            std::memcpy(data + i * element, Ptr(from) + i * element, element);
+        }
+    }
+    PutPtr(to + 8, data + bytes);
+}
+
+// The stand-in for 0x8EA2D0 (the destination's first flag clear): the name, entry count 0, the owned list.
+void* Assign(void* to, const void* from) {
+    auto* t = static_cast<std::uint8_t*>(to);
+    const auto* f = static_cast<const std::uint8_t*>(from);
+    const StringView name = ReadString(f + kName);
+    PutString(t + kName, std::string(name.data, name.size));
+    Put32(t + kCount, 0);
+    AssignList(t + kOwned, f + kOwned, 16, false);
+    return to;
+}
+
+// The stand-in for 0x329EE0: 0x8EA2D0's part, then the descriptive flag, lists, strings and bytes.
+void* AssignStatic(void* to, const void* from) {
+    Assign(to, from);
+    auto* t = static_cast<std::uint8_t*>(to);
+    const auto* f = static_cast<const std::uint8_t*>(from);
+    t[kDescFlag] = f[kDescFlag];
+    AssignList(t + kDescKinds, f + kDescKinds, 4, false);
+    for (std::size_t at : kDescStringLists) AssignList(t + at, f + at, 0x20, true);
+    for (std::size_t at : kDescStrings) {
+        const StringView s = ReadString(f + at);
+        PutString(t + at, std::string(s.data, s.size));
+    }
+    std::memcpy(t + kDescBytes, f + kDescBytes, 3);
+    std::memcpy(t + kDescBytes + 4, f + kDescBytes + 4, 4);
+    return to;
+}
+
+void* AssignNothing(void* to, const void*) {
+    return to;
+}
+
 // What the constructor builds: every sub-object empty, a few of the described ones named, the value array sized.
 std::vector<std::uint8_t> Built(const void* parent) {
     std::vector<std::uint8_t> o(kObjectBytes, 0xCD);
@@ -147,6 +196,28 @@ void Use(std::vector<std::uint8_t>& o) {
     PutList(p + kSubjectList, pointers, sizeof(pointers), 64);
     p[kFlag] = 1;
     Put32(p + kUnrest, 1234);
+    // Modifiers copied in with their names (0x8EA2D0 into 0xC0-byte sub-objects, the value array included) and a
+    // static modifier with its descriptive part (0x329EE0 into 0x4268; 0x908 renamed).
+    PutString(p + 0x2788 + kName, "a_copied_modifier_name_longer_than_15");
+    PutString(p + 0x6460 + kName, "short");
+    PutString(p + kValueArray + kName, "values");
+    PutString(p + 0x908 + kName, "another_name");
+    std::uint8_t* s = p + 0x4268;
+    PutString(s + kName, "power_projection_static_modifier");
+    s[kDescFlag] = 1;
+    const std::uint32_t kinds[3] = {4, 5, 6};
+    PutList(s + kDescKinds, kinds, sizeof(kinds), 16);
+    for (std::size_t at : kDescStringLists) {
+        PutList(s + at, nullptr, 0, 0x40);
+        auto* data = const_cast<std::uint8_t*>(Ptr(s + at));
+        PutString(data, "first");
+        PutString(data + 0x20, "a_second_string_longer_than_15");
+        PutPtr(s + at + 8, data + 0x40);
+    }
+    for (std::size_t at : kDescStrings) PutString(s + at, "a_descriptive_string_longer_than_15");
+    s[kDescBytes] = 1;
+    s[kDescBytes + 2] = 1;
+    Put32(s + kDescBytes + 4, 7);
 }
 
 void ResetMatchesBuilt() {
@@ -154,7 +225,9 @@ void ResetMatchesBuilt() {
     std::vector<std::uint8_t> used = Built(&country);
     Use(used);
     assert(!Compare(used.data(), Built(&country).data()).Same());
-    ResetInPlace(used.data(), &country, Clear);
+    int first = 0;
+    const std::vector<std::uint8_t> pattern = Built(&first);  // built for another country
+    ResetInPlace(used.data(), &country, pattern.data(), Clear, Assign, AssignStatic);
     const std::vector<std::uint8_t> built = Built(&country);
     const Difference d = Compare(used.data(), built.data());
     if (!d.Same()) std::printf("differs at 0x%X field 0x%X\n", d.at, d.field);
@@ -162,6 +235,24 @@ void ResetMatchesBuilt() {
     // The heap blocks stayed: the entries of a used sub-object are still on the heap, with count 0.
     assert(Ptr(used.data() + 0xC8 + kEntries) != used.data() + 0xC8 + 0x68);
     assert(U32(used.data() + 0xC8 + kCount) == 0);
+    // ...and so did the descriptive list's block of 0x4268, now empty.
+    assert(Ptr(used.data() + 0x4268 + kDescKinds) != nullptr);
+}
+
+// Without the assignments the copied names and descriptive part stay, and the comparison sees them.
+void ResetWithoutAssignDiffers() {
+    int country = 0;
+    std::vector<std::uint8_t> used = Built(&country);
+    Use(used);
+    const std::vector<std::uint8_t> pattern = Built(&country);
+    ResetInPlace(used.data(), &country, pattern.data(), Clear, AssignNothing, AssignStatic);
+    Difference d = Compare(used.data(), Built(&country).data());
+    assert(d.at == kValueArray && d.field == kName);
+    used = Built(&country);
+    Use(used);
+    ResetInPlace(used.data(), &country, pattern.data(), Clear, Assign, AssignNothing);
+    d = Compare(used.data(), Built(&country).data());
+    assert(d.at == 0x908 && d.field == kName);
 }
 
 void SeesDifferences() {
@@ -230,6 +321,7 @@ void TablesCover() {
 
 int main() {
     ResetMatchesBuilt();
+    ResetWithoutAssignDiffers();
     SeesDifferences();
     TablesCover();
     std::puts("modifier_reset_in_place: ok");

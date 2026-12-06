@@ -1299,11 +1299,26 @@ sub-object at `+0x8` (the value array) and empties it with `0x8E6190`. `0x8E6190
 function, sets the entry count to 0, sizes the value array again to its 0x287 entries when the flag is set, and
 empties the list of added modifiers and the list of owned sub-modifiers (destroying those), keeping every heap block.
 
+**What a recalculation writes besides entries.** `0x8E6190` leaves names and descriptive fields as they are, and
+the recalculation table that `0x93D130` runs (`0x1CCC340`, 120 entries) writes them: it copies static modifiers,
+with their names, lists and strings, into 0x178-byte sub-objects with the static modifier's assignment `0x329EE0`
+(`0x933C30` into `+0x4268`, `0x930410` into `+0xD70`, `0x92D9F0` into `+0x62C8`, `0x933D10` into `+0x43E0` and
+`+0x4558`), and modifiers with their names into 0xC0-byte sub-objects with the modifier's assignment `0x8EA2D0`
+(`+0x2488`, `+0x26C8`, `+0x2788`, `+0x2848` and the ones after it, `+0x6460`, ...). `0x8EA2D0` assigns the name, sets
+the entry count to 0, assigns the owned list and, when the destination's first flag is set, copies the entries;
+`0x329EE0` runs it (through `0x1E5130`) and then assigns the descriptive flag, the list at `+0xC8`, the string lists
+at `+0xE0` and `+0xF8`, the strings at `+0x110`, `+0x130` and `+0x158` and the bytes at `+0x150`. Both reuse the
+destination's heap blocks.
+
 **How.** Four call redirects. At a reset's destructor call the thread remembers the object and leaves the call
 out; at the constructor call that follows, for the same object, the module writes the five own fields as the
-constructor does, clears each sub-object's flags and calls `0x8E6190` on it, and last marks and empties the value
-array, as the constructor ends. Names and descriptive fields are left as they are; the check below compares them.
-`modifier_reset_once` redirects three of the same calls and installs first, so its redirects are the outer ones:
+constructor does; clears each sub-object's flags (first, so an assignment copies no entries), assigns it back from
+the pattern (`0x329EE0` for every 0x178-byte sub-object, `0x8EA2D0` for a 0xC0-byte one whose name differs from the
+pattern's) and calls `0x8E6190` on it; and last marks and empties the value array, as the constructor ends. The
+pattern is an object the game's constructor built on that thread at its first reset, kept for the process's life
+(one per thread that resets). The check below compares the result with a built object.
+`modifier_reset_once` redirects three of the same calls; its `[[modules]]` entry comes first in `plugin.toml`, and
+Anvil chains the redirects of one call in that order (the earliest outermost), so its redirects are the outer ones:
 when it leaves the second reset out, the calls never reach this module.
 
 **Check.** After the reset in place the module builds a second object beside it with the game's constructor and
