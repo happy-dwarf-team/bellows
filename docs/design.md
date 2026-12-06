@@ -2331,6 +2331,26 @@ The symbols pin the pieces the module reproduces: `0xD7C500` (with the lexer's a
 `0x1708560`, `0x17084A0`, `0x1708EE0`, the text branch of `0x1708870`, `0x246BC0`, the memory file's string and
 data writes and its vtable slot.
 
+`variable_write_threads` (prototype value, off) builds the provinces' blocks ahead on worker threads
+(`variable_write_prefetch.hpp`). The province writer (`0x9D6E60`) writes a province's variables through the
+object's vtable exactly when its map is not empty (`+0x20` of the object, the map's size), and the game state
+writes every province in id order before the first country; a MEIOU and Taxes save of 1361 has its 4,995 province
+blocks (148 MB, nine tenths of the variable text) in provinces 1–5,657 and its 1,119 country blocks after them. At
+the first block of a save (a new file, or a file position below the last call's) the module lists the provinces of
+the game state's pointer list (`+0x1C90..+0x1C98`) whose maps are not empty, in list order, with their variables
+object at `+0x238`, and starts one worker per CPU of the process mask but one (at most seven). The workers build
+blocks in list order with the pieces of the session's first call, at most 512 past the main thread's last take; the
+main thread takes a finished block, waits for one a worker is building, or builds a block nobody started. Three
+rules keep the workers' reads inside the save, while no map changes: a take settles every earlier block (cancels a
+pending one, waits for one in progress), the first call outside the list (the first country) cancels the rest and
+waits for the workers, and a worker starts a block only within 100 ms of the main thread's last take. A session
+ends at the next save and after 60 s. A call with other pieces, a failure in a worker and every country block are
+built on the main thread as before; `"verify"` and the sampled check compare taken blocks with the game's bytes as
+for the others. `variable_write.tsv` adds threads, sessions, listed blocks, blocks taken ready or after a wait (and
+the wait), blocks built on the main thread, blocks outside the list, calls with other pieces, cancelled blocks and
+the time to list the provinces. `test_variable_write` runs the session against random orders, skips, failures, thread
+counts and windows, and checks that no worker builds a block after the drain.
+
 Offline: `test_variable_write` compares the formatter with the game's `snprintf` way over every value in
 [-2^21, 2^21], the int32 edges and a million random values, and the sorted blocks with `std::stable_sort` of
 `pair<std::string, int>` (names with bytes above 0x7F, prefixes of each other, 1–40 bytes, blocks of 0 to 4,705).
