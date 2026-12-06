@@ -2021,7 +2021,7 @@ pick reads is not compared at the ask, and needs an argument that none of the ab
 |---|---|---|
 | Other trigger kinds of the trees | the modifier block (`0x9F9500`); the faction id and lists (`0xA255D0`) | Fail closed: only kinds on the audited list count, each pinned in `plugin/symbols.toml` with what its evaluate reads. The list is empty in this version, so `"on"` never answers yet. |
 | The controller test at `0xA939DB`: with the rebels controlling the province, the pick reads the faction at `+0x138` | the faction step can change `+0x138` | Open: needs either a refusal while the rebels control the province, or an argument for it. |
-| `CalcNationalismTag` `0xA91470`, called per type at `0xA93C8E`: reads the province, its culture and religion, and evaluates one more trigger through its vtable `+0x30`; that trigger is not part of the walk | depends on that trigger | Open: the walk should take that trigger in too. |
+| The per-type call of `0xA91470` at `0xA93C8E`: reads the province, its culture and religion, and evaluates one more trigger through its vtable `+0x30`; that trigger is not part of the walk | depends on that trigger | Open: the walk should take that trigger in too. |
 | The faction's `+0x10`, copied into the scope at `0xA93C9C` | the faction step | Covered by the audit: no audited kind may read it. |
 
 `"verify"` compares every would-be answer with the game's pick, so it catches a wrong answer from any of these inputs
