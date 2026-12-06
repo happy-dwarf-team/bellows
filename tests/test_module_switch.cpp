@@ -120,9 +120,9 @@ int main() {
     };
     const std::set<std::string> base = {"text_lexer", "fixed_read", "conquer_scan", "diplo_scan", "relation_month",
                                         "knowledge_index", "loc_index", "variable_write", "province_view_leak",
-                                        "modifier_reset_once", "checksum_defer", "timed_modifier_skip",
-                                        "trade_power_skip", "ets_lookup", "month_loops", "is_number",
-                                        "country_flag_scan", "never_throttle"};
+                                        "modifier_reset_once", "modifier_reset_in_place", "checksum_defer",
+                                        "timed_modifier_skip", "trade_power_skip", "ets_lookup", "month_loops",
+                                        "is_number", "country_flag_scan", "never_throttle"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
         extra.insert(base.begin(), base.end());
