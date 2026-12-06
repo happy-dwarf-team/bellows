@@ -56,6 +56,7 @@ code only.
 | `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default, on in the Default profile: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
+| `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | not measured |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
@@ -1966,6 +1967,59 @@ list size and the graphical fields), and leaves the fresh copy to the caller, wh
 `building_modifier_share.tsv` gets the counters every 5 s and at exit. The module and `province_modifier_heap`
 combine: the cached copies come from whatever allocator the game's own call uses at that moment, and are freed, if
 ever, through the same ownership test.
+
+### main_affinity (simulation, prototype)
+
+Off by default. At the start of its main loop (`0x14C2D00`) the game pins
+its main thread with eu4.exe's only call of `SetThreadAffinityMask`
+(`0x14C2DB4`): with `n ≥ 2` CPUs in the process mask, the
+`(n / 2 + 1)`-th of them counted from CPU 0 (a 32-bit shift, so CPU 31 and
+above get a wrong mask; no 1.37.5 player has 61 CPUs in one group). Windows
+numbers an Intel hybrid CPU's performance cores and their second threads
+first, so with the whole machine in the mask the pick lands in the middle: on
+8 performance and 16 efficiency cores (32 CPUs) it is CPU 16, the first
+efficiency core, which then runs the daily tick's serial part.
+
+The module replaces eu4.exe's import of `SetThreadAffinityMask`. The first
+call for the calling thread whose mask is the game's pick for the current
+process mask is the pin (one per process). The module lists the CPUs of the
+thread's processor group (`GetThreadGroupAffinity`) with their level-3 cache
+sizes (`GetLogicalProcessorInformationEx`, `RelationCache`, level 3) and
+efficiency classes (`GetSystemCpuSetInformation`), and narrows the mask in
+two steps:
+
+1. Largest cache. When the mask's CPUs sit behind caches of different sizes,
+   it keeps the CPUs of the largest one. That is an AMD part with one
+   stacked-cache die (96 MB on die 0, 32 MB on die 1). The cache comes first
+   because such a part may give its higher-clocked small-cache die the
+   higher efficiency class. Equal caches, and a CPU whose size is unknown
+   (low-power efficiency cores without a level-3 cache), narrow nothing.
+2. Top class. Among those CPUs it keeps the ones of the top efficiency
+   class: the performance cores of a hybrid CPU, which share one cache.
+
+When the game's CPU is one of the narrowed CPUs, or nothing was narrowed, it
+passes the game's mask unchanged, so the call is the game's; the same when a
+CPU of the mask is missing from the list. Otherwise it passes the CPU the
+game's rule picks among the narrowed CPUs. With the whole machine in the
+mask: on 8 + 16 cores the game's CPU 16 (an efficiency core) becomes CPU 8,
+as the game picks on an 8-core, 16-thread CPU; on 4 + 8 cores CPU 8 becomes
+CPU 4; on 6 + 8 cores the game's CPU 10 is already a performance thread and
+stays; on 16 stacked-cache cores (32 CPUs) CPU 16 on the smaller die becomes
+CPU 8, and on 12 cores (24 CPUs) CPU 12 becomes CPU 6. With one class and one
+cache size in the mask (every symmetric CPU, and masks of performance cores
+only, such as the lab's `1-7` and `0-15`) the call is the game's. Every other
+call goes through as it is. `"verify"` always passes the game's mask and logs
+what `"on"` would use. The log names the process mask, the game's CPU and the
+chosen one. Thread placement changes no result.
+
+`main_affinity_core.hpp` holds the rule, the choice and the CPU list; its test
+covers the lab's masks, 8 + 16, 6 + 8 and 4 + 8 core hybrids, three classes
+with low-power cores, a symmetric 8-core CPU, stacked-cache parts (also one
+whose small-cache die reports the higher class), equal and unknown caches and
+incomplete information, and prints this machine's choices. Not measured: the
+lab has neither a stacked-cache part nor a mask with efficiency cores in it
+(its i9-13900KF has one level-3 cache, and its masks hold performance cores),
+so only the test's topologies show the choice.
 
 ### knowledge_index (simulation, prototype)
 
