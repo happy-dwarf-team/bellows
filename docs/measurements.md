@@ -31,6 +31,7 @@ Unless a section says otherwise:
 | [Minimized at speed 5](#minimized-at-speed-5) | 9 Nov 2026 | `never_throttle`: 1720 82.94 s → **34.37 s**; Anbennar 107.11 s → **65.26 s** |
 | [The checksum after the databases](#the-checksum-after-the-databases) | 9 Nov 2026 | `checksum_defer`: Anbennar −1.11 s and −1.01 s; base game within the spread |
 | [PhysFS lookups from listings](#physfs-lookups-from-listings) | 10 Nov 2026 | `listing_lookup`: Anbennar −3.23 s; base game within the spread |
+| [Bellows 3.0 against 2.2.0](#bellows-30-against-220) | 5 Dec 2026 | Work per game day −4.2 % (base game 1745) to −17.0 % (Anbennar 1444); Meiou and Taxes 3.0 −52.6 % |
 | [Loading a save](#loading-a-save) | 4 Nov 2026 | "Continue" of the 1821 save 8.55 s → **6.27 s** |
 | [Bellows 1.6.0 against the game without it](#bellows-160-against-the-game-without-it) | 10 Nov 2026 | Base-game start 24.58 s → **11.69 s**; 1720 35.12 s → **21.29 s** |
 | [Module by module](#module-by-module) | Oct–Nov 2026 | One module off and on |
@@ -298,6 +299,45 @@ Medians, with the fastest and slowest game in brackets.
   the year and are not counted: in one the lab's driver found the lobby's save list empty; the
   other started with the wrong game profile (the lab's mistake).
 - **Not measured:** cold starts, the GOG build, multiplayer.
+
+## Bellows 3.0 against 2.2.0
+
+How much less work a game day costs with 3.0's profile than with 2.2.0 as it shipped, on eleven
+saves of the base game and three mod sets.
+
+| | |
+| --- | --- |
+| Bellows | 2.2.0: the release `bellows.dll`, its modules' own defaults (2.2.0 has no settings profiles). 3.0: `main` `d107c6b` (after #356), its Default profile; Meiou and Taxes 3.0 with its `mt3` profile |
+| Run | 60 game days from each save (30 on Meiou and Taxes) at speed 5, serial AI with a fixed `-seed`, `tick_profile` on in both arms; Anvil 1.28.0 |
+| Machine | One lab computer (i9-13900KF), process on processors 1–7, main thread on processor 4, 6 + 6 workers |
+| Order | Interleaved 2.2 3.0 3.0 2.2 2.2 3.0 3.0 2.2, four runs each, 5 December 2026 |
+| Measured | "Work": the daily tick's time without the frames drawn inside it, summed over the stretch after its first five days. The verdict uses the lab's series rule: n ≥ 4 per arm, interleaved, an interval of the median change, 2 % tolerance |
+
+| Save | 2.2.0 | 3.0 | Change (median; interval) |
+| --- | ---: | ---: | --- |
+| Base game 1470 | 3,628 ms | **3,143 ms** | −13.4 % (−14.6 to −10.6 %) |
+| Base game 1545 | 3,998 ms | **3,573 ms** | −10.6 % (−14.8 to −8.6 %) |
+| Base game 1620 | 3,697 ms | **3,252 ms** | −12.0 % (−14.0 to −8.6 %) |
+| Base game 1695 | 4,450 ms | **4,097 ms** | −7.9 % (−9.4 to −5.4 %) |
+| Base game 1745 | 6,999 ms | **6,706 ms** | −4.2 % (−6.8 to −2.5 %) |
+| Base game 1795 | 7,008 ms | **6,601 ms** | −5.8 % (−6.6 to −2.8 %) |
+| Ante Bellum 1444 | 5,159 ms | **4,386 ms** | −15.0 % (−16.7 to −12.6 %) |
+| Ante Bellum 1597 | 4,336 ms | **3,823 ms** | −11.8 % (−13.8 to −10.3 %) |
+| Anbennar 1444 | 8,568 ms | **7,115 ms** | −17.0 % (−17.7 to −14.9 %) |
+| Anbennar 1623 | 7,861 ms | **6,937 ms** | −11.7 % (−12.8 to −9.8 %) |
+| Meiou and Taxes 3.0, 1512 (30 days, `mt3`) | 7,065 ms | **3,346 ms** | −52.6 % (−53.4 to −51.1 %) |
+
+- **Every save is faster with 3.0** by the series rule, all 88 runs counted. Outside the AI's own
+  work the day is 11–23 % shorter on the base game and the mods above (50 % on Meiou and Taxes),
+  so the gain is smallest on late base-game saves, where the AI is most of the day.
+- **The same play in both arms:** the random-draw count is equal in every run of nine saves. Ante
+  Bellum 1444 and Anbennar 1623 have two or three counts, already within the 2.2.0 arm.
+- **What the build left out:** profile entries merged after `d107c6b` (#357 and #358, both in
+  `mt3`) were not in the measured 3.0.
+- **A shorter tick is a faster game** at speed 5 only as far as the tick, not the frame wait, sets
+  the pace.
+- **Not measured:** multiplayer, a player country (the AI plays every country), other machines, a
+  wider process mask, Europa Expanded: Renewed and Imperium Universalis.
 
 ## Module by module
 
