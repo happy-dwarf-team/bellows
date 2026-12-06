@@ -2151,18 +2151,32 @@ N units whose numbered names are taken up to k pays k walks of N units for one n
 1719 save with a played Russia of about 2,000 regiments, this was most of the daily serial province loop
 (`0x9F52E0` → `0x251690` → `0x251DF0` → `0x2CE9D0`); AI countries of a few hundred regiments barely reach it.
 
-The module replaces the two walks (`replace_block`). The first walk of a call reads every unit's name once, in
-list order and through the same virtual call, into a hash set that maps a name to the first node holding it; that
-walk and every later one of the same call answer from the set, and leave the registers as the game's walk leaves
-them for the same answer (the node in `rbx`, the exit the game's branch takes). A hook on `0x2CE9D0` starts a new
-set at every call, so nothing is kept between calls: units created, renamed or removed between two calls need no
-invalidation, and within a call the game changes no unit. If the set cannot be built (out of memory), the game's
-walk answers.
+`"on"` replaces the two walks (`replace_block`). The first walk of a call is the plain walk, so a call that takes
+its first candidate reads no more names than the game. The second walk of a call reads every unit's name once, in
+list order and through the same virtual call, into a hash set that maps a name to the first node holding it
+(reserved to the largest list read before on the thread); that walk and every later one of the same call answer
+from the set, and leave the registers as the game's walk leaves them for the same answer (the node in `rbx`, the
+exit the game's branch takes). A hook on `0x2CE9D0` starts every call without a set, so nothing is kept between
+calls: units created, renamed or removed between two calls need no invalidation, and within a call the game
+changes no unit. If the set or the module's per-thread state cannot be allocated, the plain walk answers; nothing
+the module runs throws into the game's frames. The set, the walk and the check's logic are in
+`unit_name_index_core.hpp`, tested in `tests/test_unit_name_index.cpp` on lists laid out as the game's (duplicate
+names, the empty name, an empty list, names on both sides of the 16-byte inline limit, UTF-8, CJK and Latin-1
+bytes, case-only differences, random lists).
 
-`"verify"` also walks the list as the game does, uses the walk's answer and counts the walks where the set's
-answer differs (found or not, or another first node). `unit_name_index.tsv` gets the calls, walks, sets built, the
-units read into the sets, the units the game's walks read (verify only) and the most walks of one call, every 5 s
-and at exit.
+`"verify"` replaces nothing: mid hooks at the two walks' starts record whether the set finds the candidate, and
+the game's own walk runs. What the game does next tells what its walk found: after a found candidate it tries
+another one, so another walk follows; after a free one `0x2CE9D0` returns. A walk whose answer differs is a
+mismatch; a numbered candidate equal to the key string at `[rbp-0x51]` is not checked, since the game returns
+either way. The check also compares the set with the plain walk that `"on"` uses for a call's first walk (found
+or not, and the first node). `unit_name_index.tsv` gets the calls entered and returned, the walks, the walks
+answered from a set, the sets built and failed, the units read into the sets, the units the plain walks read, the
+most walks of one call, the walks checked and the mismatches, every 5 s and at exit.
+
+**Not in a profile yet.** Before `unit_name_index` can join one: a run on the Russia save of 1719 in `"on"` that
+advances (the build of 6 December stopped the game after two days), `"verify"` with 0 mismatches against the
+game's walks on the profile's saves, and the lab's bar A series on the profile's pre-registered target with the
+whole tick not slower.
 
 ### knowledge_index (simulation, prototype)
 
