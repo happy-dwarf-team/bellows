@@ -5785,7 +5785,6 @@ size = 25
 
 [symbol.rebel_pick_call]
 memory = "code"
-signature = "void* (void* types, void* province, uint8_t log)"
 note = "0xA255D0 (a province's rebel faction): the call of rebel_pick(types, province, 1) when the faction's type is not kept, the store of its result and the call that asks for the thread's random log"
 
 [symbol.rebel_pick_call.build."eu4-1.37.5-steam-win64"]
