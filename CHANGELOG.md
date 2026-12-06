@@ -1,5 +1,94 @@
 # Changelog
 
+## [3.0.0](https://github.com/happy-dwarf-team/bellows/compare/v2.2.0...v3.0.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* Bellows needs Anvil 1.28 or newer, for the settings profile (Anvil ADR 0015). The new setting `profile` is Automatic by default: it applies the profile for the enabled mods (`default`, or `mt3` for Meiou and Taxes 3.0), and a player's own module lists and values from 2.x are kept aside and apply again once the player chooses Custom.
+* **knowledge_index:** answer the knowledge refresh's walk from indexes (prototype); require Anvil 1.28.0 ([#281](https://github.com/happy-dwarf-team/bellows/issues/281))
+
+### Features
+
+* **army_search_memo:** compute the naval-base distance loop of 0x2E3E10 with integers ([#286](https://github.com/happy-dwarf-team/bellows/issues/286)) ([4700608](https://github.com/happy-dwarf-team/bellows/commit/4700608a96a5e9bbe8522765e124939086ab5e1d))
+* **building_modifier_share:** one shared copy of each building's modifier per thread (prototype, off by default) ([#346](https://github.com/happy-dwarf-team/bellows/issues/346)) ([29b631d](https://github.com/happy-dwarf-team/bellows/commit/29b631dca1a944d6fb10ab842f9c5209d27e33c9))
+* **country_flag_scan:** search a country's flag ids 8 at a time (prototype, off by default) ([#316](https://github.com/happy-dwarf-team/bellows/issues/316)) ([99a3e55](https://github.com/happy-dwarf-team/bellows/commit/99a3e55a70025d67fabb5cd18afc2b3df6485cf3))
+* **country_flag_scan:** verify counts calls by flag-vector length ([#345](https://github.com/happy-dwarf-team/bellows/issues/345)) ([9d199b8](https://github.com/happy-dwarf-team/bellows/commit/9d199b862a35ad13ee6a9cbfe4ebf2918671d9ef))
+* **diagnostics:** day classes and loop, heap and stat probes ([#276](https://github.com/happy-dwarf-team/bellows/issues/276)) ([15e5098](https://github.com/happy-dwarf-team/bellows/commit/15e50982d5b761dd84891bfd63019a631d59c303))
+* **ets_lookup:** per-thread slot lookup without the call into tbb.dll (prototype, off by default) ([#303](https://github.com/happy-dwarf-team/bellows/issues/303)) ([2f046b7](https://github.com/happy-dwarf-team/bellows/commit/2f046b7fd112b8ef3185cf0b019662c47f56d97c))
+* **favors_scan:** the monthly favor update walks a list of the live countries taken once per loop (prototype, off by default) ([#333](https://github.com/happy-dwarf-team/bellows/issues/333)) ([605812f](https://github.com/happy-dwarf-team/bellows/commit/605812fcf0da4eb3f91d7e73b031cd4d6b29bb39))
+* **fixed_read:** read plain decimal fixed-point numbers without sscanf ([#275](https://github.com/happy-dwarf-team/bellows/issues/275)) ([31004a4](https://github.com/happy-dwarf-team/bellows/commit/31004a49754a8f9faad321f80d279ea2dac33321))
+* **fleet_reach:** build each province's daily list of fleets in reach from one snapshot per loop (prototype, off by default) ([#322](https://github.com/happy-dwarf-team/bellows/issues/322)) ([3428e0a](https://github.com/happy-dwarf-team/bellows/commit/3428e0a8e25eabfa7f9f525e209dfcea0620f87f))
+* **frame_pacing:** refresh the HUD at most every N ms in frames without a new day ([#330](https://github.com/happy-dwarf-team/bellows/issues/330)) ([71fe47a](https://github.com/happy-dwarf-team/bellows/commit/71fe47a617f8f4fc2e378a328ff990cbe396dea2))
+* **frame_pacing:** skip the screen and the HUD at speed 5 at a set rate while nobody uses the game ([#323](https://github.com/happy-dwarf-team/bellows/issues/323)) ([073c0d7](https://github.com/happy-dwarf-team/bellows/commit/073c0d749ef8b3411725923382cf49b0766b9ae5))
+* **govname_select:** pick a country's government name without evaluating the entries a cheap test rules out (prototype, off by default) ([#335](https://github.com/happy-dwarf-team/bellows/issues/335)) ([64fbe31](https://github.com/happy-dwarf-team/bellows/commit/64fbe31f94f548ba12c2ed90fb0ddefa49f04f85))
+* **is_number:** answer export_to_variable's number test without a regular expression ([#313](https://github.com/happy-dwarf-team/bellows/issues/313)) ([ab4673a](https://github.com/happy-dwarf-team/bellows/commit/ab4673aad3bff3065cb712c4e0a0095155bb5d40))
+* **knowledge_index:** answer the knowledge refresh's walk from indexes (prototype); require Anvil 1.28.0 ([#281](https://github.com/happy-dwarf-team/bellows/issues/281)) ([a277694](https://github.com/happy-dwarf-team/bellows/commit/a2776944798c46ca5c7734f4b73f7bdbea2a518e))
+* **loc_index:** find a redefined localisation key through an index ([#271](https://github.com/happy-dwarf-team/bellows/issues/271)) ([3dc44c2](https://github.com/happy-dwarf-team/bellows/commit/3dc44c292e813f9b1199e010c6b078e5afb51e30))
+* **modifier_merge:** merge dense modifier lists into dense lists eight entries at a time (prototype, off by default) ([#290](https://github.com/happy-dwarf-team/bellows/issues/290)) ([e8f8e84](https://github.com/happy-dwarf-team/bellows/commit/e8f8e845a2bc91fb555b26538fa1a2769d574af1))
+* **modifier_merge:** scan modifier lists eight entries at a time in the value lookup 0x8E6BD0 ([#282](https://github.com/happy-dwarf-team/bellows/issues/282)) ([18f9ac1](https://github.com/happy-dwarf-team/bellows/commit/18f9ac17cdb28a3aeb3cf99fcd5d4f9900309184))
+* **modifier_reset_once:** leave out the second reset of a country's modifier object (on in the default and mt3 profiles) ([#298](https://github.com/happy-dwarf-team/bellows/issues/298)) ([d63ed2c](https://github.com/happy-dwarf-team/bellows/commit/d63ed2ca1e23baf6c8261926bdf72d0d8c1e8a79))
+* **month_loops:** answer three monthly loops that do nothing on most calls ([#324](https://github.com/happy-dwarf-team/bellows/issues/324)) ([2b969a1](https://github.com/happy-dwarf-team/bellows/commit/2b969a169b0b8248aceb4ff79d821111924e2323))
+* **monthly_probe:** time six hot simulation functions per call, by thread ([#342](https://github.com/happy-dwarf-team/bellows/issues/342)) ([3bcf402](https://github.com/happy-dwarf-team/bellows/commit/3bcf40298268bf28854e039836efbe90dac74cfc))
+* **parfor_pool:** the daily tick's parallel loops on Bellows' own pool (prototype, off by default) ([#337](https://github.com/happy-dwarf-team/bellows/issues/337)) ([d6a8f37](https://github.com/happy-dwarf-team/bellows/commit/d6a8f3767263532dd8fcb2fdbfcc0b2ade3ddad8))
+* **parfor_probe:** time the game's parallel loops per call site and day class ([#321](https://github.com/happy-dwarf-team/bellows/issues/321)) ([301aace](https://github.com/happy-dwarf-team/bellows/commit/301aace254f746adfc1ee97e34b32b94f2338a42))
+* **parfor_tasks:** parallel loops queue at most items - 1 tasks, and the final spin pauses (prototype, off by default) ([#325](https://github.com/happy-dwarf-team/bellows/issues/325)) ([c3cc606](https://github.com/happy-dwarf-team/bellows/commit/c3cc6060bde09fff11edb14fde4d99b52e81e437))
+* **plugin:** pack every module's mode into the Benchmark report's modes.N fields ([#359](https://github.com/happy-dwarf-team/bellows/issues/359)) ([f18c094](https://github.com/happy-dwarf-team/bellows/commit/f18c0946d31040c80ff6e8f268748f85749c6a9d)), closes [#353](https://github.com/happy-dwarf-team/bellows/issues/353)
+* **port_table:** answer the trade-node downstream test 0xB5BD90 with a walk that enters each node once ([#284](https://github.com/happy-dwarf-team/bellows/issues/284)) ([16b0499](https://github.com/happy-dwarf-team/bellows/commit/16b0499f7a7960012085738110f43ecf11254845))
+* **port_table:** work out each pair's border distance once in the pass of 0x7760B0 ([#291](https://github.com/happy-dwarf-team/bellows/issues/291)) ([b64d256](https://github.com/happy-dwarf-team/bellows/commit/b64d256185d290358b608bf9da9fc2150016d388))
+* **profiles:** build save variable blocks on worker threads in the M&T 3.0 profile ([#366](https://github.com/happy-dwarf-team/bellows/issues/366)) ([c144a94](https://github.com/happy-dwarf-team/bellows/commit/c144a945615cdbbcd31322710377caf8e632949b))
+* **profiles:** building_modifier_share in the M&T 3.0 profile ([#357](https://github.com/happy-dwarf-team/bellows/issues/357)) ([8e92e4c](https://github.com/happy-dwarf-team/bellows/commit/8e92e4c9a255698c05d3d702ac87aae1c5c11d04))
+* **profiles:** checksum_defer on in the Default and M&T 3.0 profiles ([#347](https://github.com/happy-dwarf-team/bellows/issues/347)) ([2cdc384](https://github.com/happy-dwarf-team/bellows/commit/2cdc384b9c560899f11c7a72a2793887b599155c))
+* **profiles:** compress saves on several threads in the M&T 3.0 profile ([#328](https://github.com/happy-dwarf-team/bellows/issues/328)) ([6a526c0](https://github.com/happy-dwarf-team/bellows/commit/6a526c0eb15cbf8f577008b0c0174ee40c98c5be))
+* **profiles:** parfor_pool in the Default profile ([#356](https://github.com/happy-dwarf-team/bellows/issues/356)) ([d107c6b](https://github.com/happy-dwarf-team/bellows/commit/d107c6b3330e453533506d1e8bc047355a734c84))
+* **profiles:** pick government names with govname_select in the M&T 3.0 profile ([#338](https://github.com/happy-dwarf-team/bellows/issues/338)) ([599276b](https://github.com/happy-dwarf-team/bellows/commit/599276bccc20113e1505ba12ecc78de3381bc8d6))
+* **profiles:** province_flag_test in the M&T 3.0 profile ([#358](https://github.com/happy-dwarf-team/bellows/issues/358)) ([8ff62b3](https://github.com/happy-dwarf-team/bellows/commit/8ff62b3090e03c77669dee04673d07c68fb5d879))
+* **profiles:** seven simulation modules in Default, trigger_switch_cache and province_modifier_heap in M&T 3.0 ([#349](https://github.com/happy-dwarf-team/bellows/issues/349)) ([4f4c11f](https://github.com/happy-dwarf-team/bellows/commit/4f4c11fdf4d0607ecd2e80f30d8925090697ac93))
+* **profiles:** timed_modifier_skip in the M&T 3.0 profile ([#339](https://github.com/happy-dwarf-team/bellows/issues/339)) ([3c6d80e](https://github.com/happy-dwarf-team/bellows/commit/3c6d80e8666f382d70b93669b845e62a2680df90))
+* **profiles:** turn on the checked modules in default and mt3 ([#302](https://github.com/happy-dwarf-team/bellows/issues/302)) ([5f85539](https://github.com/happy-dwarf-team/bellows/commit/5f85539a816afebda1c4febb02355918c24f1e64))
+* **province_flag_index:** answer province flag tests from the index (province_flag_test, prototype, off by default) ([#351](https://github.com/happy-dwarf-team/bellows/issues/351)) ([df10d69](https://github.com/happy-dwarf-team/bellows/commit/df10d69437e87c25d79d597d389a83d6ee7c82e0))
+* **province_flag_index:** index province flags for every/any_province walks ([#285](https://github.com/happy-dwarf-team/bellows/issues/285)) ([349542f](https://github.com/happy-dwarf-team/bellows/commit/349542f0152045a8c36ee687d544e9767237b793))
+* **province_flag_index:** random_province's list visits only the provinces that may hold the flag ([#314](https://github.com/happy-dwarf-team/bellows/issues/314)) ([88c0400](https://github.com/happy-dwarf-team/bellows/commit/88c0400b7722e5c667fbe602687e9fd5e6db1e4d))
+* **province_modifier_heap:** run a province's modifier recalculation with mimalloc's blocks ([#320](https://github.com/happy-dwarf-team/bellows/issues/320)) ([722d49c](https://github.com/happy-dwarf-team/bellows/commit/722d49cd4f0cc10d4737a3b64bef5a8844157f5e))
+* **province_view_leak:** delete the province view's dropped modifier items ([#299](https://github.com/happy-dwarf-team/bellows/issues/299)) ([a980c96](https://github.com/happy-dwarf-team/bellows/commit/a980c96dc3ce5facacc9f499a660239df8d0c874))
+* **reform_validate:** evaluate a government reform's potential block once when the game drops invalid reforms (prototype, off by default) ([#318](https://github.com/happy-dwarf-team/bellows/issues/318)) ([5b80d17](https://github.com/happy-dwarf-team/bellows/commit/5b80d1736384e3ae4860fd877eefb8011b4d57aa))
+* **relation_month:** run the monthly relation loops in the module's own copies (prototype, off by default) ([#277](https://github.com/happy-dwarf-team/bellows/issues/277)) ([fdb1c5c](https://github.com/happy-dwarf-team/bellows/commit/fdb1c5c7fb58a6212989939466eb622e2b4072db))
+* **same_federation:** test two countries' federation without copying shared pointers (prototype, off by default) ([#341](https://github.com/happy-dwarf-team/bellows/issues/341)) ([4135c0e](https://github.com/happy-dwarf-team/bellows/commit/4135c0e16356c10410df6c8b27c48cb3579dbd84))
+* **save_checksum:** sum the save checksum on several threads (prototype, off by default) ([#329](https://github.com/happy-dwarf-team/bellows/issues/329)) ([09ab48d](https://github.com/happy-dwarf-team/bellows/commit/09ab48ddebe27f3ec40b12f7303dcb030e1030e9))
+* **save_compress:** verify the CRC, bound the threads way's memory, threads on in Default ([#327](https://github.com/happy-dwarf-team/bellows/issues/327)) ([e4583a3](https://github.com/happy-dwarf-team/bellows/commit/e4583a3269c6505ae8919f6fe6a0aa6ec839cedc))
+* **save_inflate:** decode a compressed save's members with libdeflate (prototype, off by default) ([#331](https://github.com/happy-dwarf-team/bellows/issues/331)) ([1ca21d9](https://github.com/happy-dwarf-team/bellows/commit/1ca21d962884aa8cf631b4a34543550c1d61d879))
+* settings profiles with Default and an M&T 3.0 placeholder (Anvil 1.28) ([#289](https://github.com/happy-dwarf-team/bellows/issues/289)) ([1824c44](https://github.com/happy-dwarf-team/bellows/commit/1824c44f29f2fcf12183b574c192452dd2dd86a6))
+* **text_lexer:** read script files and saves straight from the memory stream ([#278](https://github.com/happy-dwarf-team/bellows/issues/278)) ([aee3dd8](https://github.com/happy-dwarf-team/bellows/commit/aee3dd83d81912956d57e572e7eb32204580f97f))
+* **timed_modifier_skip:** skip a province's daily modifier prune while nothing can expire (prototype, off by default) ([#319](https://github.com/happy-dwarf-team/bellows/issues/319)) ([ea7ab84](https://github.com/happy-dwarf-team/bellows/commit/ea7ab8425fcd91bd2a7edf9ca0b82d6ad38e9fb0))
+* **token_dict_cache:** keep cached misses across added words, for the whole session ([#280](https://github.com/happy-dwarf-team/bellows/issues/280)) ([d09d729](https://github.com/happy-dwarf-team/bellows/commit/d09d729215657940a0f1666535558f36ca8d7d69))
+* **trade_power_skip:** keep a province's daily trade power while nothing it is computed from changed (prototype, off by default) ([#332](https://github.com/happy-dwarf-team/bellows/issues/332)) ([afefa04](https://github.com/happy-dwarf-team/bellows/commit/afefa04e24b97d70eaf8677e9f39e8ccba2f9157))
+* **trigger_switch_cache:** a trigger_switch chooses its case from triggers parsed once per effect (prototype, off by default) ([#334](https://github.com/happy-dwarf-team/bellows/issues/334)) ([3af5786](https://github.com/happy-dwarf-team/bellows/commit/3af57863b2a4e95e97392b66414c08f8333d7f25))
+* **variable_op:** store four variable effects' results without a second lookup (prototype, off by default) ([#340](https://github.com/happy-dwarf-team/bellows/issues/340)) ([3761ec9](https://github.com/happy-dwarf-team/bellows/commit/3761ec9823f9a007365d6a82209cf59fbed68bd4))
+* **variable_read:** read script variables for a scope without the game's heap vectors (prototype, off by default) ([#283](https://github.com/happy-dwarf-team/bellows/issues/283)) ([0c2abc8](https://github.com/happy-dwarf-team/bellows/commit/0c2abc801a4604f5365690e81d9c1b56c7392c92))
+* **variable_write:** build the provinces' variable blocks of a save on worker threads (prototype value, off by default) ([#350](https://github.com/happy-dwarf-team/bellows/issues/350)) ([95a9214](https://github.com/happy-dwarf-team/bellows/commit/95a921444edb9acf3db26334964ca2d3b93bfa34))
+* **variable_write:** write a save's script variable blocks in one piece with the game's bytes (prototype, off by default) ([#301](https://github.com/happy-dwarf-team/bellows/issues/301)) ([3648136](https://github.com/happy-dwarf-team/bellows/commit/3648136b4070fd731040fc9e2bbb5ece9349b5c7))
+
+
+### Bug Fixes
+
+* **frame_pacing:** draw the frame while an autosave is pending ([#348](https://github.com/happy-dwarf-team/bellows/issues/348)) ([80a790a](https://github.com/happy-dwarf-team/bellows/commit/80a790aa5a2f42281cb63b8b8e3d80e97b812c6d))
+* **text_lexer:** read the innermost hook from the SDK's own AnvilHost ([#297](https://github.com/happy-dwarf-team/bellows/issues/297)) ([53b6e8d](https://github.com/happy-dwarf-team/bellows/commit/53b6e8d2cb73c8f8f4d956a1d48056c67b9f8ae4))
+
+
+### Performance
+
+* **army_search_memo:** take the path search's travel-time estimate with one sqrt ([#288](https://github.com/happy-dwarf-team/bellows/issues/288)) ([89af3f5](https://github.com/happy-dwarf-team/bellows/commit/89af3f5569b68f4a9f2495f278a9c1d6cde1c2e7))
+* **conquer_scan:** leave out the provinces and lists the game's first tests answer with 0 ([#274](https://github.com/happy-dwarf-team/bellows/issues/274)) ([81c47e0](https://github.com/happy-dwarf-team/bellows/commit/81c47e0017751d6a9111ef88cb34ade7db9114c5))
+* **mimalloc_heap:** ask mimalloc for size + 1 without the bin lookup ([#296](https://github.com/happy-dwarf-team/bellows/issues/296)) ([78e59e9](https://github.com/happy-dwarf-team/bellows/commit/78e59e9dcd43f5a660ea217699632f08e0cf3ee0))
+* **mimalloc_heap:** ask mimalloc for size + 1 without the mi_good_size call ([78e59e9](https://github.com/happy-dwarf-team/bellows/commit/78e59e9dcd43f5a660ea217699632f08e0cf3ee0))
+* **mimalloc:** keep the exact block size in the block's slack instead of a 16-byte header ([#293](https://github.com/happy-dwarf-team/bellows/issues/293)) ([ed297af](https://github.com/happy-dwarf-team/bellows/commit/ed297afe1957b4b2b8c40044f0deaa2c77335e3c))
+* **open_warmup:** commit the learning table as rows reach it and return it when learning ends ([#294](https://github.com/happy-dwarf-team/bellows/issues/294)) ([e827ce4](https://github.com/happy-dwarf-team/bellows/commit/e827ce41f31fa160cb874f83ba29db748b477fb2))
+
+
+### Build
+
+* pin the Anvil SDK to 1.28.0 ([#292](https://github.com/happy-dwarf-team/bellows/issues/292)) ([1d0e570](https://github.com/happy-dwarf-team/bellows/commit/1d0e570d393451797fcd23c9c738b424f6eb5cc4))
+
 ## [2.2.0](https://github.com/happy-dwarf-team/bellows/compare/v2.1.0...v2.2.0) (2026-11-22)
 
 
