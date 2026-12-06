@@ -88,6 +88,7 @@ void SetProvinceFlagTest(bool on);  // province_flag_test: whether InstallProvin
 bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveChecksum(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveInflate(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallSaveWake(anvil::Host& host, Mode mode);  // off by default, in the Default and M&T 3.0 profiles
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -198,6 +199,7 @@ void ReportNeverThrottle();
 void ReportProvinceViewLeak();
 void ReportSaveCompress();
 void ReportTransferSkip();
+void ReportSaveWake();
 void ReportHistoryAdd();
 void ReportFixedRead();
 void ReportFramePacing();

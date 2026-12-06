@@ -448,6 +448,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "save_wake"
+name = "Shorter save stops"
+description = "Ends each save and load up to 50 ms sooner: wakes the game's sleeping helper thread. Same files."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "diagnostics"
 name = "Diagnostics"
 description = "Lab tools: timing profiles and checks against the game's own code. Slower; for testing Bellows."

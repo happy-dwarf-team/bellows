@@ -68,6 +68,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"army_search_memo report", sb::ReportArmySearchMemo},
         {"save_compress report", sb::ReportSaveCompress},
         {"transfer_skip report", sb::ReportTransferSkip},
+        {"save_wake report", sb::ReportSaveWake},
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
         {"ets_lookup report", sb::ReportEtsLookup},
@@ -235,6 +236,9 @@ struct Bellows : anvil::Plugin {
             Feature("save_checksum", sb::InstallSaveChecksum, &cfg::save_checksum_check),
             // prototype, off by default: hooks the entry of 0x153BCE0.
             Feature("save_inflate", sb::InstallSaveInflate, &cfg::save_inflate_check),
+            // off by default: hooks the entry of 0x5C4460 and replaces the tbb thread join import; no check (it
+            // changes only how long a helper thread sleeps).
+            Feature("save_wake", sb::InstallSaveWake),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),

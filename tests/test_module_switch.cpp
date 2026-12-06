@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 56 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 57 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -122,7 +122,7 @@ int main() {
                                         "knowledge_index", "loc_index", "variable_write", "province_view_leak",
                                         "modifier_reset_once", "checksum_defer", "timed_modifier_skip",
                                         "trade_power_skip", "ets_lookup", "month_loops", "is_number",
-                                        "country_flag_scan", "never_throttle"};
+                                        "country_flag_scan", "never_throttle", "save_wake"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
         extra.insert(base.begin(), base.end());
@@ -200,8 +200,11 @@ int main() {
 
     // Each module but Diagnostics and the modules new since 2.0 was a mode setting of 1.x (verifypath_session
     // an on / off one): its "off" turns the module off, and for a module off by default its "on" turns it on.
+    // New since 3.0 without a check: save_wake only shortens a helper thread's sleep (CONTRIBUTING.md).
+    const std::set<std::string> since3Unchecked = {"save_wake"};
+    for (const std::string& id : since3Unchecked) assert(!checks.contains(id) && declared.at(id) == false);
     for (const auto& [id, on] : declared) {
-        if (id == "diagnostics" || since2.contains(id)) {
+        if (id == "diagnostics" || since2.contains(id) || since3Unchecked.contains(id)) {
             assert(!retired.contains(id));
             continue;
         }

@@ -128,7 +128,8 @@ AnvilResult SwapPointer(AnvilPlugin* self, AnvilSymbol slot, void*, void** previ
 }
 AnvilResult ReplaceImport(AnvilPlugin* self, const char* module, const char* function, void*, void** next,
                           AnvilChange** out) {
-    assert(std::string(module) == "KERNEL32.dll" || std::string(module) == "pops_api.dll");
+    assert(std::string(module) == "KERNEL32.dll" || std::string(module) == "pops_api.dll" ||
+           std::string(module) == "tbb.dll");
     return Request(self, std::string("replace_import ") + function, next, out);
 }
 AnvilResult Unsupported() { return ANVIL_ERROR_UNSUPPORTED; }
@@ -756,7 +757,7 @@ int main(int argc, char** argv) {
                              ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=on, loc_index=on, range_profile=" + diag +
                              ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag + ", province_view_leak=on" +
                              ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, month_loops=on, modifier_reset_once=on, reform_validate=on, govname_select=on, trigger_switch_cache=on, province_flag_index=on, is_number=on, province_modifier_heap=" + std::string(g_scenario == "refuse" ? "off" : "on") + ", variable_read=on, variable_op=on, ets_lookup=on, country_flag_scan=on, timed_modifier_skip=on, fleet_reach=on, parfor_tasks=on, parfor_pool=on, favors_scan=on, trade_power_skip=on, same_federation=on, building_modifier_share=on, knowledge_index=on, save_compress=on, "
-                             "transfer_skip=on, save_checksum=on, save_inflate=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
+                             "transfer_skip=on, save_checksum=on, save_inflate=on, save_wake=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", stat_probe=" + diag + ", parfor_probe=" + diag +
@@ -764,8 +765,8 @@ int main(int argc, char** argv) {
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (56), each once.
-        assert(g_manifestModules.size() == 56 && g_moduleCalls.size() == 56);
+        // The code asks for exactly plugin.toml's modules (57), each once.
+        assert(g_manifestModules.size() == 57 && g_moduleCalls.size() == 57);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));
@@ -815,6 +816,9 @@ int main(int argc, char** argv) {
     assert(Live("hook_function " + std::to_string(SYM_COUNTRY_CLEAR_CACHED)));
     // same_federation: an innermost hook of the federation test.
     assert(Live("hook_function_innermost " + std::to_string(SYM_SAME_FEDERATION)));
+    // save_wake: the helper's update function and the tbb thread join.
+    assert(Live("hook_function " + std::to_string(SYM_SAVE_UPDATE_FUNC)));
+    assert(Live("replace_import ?join@tbb_thread_v3@internal@tbb@@QEAAXXZ"));
     // building_modifier_share: the five calls of 0x95DCC0 redirected.
     for (auto s : {SYM_BUILDING_MODIFIER_NEW_A, SYM_BUILDING_MODIFIER_COPY_A, SYM_BUILDING_MODIFIER_NEW_B,
                    SYM_BUILDING_MODIFIER_COPY_B, SYM_BUILDING_MODIFIER_MERGE, SYM_BUILDING_MODIFIER_ADD}) {

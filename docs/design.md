@@ -42,6 +42,7 @@ code only.
 | `never_throttle` | Simulation, off by default, on in the Default and M&T 3.0 profiles: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
+| `save_wake` | Saving and loading, off by default, proposed for the Default and M&T 3.0 profiles: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | expected about 25 ms less per save, load and cached-data rebuild; measurements in the PR |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
@@ -2486,6 +2487,50 @@ In the game (the lab, 4 December 2026, Steam 1.37.5, the base game's 1719 compre
 0 differences; the module took 28 ms where the game's function took 148–151 ms. With the module on, every load took
 the module's path. Over 8 interleaved games per arm, the load's median went from 2.654 s off to 2.529 s on (a
 series verdict of faster, the slowdown at most −1.97 %), and the autosave was not slower.
+
+### save_wake (saving and loading)
+
+Off by default; the PR that adds it proposes it for the Default and M&T 3.0 profiles.
+
+**What it solves.** The game runs a save (`0x5CDE60`), the load task (`0x5CDC60`), the cached-data rebuild
+(`0x776B90`) and the random new world generation (`0xD84490`) on the main thread and starts a helper thread (a tbb
+thread) for the loading screen. The helper calls `0x5C4460` in a loop until the main thread sets its stop byte:
+`0x5C4460` calls slot `0x40` of `[[functor] + 0x58]` with 0 and then sleeps 50 ms. When its own work is done, the
+main thread sets the stop byte and joins the helper (`0x5CE531`/`0x5CE559`, `0x5CDD66`/`0x5CDDB6`,
+`0x776C93`/`0x776CE3`, `0xD8475C`/`0xD848EC`: every join of the four follows the stop byte's write), so it waits
+for whatever is left of the helper's sleep: 0 to 50 ms, 25 ms on average, on every save, load and rebuild. In a save
+the join comes after the file is written and renamed, inside the frame that stops the game for the save.
+
+**What the module does.** It hooks `0x5C4460`: it makes the same call (the same object, slot and argument, read
+from the function's bytes) and then waits on a generation counter for at most the same 50 ms instead of sleeping. It
+replaces eu4.exe's import of the tbb thread join with one that bumps the counter and wakes the helper, then calls the
+real join. The helper then returns at once, its loop sees the stop byte and ends, and the join returns. A join that
+started before the helper read the counter is also seen: while one runs, the helper does not wait at all
+(`save_wake_core.hpp`). Without a join the wait ends after 50 ms, as the game's sleep does. The module reads and
+writes nothing of the game's state; it changes only how long the helper sleeps. Counters: updates, waits ended by a
+join, full waits, waits skipped during a join.
+
+**How it is checked.** No check mode (CONTRIBUTING.md's exemptions): the module calls the game's own update and
+only shortens a sleep. Condition 1's stand-in is a fixed-seed pair over a stretch with monthly autosaves (the same
+draw count and game checksum with the module and without it), and an autosave written with the module that the game
+loads back to the same checksum as the one written without it. The unit test checks the gate: a join wakes the
+waiting helper, no join waits the whole 50 ms, a join between the counter's read and the wait is not missed, and a
+join that began before the read skips the wait.
+
+**Where a gain is expected.** Every set and every game age, the same about 25 ms per stop (a fixed share of a
+sleep, not of the work). It matters most where stops are short and many: monthly autosaves, small saves, and every
+"Continue" and load. On late saves of big mods the save itself takes 1 s and more, so the share is smaller.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target (condition 2) | Condition 3 | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game `ladder_base_1820_1_1`, Anbennar `ladder_anb_1700_1_1`, Ante Bellum `ladder_ab_1710_1_1` | `save_stop_ms`: per monthly autosave, from `autosave.tmp` appearing to the first main frame after its rename; a run's median over its autosaves; lower | the stretch's days/s (it holds the days around every autosave) and the autosave write (`autosave.tmp` appearing to its rename), at most 2 % worse | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 `ladder_mt_1570_1_1` | the same | the same | 4 per arm |
+
+A private profile per set with `autosave="MONTHLY"`, `compress_autosave=no`, the save played at speed 5 as an
+observer, arm B the PR's build without the module, arm X the same build with it. The expected size of the gain
+(about 25 ms of a 0.5 to 2 s stop) is about 1 to 5 %; every set should resolve it.
 
 ### verifypath_session (loading)
 
