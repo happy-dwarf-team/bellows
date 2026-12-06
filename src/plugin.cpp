@@ -186,6 +186,10 @@ struct Bellows : anvil::Plugin {
             Feature("month_loops", sb::InstallMonthLoops, &cfg::month_loops_check),
             // prototype, off by default: redirects the reset calls at 0x327F96, 0x93D150 and 0x93D15B.
             Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
+            // prototype, off by default: redirects the reset calls at 0x327F8A, 0x327F96, 0x93D150 and 0x93D15B;
+            // its [[modules]] entry comes after modifier_reset_once's, so that module's redirects of three of them
+            // stay the outer ones (Anvil chains the redirects of one call in plugin.toml's order).
+            Feature("modifier_reset_in_place", sb::InstallModifierResetInPlace, &cfg::modifier_reset_in_place_check),
             // prototype, off by default: mid hooks at 0x7B29F4 (in 0x7B2940) and 0x7A5B8E (in 0x7A5AE0).
             Feature("reform_validate", sb::InstallReformValidate, &cfg::reform_validate_check),
             // prototype, off by default: mid hooks at 0x3165D0 and 0x316638 (in 0x316430).
