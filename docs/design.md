@@ -61,6 +61,7 @@ code only.
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
+| `rebel_pick_memo` | Simulation, prototype, off by default: a province's most likely rebel type kept across a script loop over provinces that provably changes nothing the rebel types' triggers read, checked by a witness of the variables and modifiers they read on the province (§6a) | not measured yet |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -1966,6 +1967,49 @@ list size and the graphical fields), and leaves the fresh copy to the caller, wh
 `building_modifier_share.tsv` gets the counters every 5 s and at exit. The module and `province_modifier_heap`
 combine: the cached copies come from whatever allocator the game's own call uses at that moment, and are freed, if
 ever, through the same ownership test.
+
+### rebel_pick_memo (simulation, prototype)
+
+A province's rebel faction step `0xA255D0` asks `0xA93950` (through the call at `0xA257F0`) for its most likely
+rebel type: for every type, the spawn chance times the factor of each modifier block whose triggers all hold on a
+scope of the province; the first highest wins. Every add or remove of a province modifier runs that step. Meiou and
+Taxes' census on 2 January adds up to 99 modifiers to every province in one script loop, so the walk over every
+rebel type's triggers runs after each add, on a province where little or nothing it reads has changed. In the lab's
+probe of a 1512 Meiou and Taxes save, `0xA255D0` took 19.5 % of 2 January.
+
+The module answers a repeated ask with the previous answer only when it is provably the game's
+(`rebel_pick_memo_core.hpp`):
+
+1. **The trees.** At the first ask, the module walks every trigger of every type's modifier blocks and tells the
+   kinds apart by their evaluate (vtable `+0x30`): AND, OR and NOT (`0xB98200`, `0xB985B0`, `0xB98910`)
+   keep the scope; `check_variable` and `is_variable_equal` (`0xCA45A0`, `0xCA4F40`) read script variables by name
+   (`+0x68`, and `+0x88` when its size at `+0x98` is not 0); `has_province_modifier` (`0xC50340`) tests one
+   modifier (`+0x68`). Such a test on the province itself (no scope bit at `+0x60` but the first, the empty tag at
+   `+0x48`, no saved event target at `+0x54`, and only AND/OR/NOT above it) goes into the witness. Inside any other
+   trigger with children, or on another scope, its variable name or modifier goes into an "elsewhere" set.
+2. **The loop bodies.** The module hooks the six loop effects over provinces (every province, owned provinces,
+   province group, continent, trade node member, region: `0x6783E0`, `0x631450` and four more in `symbols.toml`).
+   Each entry and exit starts a new span on that thread, so an answer is never reused across a loop boundary. At a
+   loop's first entry its effect tree is walked once and the verdict kept per effect: the body is proven when every
+   effect in it is a block (`0x5ED800`), an if with its else_if (`+0xF0`) and else (`+0xB8`) (`0xDD6570`), one of
+   the hooked loops, one of the five variable writes or the export (`0x663200` … `0x664740`, `0x6A6F00`), or an add
+   or remove of a province modifier (`0x60C230`, `0x60FEE0`), and no written name or modifier is in the "elsewhere"
+   set. Any other effect refuses the body; its execute is recorded in the report.
+3. **The witness.** With each answer the module keeps the witness variables' presence and values (read from the
+   province's variable map as the game reads them) and the witness modifiers' presence (the game's own
+   `has_province_modifier` evaluate called on a scope that holds only the province). A later ask for the same
+   province, in the same span, with an equal witness, gets the kept answer. Eight entries per thread, by province.
+
+The memo answers only on the main thread and only while the game's random log is off (the call's third argument
+then also matters, and the log's lines would differ). What the add itself changes besides the witness (the
+province's modifier block, the faction lists) the walk reads only through trigger kinds other than the four above;
+that those do not see it is the claim the verify mode checks.
+
+`"verify"` takes every would-be answer to the game as well and compares the type, in proven and unproven loops
+alike (so the report shows how often an unproven loop would have been answered right, and which effects refused
+it). `"on"` answers only in proven loops, still compares every 256th answer, and turns itself off for good at the
+first difference. `rebel_pick_memo.tsv` gets the counters every 5 s and at exit, `rebel_pick_memo_trees.tsv` what
+the trees read (witness names, the counts of the other trigger kinds by evaluate) and each loop's verdict.
 
 ### knowledge_index (simulation, prototype)
 

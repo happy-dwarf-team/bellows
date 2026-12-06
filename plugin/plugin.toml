@@ -394,6 +394,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "rebel_pick_memo"
+name = "Rebel type memo"
+description = "Prototype: keeps a province's most likely rebel type across a script loop that changes nothing it depends on. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
