@@ -138,10 +138,10 @@ int main() {
     std::set<std::string> mt3Values = defaultValues;
     mt3Values.insert("province_flag_test");
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
-    // trigger_switch pulse, its province modifier recalculations and its government names.
+    // trigger_switch pulse, its province modifier recalculations, its government names and its 2 January census.
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
-                 "govname_select", "building_modifier_share"}),
+                 "govname_select", "building_modifier_share", "rebel_pick_memo"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {

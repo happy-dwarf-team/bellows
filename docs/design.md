@@ -61,7 +61,7 @@ code only.
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
-| `rebel_pick_memo` | Simulation, prototype, off by default: a province's most likely rebel type kept across a script loop over provinces that provably changes nothing the rebel types' triggers read, checked by a witness of the variables and modifiers they read on the province (§6a) | not measured yet |
+| `rebel_pick_memo` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a province's most likely rebel type kept across a script loop over provinces that provably changes nothing the rebel types' triggers read, checked by a witness of the variables and modifiers they read on the province (§6a) | not measured yet |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
