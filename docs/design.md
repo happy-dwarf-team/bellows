@@ -2331,8 +2331,8 @@ The symbols pin the pieces the module reproduces: `0xD7C500` (with the lexer's a
 `0x1708560`, `0x17084A0`, `0x1708EE0`, the text branch of `0x1708870`, `0x246BC0`, the memory file's string and
 data writes and its vtable slot.
 
-`variable_write_threads` (prototype value, off) builds the provinces' blocks ahead on worker threads
-(`variable_write_prefetch.hpp`). The province writer (`0x9D6E60`) writes a province's variables through the
+`variable_write_threads` (prototype value, off by default, on in the M&T 3.0 profile) builds the provinces' blocks
+ahead on worker threads (`variable_write_prefetch.hpp`). The province writer (`0x9D6E60`) writes a province's variables through the
 object's vtable exactly when its map is not empty (`+0x20` of the object, the map's size), and the game state
 writes every province in id order before the first country; a MEIOU and Taxes save of 1361 has its 4,995 province
 blocks (148 MB, nine tenths of the variable text) in provinces 1–5,657 and its 1,119 country blocks after them. At
