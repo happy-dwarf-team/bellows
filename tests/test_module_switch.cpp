@@ -90,8 +90,8 @@ int main() {
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
     // profile, and M&T 3.0 by its Workshop item, the one mod for which a module differs. A profile
     // does not inherit, so each lists its whole set: exactly the modules and prototype values that
-    // passed the lab's check. Each is off by default, so the profile changes it, and none is a lab tool
-    // (Diagnostics) or a module still waiting for its own checks.
+    // passed the lab's check. Each differs from its default (off, or another enum value), so the profile
+    // changes it, and none is a lab tool (Diagnostics) or a module still waiting for its own checks.
     assert(settings["profile"]["type"].value<std::string>() == "profile");
     const toml::table& profiles = *schema["profile"].as_table();
     assert(profiles.size() == 2);
@@ -111,7 +111,18 @@ int main() {
         }
         for (const auto& [setting, node] : *p["values"].as_table()) {
             const std::string s(setting.str());
-            assert(node.value<bool>() == true && settings[s]["default"].value<bool>() == false);
+            if (node.is_string()) {
+                // An enum setting (ADR 0015): one of its declared values, other than its default.
+                const std::string v = node.value<std::string>().value();
+                assert(settings[s]["type"].value<std::string>() == "enum" && settings[s]["default"].value<std::string>() != v);
+                bool declaredValue = false;
+                for (const auto& e : *settings[s]["values"].as_array()) {
+                    declaredValue = declaredValue || (*e.as_table())["name"].value<std::string>() == v;
+                }
+                assert(declaredValue);
+            } else {
+                assert(node.value<bool>() == true && settings[s]["default"].value<bool>() == false);
+            }
             assert(settings[s]["module"].value<std::string>() != "diagnostics");
             gotValues.insert(s);
         }
@@ -139,6 +150,10 @@ int main() {
     mt3Values.insert("province_flag_test");
     // ...and builds its saves' province variable blocks on worker threads (autosave series on M&T 1512).
     mt3Values.insert("variable_write_threads");
+    // ... and keeps mimalloc for the whole session (series on M&T 1512; on the base game it made the year slower).
+    mt3Values.insert("mimalloc_scope");
+    assert(profiles["mt3"]["values"]["mimalloc_scope"].value<std::string>() == "session");
+    assert(!profiles["default"]["values"].as_table()->contains("mimalloc_scope"));
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
     // trigger_switch pulse, its province modifier recalculations and its government names.
     expect("mt3", "2630437525",
