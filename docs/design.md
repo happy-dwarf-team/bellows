@@ -555,6 +555,13 @@ frame takes one, so the screen is drawn at most that often on average, with no
 run of skipped frames longer than the cadence needs (at 15 FPS on 50 ms days:
 three frames of four). Frames slower than the cadence all draw.
 
+An autosave also draws: when the render of a frame decided as a skip finds the
+game's autosave request or its AUTOSAVING text flag set (the in-game screen
+object's two bytes that `0x826B00` writes, read from its code per build), that
+frame draws after all, so the player sees the text as without the cadence. The
+HUD refreshes of that frame that ran before the render stay skipped. Counted as
+`outer_draw_autosave`, also in `frame_pacing_check`.
+
 `frame_pacing_check` (Diagnostics) decides the same way but draws every frame,
 and counts what it would skip. `frame_pacing.tsv` gets `outer_fps`,
 `outer_mode` and a counter per reason (`outer_frames`, `outer_would_skip`,
