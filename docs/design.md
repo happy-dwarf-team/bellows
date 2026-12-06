@@ -59,6 +59,7 @@ code only.
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
+| `cannon_merge` | Simulation, off by default, proposed for the Default and M&T 3.0 profiles: a fleet's cannon count (`0xD54600`, the monthly ranking's diplomatic score) adds only the 8 country modifier ids the ship's cannon read uses, not the whole country list (§6a) | measurements in the PR |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 
@@ -1918,6 +1919,50 @@ mismatch. `trade_power_skip.tsv` gets the counters every 5 s and at exit. `trade
 and the memo; its test runs them against a model of `0xA20CA0` on random worlds whose blocks change only inside
 counted recalculations (some of them while a province's power is computed) and whose node, controller, technology
 and trade company change freely.
+
+### cannon_merge (simulation)
+
+Off by default; the PR that adds it proposes it for the Default and M&T 3.0 profiles.
+
+**What it solves.** The monthly country ranking (`0x763470`) scores every country, and the diplomatic score
+(`0x3BC640`) counts every fleet's cannons with `0xD54600` (the AI's naval barrage test `0x4038C0` calls it too).
+For each ship `0xD54600` builds a modifier list: the drill modifier (`0xAE7230`: a list that is not dense, 8 entries
+inline), the mercenary company's and the admiral's modifiers, then all of the country's cached modifiers (the merge
+`0x8EA420` called at `0xD54700`, hundreds of entries), then the flagship's. The ship's cannon read (`0xAEBEB0`,
+called with no description) then reads eight ids of that list, `0x15B`, `0x15C`, `0x1FA`, `0x201`–`0x204` and
+`0x23F` (the dense slot, else the first entry with the id), and the list is freed before the next ship. So each
+ship's list takes every country entry, is searched for each of them and grows several times, and the read then
+scans it for the eight ids.
+
+**What the module does.** It redirects the call at `0xD54700`. It collects the country's entries with the eight ids,
+in the list's order and with the value the game's merge adds for each (a dense country list gives the value of the
+id's slot), and hands the next merge in the chain (Bellows' `modifier_merge` or the game's `0x8EA420`) a list of only
+those entries. Every operation the game's merge does on an entry with one of the ids is then the same, in the same
+order, so each id's value in the ship's list is the game's; the other entries only add ids the read never looks at
+(`cannon_merge_core.hpp`). It leaves the call to the whole merge when one of the eight ids has a value object in
+the definitions table (`+0x40` of the id's 0x60-byte entry: `0xAEBEB0` hands that object the whole list), when the
+ship's list is dense with fewer than `0x286` entries (an appended entry then lands in a static id's slot), and when
+the country list has more than 32 matching entries or none. `0xD54600` up to the read and the whole read are pinned
+by their bytes, so a build where either reads or passes anything else does not load the module.
+
+**How it is checked.** `cannon_merge_check` (and every 1024th call in `"on"`): the game's merge of the whole list
+runs on the ship's list, the module's on a copy, and the eight values the read takes are compared; the game's list
+stays, and in `"on"` a difference turns the module off. The unit test compares the eight values after the whole
+merge and after the module's on 20,000 random ship and country lists (dense and not, repeated ids, the flagship's
+merge after it), and shows the cases the module refuses.
+
+**Where a gain is expected.** Every set, growing with the number of ships and of country modifiers: late saves,
+big navies, mods with many modifiers. The ranking runs on the first of each month.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target (condition 2) | Condition 3 | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game `ladder_base_1820_1_1`, Anbennar `ladder_anb_1700_1_1`, Ante Bellum `ladder_ab_1710_1_1` | the tick of each month's first day (the day the ranking runs) in `tick_profile_days.tsv`, summed over the 62-day stretch after the first day; lower | the work bench's whole tick over the stretch, at most 2 % slower | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 `ladder_mt_1570_1_1` | the same | the same | 4 per arm |
+
+Condition 1: `cannon_merge_check` over the same stretches finds 0 differences on each save. `monthly_probe` is not
+the target: it times the modifier merges itself, the calls the module changes.
 
 ### same_federation (simulation, prototype)
 
