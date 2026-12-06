@@ -252,7 +252,7 @@ default = false
 [[modules]]
 id = "modifier_reset_in_place"
 name = "Modifier reset in place"
-description = "Prototype: empties a country's modifier list in place when it is recalculated, instead of freeing and allocating it again. Same answers."
+description = "Prototype: empties a country's modifier list in place instead of freeing and rebuilding it. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
