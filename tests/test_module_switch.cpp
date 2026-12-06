@@ -132,8 +132,9 @@ int main() {
     std::set<std::string> defaultValues = baseValues;
     defaultValues.insert("save_compress_threads");
     // Default also runs the parallel loops on Bellows' pool (series on the base game, Ante Bellum and Anbennar);
-    // M&T 3.0 leaves it out until a series there.
-    expect("default", nullptr, with({"parfor_pool"}), defaultValues);
+    // M&T 3.0 leaves it out until a series there. Default also skips the reform attribute test's conditional
+    // triggers (series on Ante Bellum and Anbennar); M&T 3.0 has almost none to skip.
+    expect("default", nullptr, with({"parfor_pool", "reform_attr_filter"}), defaultValues);
     // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
     std::set<std::string> mt3Values = defaultValues;
     mt3Values.insert("province_flag_test");
