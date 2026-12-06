@@ -39,6 +39,8 @@ inline constexpr const char* kModeSlots[] = {
     "save_compress",
     // 51-
     "variable_write", "transfer_skip", "save_checksum", "save_inflate", "diagnostics",
+    // 57-
+    "transfer_read",
     // A new module goes here, at the end.
 };
 
