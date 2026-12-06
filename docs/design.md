@@ -61,7 +61,7 @@ code only.
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
-| `rebel_pick_memo` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a province's most likely rebel type kept across a script loop over provinces that provably changes nothing the rebel types' triggers read, checked by a witness of the variables and modifiers they read on the province (§6a) | not measured yet |
+| `rebel_pick_memo` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -1977,8 +1977,8 @@ Taxes' census on 2 January adds up to 99 modifiers to every province in one scri
 rebel type's triggers runs after each add, on a province where little or nothing it reads has changed. In the lab's
 probe of a 1512 Meiou and Taxes save, `0xA255D0` took 19.5 % of 2 January.
 
-The module answers a repeated ask with the previous answer only when it is provably the game's
-(`rebel_pick_memo_core.hpp`):
+The module answers a repeated ask with the previous answer only under the three conditions below
+(`rebel_pick_memo_core.hpp`). What they prove, and what rests on an audit, is listed after them.
 
 1. **The trees.** At the first ask, the module walks every trigger of every type's modifier blocks and tells the
    kinds apart by their evaluate (vtable `+0x30`): AND, OR and NOT (`0xB98200`, `0xB985B0`, `0xB98910`)
@@ -1986,7 +1986,9 @@ The module answers a repeated ask with the previous answer only when it is prova
    (`+0x68`, and `+0x88` when its size at `+0x98` is not 0); `has_province_modifier` (`0xC50340`) tests one
    modifier (`+0x68`). Such a test on the province itself (no scope bit at `+0x60` but the first, the empty tag at
    `+0x48`, no saved event target at `+0x54`, and only AND/OR/NOT above it) goes into the witness. Inside any other
-   trigger with children, or on another scope, its variable name or modifier goes into an "elsewhere" set.
+   trigger with children, or on another scope, its variable name or modifier goes into an "elsewhere" set. Every
+   other trigger kind must be on the audited list (below). One kind off the list leaves the trees unaudited, and
+   `"on"` then never answers (fail closed); `rebel_pick_memo_trees.tsv` lists such kinds by evaluate.
 2. **The loop bodies.** The module hooks the six loop effects over provinces (every province, owned provinces,
    province group, continent, trade node member, region: `0x6783E0`, `0x631450` and four more in `symbols.toml`).
    Each entry and exit starts a new span on that thread, so an answer is never reused across a loop boundary. At a
@@ -2001,15 +2003,44 @@ The module answers a repeated ask with the previous answer only when it is prova
    province, in the same span, with an equal witness, gets the kept answer. Eight entries per thread, by province.
 
 The memo answers only on the main thread and only while the game's random log is off (the call's third argument
-then also matters, and the log's lines would differ). What the add itself changes besides the witness (the
-province's modifier block, the faction lists) the walk reads only through trigger kinds other than the four above;
-that those do not see it is the claim the verify mode checks.
+then also matters, and the log's lines would differ).
+
+**What is proven, and what rests on the audit.** Between two asks inside one span on one province, a proven body
+can only write script variables (none that the trees read on another scope), add or remove province modifiers
+(none that the trees test on another scope), and run each add's own steps:
+
+- the list insert `0x9F9DE0`;
+- the faction step `0xA255D0` (which may move the province to another faction, change its faction id at `+0x138`,
+  or create a faction through `0x76C1A0`);
+- the province's modifier recalculation `0x9F9500` (which rewrites its modifier block and the values fed by it).
+
+The witness covers what the variable and `has_province_modifier` tests read on the province. Everything else the
+pick reads is not compared at the ask, and needs an argument that none of the above changes it:
+
+| Input | What a step changes there | Status |
+|---|---|---|
+| Other trigger kinds of the trees | the modifier block (`0x9F9500`); the faction id and lists (`0xA255D0`) | Fail closed: only kinds on the audited list count, each pinned in `plugin/symbols.toml` with what its evaluate reads. The list is empty in this version, so `"on"` never answers yet. |
+| The controller test at `0xA939DB`: with the rebels controlling the province, the pick reads the faction at `+0x138` | the faction step can change `+0x138` | Open: needs either a refusal while the rebels control the province, or an argument for it. |
+| `CalcNationalismTag` `0xA91470`, called per type at `0xA93C8E`: reads the province, its culture and religion, and evaluates one more trigger through its vtable `+0x30`; that trigger is not part of the walk | depends on that trigger | Open: the walk should take that trigger in too. |
+| The faction's `+0x10`, copied into the scope at `0xA93C9C` | the faction step | Covered by the audit: no audited kind may read it. |
+
+`"verify"` compares every would-be answer with the game's pick, so it catches a wrong answer from any of these inputs
+on the saves it runs, but it proves nothing about saves it has not run. `"on"` checks only every 256th answer, so
+it answers only on audited trees.
 
 `"verify"` takes every would-be answer to the game as well and compares the type, in proven and unproven loops
 alike (so the report shows how often an unproven loop would have been answered right, and which effects refused
 it). `"on"` answers only in proven loops, still compares every 256th answer, and turns itself off for good at the
 first difference. `rebel_pick_memo.tsv` gets the counters every 5 s and at exit, `rebel_pick_memo_trees.tsv` what
-the trees read (witness names, the counts of the other trigger kinds by evaluate) and each loop's verdict.
+the trees read (witness names, the counts of the audited and the unaudited trigger kinds by evaluate) and each
+loop's verdict. A loop that unwinds closes its span (a guard object), and a save loaded or left closes every span
+and every kept answer (the session event).
+
+The module is on in the `mt3` profile only. The pattern it pays for is a loop body with many province modifier adds,
+and only Meiou and Taxes 3.0 has that. Counting the `add_province_modifier` statements in each loop body's own
+statement run: Meiou and Taxes 3.0 has five bodies with 99 (census, start-up, init), while the base game, Anbennar
+and Europa Expanded have at most 5 per body. Elsewhere the module would hook six loops and walk the trees for little
+or no gain.
 
 ### knowledge_index (simulation, prototype)
 

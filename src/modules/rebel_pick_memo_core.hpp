@@ -6,7 +6,8 @@
 // spawn chance times the factor of every modifier block whose triggers all hold on a scope of the province; the first
 // highest wins. A script loop that adds province modifiers one after another (MEIOU and Taxes' census adds up to 99 to
 // every province on 2 January) runs that walk after every add, on a province where little or nothing it reads has
-// changed in between. The memo gives the previous answer for the same province when it provably is the game's:
+// changed in between. The memo gives the previous answer for the same province under these conditions (what they
+// prove and what rests on the audited list: docs/design.md, "rebel_pick_memo"):
 //
 // 1. The rebel trees. At the first use, the walk below reads every trigger of every type's modifier blocks. A trigger
 //    is known by its evaluate (vtable + 0x30): AND, OR and NOT keep the scope; check_variable and is_variable_equal
@@ -23,9 +24,12 @@
 //    value) and the presence of the witness modifiers on that province. A later ask for the same province, in the
 //    same span (no loop entered or left since: a counter per thread), with the same witness, gets the same answer.
 //
-// The add's own steps (the modifier recalculation, the faction step) change the province's modifier block and the
-// faction lists. The rebel walk reads neither through the trigger kinds above; that the other trigger kinds of the
-// trees do not either is what the verify mode checks against the game on every answer (rebel_pick_memo.cpp).
+// The add's own steps (the list insert 0x9F9DE0, the faction step 0xA255D0, the modifier recalculation 0x9F9500)
+// change the province's modifier block, its faction id and the faction lists. The trigger kinds above read none of
+// them. Every other kind in the trees must be on the audited list (Functions::audited: kinds whose evaluate reads
+// only what none of those steps and no proven body writes, each pinned in plugin/symbols.toml with what it reads);
+// one kind off the list leaves the trees unaudited, and "on" then never answers (fail closed). "verify" still
+// compares every would-be answer with the game's pick there, and reports the unaudited kinds by evaluate.
 
 #include <cstddef>
 #include <cstdint>
@@ -56,6 +60,14 @@ struct Functions {
     std::uintptr_t blockExecute = 0, ifExecute = 0, addModifier = 0, removeModifier = 0, exportVariable = 0;
     std::uintptr_t variableWrite[5] = {};  // set, change, subtract, multiply, divide
     std::uintptr_t loops[8] = {};          // the loop effects the module hooks
+    // The other trigger kinds audited to read nothing an add, its steps or a proven body changes (header).
+    std::vector<std::uintptr_t> audited;
+
+    bool Audited(std::uintptr_t evaluate) const noexcept {
+        for (std::uintptr_t a : audited)
+            if (a != 0 && a == evaluate) return true;
+        return false;
+    }
 };
 
 inline constexpr std::size_t kMaxWitnessVars = 64;
@@ -91,17 +103,20 @@ enum class Refusal : int {
     TooDeep,
     TooBig,
     NoTrees,           // the rebel trees were not analysed (or too many witness entries)
+    Unaudited,         // the trees hold a trigger kind off the audited list ("on" only)
 };
 
 // What the rebel trees read.
 struct Trees {
-    bool ok = false;
+    bool ok = false;       // walked to the end, within the witness limits
+    bool audited = false;  // ok, and every other trigger kind is on the audited list
     std::vector<const void*> witnessVars;  // the name fields (std::string) of the variables read on the province
     std::vector<std::string> witnessVarNames;
     std::vector<const void*> witnessMods;  // one has_province_modifier trigger per tested modifier
     std::unordered_set<std::string> varsElsewhere;
     std::unordered_set<const void*> modsElsewhere;
-    std::unordered_map<std::uintptr_t, std::uint64_t> otherTests;  // evaluate -> count, for the report
+    std::unordered_map<std::uintptr_t, std::uint64_t> otherTests;  // audited kinds: evaluate -> count, for the report
+    std::unordered_map<std::uintptr_t, std::uint64_t> unaudited;   // kinds off the list: evaluate -> count
     std::uint64_t triggers = 0, types = 0;
 };
 
@@ -128,6 +143,7 @@ public:
         }
         if (out_.witnessVars.size() > kMaxWitnessVars || out_.witnessMods.size() > kMaxWitnessMods) ok = false;
         out_.ok = ok;
+        out_.audited = ok && out_.unaudited.empty();
     }
 
 private:
@@ -174,7 +190,7 @@ private:
             }
             return Children(t, true, depth);
         }
-        ++out_.otherTests[eval];
+        ++(F.Audited(eval) ? out_.otherTests : out_.unaudited)[eval];
         // Any other trigger with children may evaluate them on another scope (owner, any_neighbor_province, ...).
         return Children(t, true, depth);
     }
@@ -202,13 +218,18 @@ struct Verdict {
 // Is a loop effect's body proven (point 2 of the header)?
 class BodyProof {
 public:
-    BodyProof(const Layout& layout, const Functions& functions, const Trees& trees)
-        : L(layout), F(functions), T(trees) {}
+    // requireAudited: "on" (fail closed); "verify" proves bodies on unaudited trees too, as it answers nothing.
+    BodyProof(const Layout& layout, const Functions& functions, const Trees& trees, bool requireAudited = true)
+        : L(layout), F(functions), T(trees), requireAudited_(requireAudited) {}
 
     Verdict Run(const void* loop) {
         v_ = Verdict{};
         if (!T.ok) {
             v_.refusal = Refusal::NoTrees;
+            return v_;
+        }
+        if (requireAudited_ && !T.audited) {
+            v_.refusal = Refusal::Unaudited;
             return v_;
         }
         v_.proven = Block(loop, 0);
@@ -272,6 +293,7 @@ private:
     const Layout& L;
     const Functions& F;
     const Trees& T;
+    bool requireAudited_;
     Verdict v_;
 };
 
@@ -344,6 +366,11 @@ public:
         if (depth_ > 0) --depth_;
         ++span_;
     }
+    // A save loaded or left: no loop is open any more and no kept answer is valid (a new span).
+    void Reset() noexcept {
+        depth_ = 0;
+        ++span_;
+    }
     bool Inside() const noexcept { return depth_ > 0 && depth_ <= kMaxDepth; }
     bool Proven() const noexcept { return Inside() && proven_[depth_ - 1]; }
     std::uint64_t Span() const noexcept { return span_; }
@@ -352,6 +379,18 @@ private:
     std::size_t depth_ = 0;
     std::uint64_t span_ = 1;
     bool proven_[kMaxDepth] = {};
+};
+
+// One loop's span: Leave() runs however the loop ends, an exception unwinding through it included.
+class SpanGuard {
+public:
+    SpanGuard(Spans& spans, bool proven) noexcept : spans_(spans) { spans_.Enter(proven); }
+    ~SpanGuard() { spans_.Leave(); }
+    SpanGuard(const SpanGuard&) = delete;
+    SpanGuard& operator=(const SpanGuard&) = delete;
+
+private:
+    Spans& spans_;
 };
 
 }  // namespace sb::rebel_pick

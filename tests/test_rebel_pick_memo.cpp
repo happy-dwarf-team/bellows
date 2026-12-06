@@ -40,6 +40,7 @@ rp::Functions Funcs() {
     f.variableWrite[3] = kMul;
     f.variableWrite[4] = kDiv;
     f.loops[0] = kLoop;
+    f.audited = {kOwner};  // kOtherLeaf stays off the list
     return f;
 }
 
@@ -174,14 +175,43 @@ int main() {
     assert(trees.witnessMods.size() == 1 && rp::Field<const void*>(trees.witnessMods[0], L.modModifier) == &m1);
     assert(trees.varsElsewhere.size() == 2 && trees.varsElsewhere.contains("bbb") && trees.varsElsewhere.contains("ccc"));
     assert(trees.modsElsewhere.size() == 2 && trees.modsElsewhere.contains(&m2) && trees.modsElsewhere.contains(&m3));
-    assert(trees.otherTests.size() == 2 && trees.otherTests.at(kOwner) == 1 && trees.otherTests.at(kOtherLeaf) == 1);
+    // Fail closed: a kind off the audited list leaves the trees unaudited.
+    assert(trees.otherTests.size() == 1 && trees.otherTests.at(kOwner) == 1);
+    assert(trees.unaudited.size() == 1 && trees.unaudited.at(kOtherLeaf) == 1 && !trees.audited);
+    {
+        void* body = Effect(kLoop, {Write(kSet, "aso"), AddMod(&m1)});
+        const rp::Verdict on = rp::BodyProof(L, F, trees).Run(body);
+        assert(!on.proven && on.refusal == rp::Refusal::Unaudited);
+        const rp::Verdict verify = rp::BodyProof(L, F, trees, false).Run(body);
+        assert(verify.proven && verify.refusal == rp::Refusal::None);
+    }
+    // With both kinds audited the same trees are audited, and the rest of the test uses them.
+    rp::Functions all = F;
+    all.audited = {kOwner, kOtherLeaf};
+    rp::TreeWalk(L, all, trees).Run(db);
+    assert(trees.ok && trees.audited && trees.unaudited.empty() && trees.otherTests.size() == 2);
+
+    // A saved event target sends a test elsewhere; more witness entries than the memo keeps leave no trees.
+    {
+        void* saved = VarTest("ddd");
+        Put<std::int16_t>(saved, L.savedTarget, 3);
+        rp::Trees t;
+        rp::TreeWalk(L, all, t).Run(Types({{{saved}}}));
+        assert(t.ok && t.varsElsewhere.contains("ddd") && t.witnessVars.empty());
+        std::vector<void*> many;
+        for (std::size_t i = 0; i <= rp::kMaxWitnessVars; ++i) many.push_back(VarTest("v" + std::to_string(i)));
+        rp::TreeWalk(L, all, t).Run(Types({{many}}));
+        assert(!t.ok && !t.audited);
+        const rp::Verdict v = rp::BodyProof(L, all, t).Run(Effect(kLoop));
+        assert(!v.proven && v.refusal == rp::Refusal::NoTrees);
+    }
 
     // The bodies.
     {
         void* iff = If({Write(kSet, "aso"), AddMod(&m1)}, {Write(kChange, "xyz"), AddMod(&m1, true)},
                        If({Write(kExport, "atd")}));
         void* loop = Effect(kLoop, {iff, Effect(kBlock, {Write(kMul, "ast"), Effect(kLoop, {Write(kDiv, "q")})})});
-        const rp::Verdict v = rp::BodyProof(L, F, trees).Run(loop);
+        const rp::Verdict v = rp::BodyProof(L, all, trees).Run(loop);
         assert(v.proven && v.refusal == rp::Refusal::None && v.adds == 2);
     }
     {
@@ -261,6 +291,21 @@ int main() {
     spans.Leave();
     assert(!spans.Inside());
     assert(memo.Find(&province, 0) == nullptr);
+
+    // A loop left by an exception still closes its span; a session change closes every span and every answer.
+    try {
+        const rp::SpanGuard outer(spans, true);
+        const rp::SpanGuard inner(spans, true);
+        throw 1;
+    } catch (int) {
+    }
+    assert(!spans.Inside());
+    spans.Enter(true);
+    spans.Enter(true);
+    memo.Store(&province, spans.Span(), &type1, a);
+    const auto before = spans.Span();
+    spans.Reset();
+    assert(!spans.Inside() && spans.Span() != before && memo.Find(&province, spans.Span()) == nullptr);
 
     std::printf("rebel_pick_memo: trees, bodies, witness and memo ok\n");
     return 0;

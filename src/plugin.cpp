@@ -380,6 +380,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteTradePowerSkipSession();
+            sb::NoteRebelPickMemoSession();
             sb::NoteBuildingModifierShareSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();

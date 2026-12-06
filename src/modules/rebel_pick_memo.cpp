@@ -140,14 +140,30 @@ const core::Trees* TreesFor(void* types) {
     return g_trees;
 }
 
+// "on" answers only on audited trees (fail closed); "verify" answers nothing, so it proves bodies on any trees.
+bool TreesUsable(const core::Trees* trees) noexcept {
+    return trees != nullptr && trees->ok && (g_verifyOnly || trees->audited);
+}
+
 bool Proven(const void* loop) {
-    if (g_trees == nullptr || !g_trees->ok) return false;
+    if (!TreesUsable(g_trees)) return false;
+    bool found = false, proven = false;
+    AcquireSRWLockShared(&g_lock);  // the common case: a loop proven before
+    try {
+        const auto it = g_verdicts->find(loop);
+        if (it != g_verdicts->end()) {
+            found = true;
+            proven = it->second.proven;
+        }
+    } catch (...) {
+    }
+    ReleaseSRWLockShared(&g_lock);
+    if (found) return proven;
     AcquireSRWLockExclusive(&g_lock);
-    bool proven = false;
     try {
         auto it = g_verdicts->find(loop);
         if (it == g_verdicts->end()) {
-            it = g_verdicts->emplace(loop, core::BodyProof(g_layout, g_functions, *g_trees).Run(loop)).first;
+            it = g_verdicts->emplace(loop, core::BodyProof(g_layout, g_functions, *g_trees, !g_verifyOnly).Run(loop)).first;
             InterlockedExchange(&g_treesDirty, 1);
         }
         proven = it->second.proven;
@@ -155,6 +171,18 @@ bool Proven(const void* loop) {
     }
     ReleaseSRWLockExclusive(&g_lock);
     return proven;
+}
+
+// A save loaded or left (the session event): every thread's spans start again at its next pick or loop.
+volatile LONG g_session = 0;
+thread_local LONG t_session = 0;
+
+void SyncSession() noexcept {
+    const LONG now = g_session;
+    if (t_session != now) {
+        t_session = now;
+        t_spans.Reset();
+    }
 }
 
 void Disable() {
@@ -173,6 +201,7 @@ void* PickDetour(void* types, void* province, std::uint8_t log) {
     if (!OnMainThread()) return g_pick(types, province, log);
     // The first pick on the main thread walks the trees, so that the loops entered later can be proven.
     if (g_trees == nullptr) TreesFor(types);
+    SyncSession();
     if (!t_spans.Inside()) return g_pick(types, province, log);
     InterlockedIncrement64(&s.requests);
     const bool proven = t_spans.Proven();
@@ -181,7 +210,7 @@ void* PickDetour(void* types, void* province, std::uint8_t log) {
         return g_pick(types, province, log);
     }
     const core::Trees* trees = TreesFor(types);
-    if (trees == nullptr || !trees->ok) {
+    if (!TreesUsable(trees)) {
         InterlockedIncrement64(&s.skips);
         return g_pick(types, province, log);
     }
@@ -229,9 +258,9 @@ void LoopDetour(void* effect, void* scope, std::int32_t flags) {
     bool proven = false;
     if (g_trees != nullptr) proven = Proven(effect);
     InterlockedIncrement64(proven ? &g_spansProven : &g_spansOther);
-    t_spans.Enter(proven);
+    SyncSession();
+    const core::SpanGuard span(t_spans, proven);
     (*Next)(effect, scope, flags);
-    t_spans.Leave();
 }
 
 const char* RefusalName(core::Refusal r) {
@@ -243,6 +272,7 @@ const char* RefusalName(core::Refusal r) {
     case core::Refusal::TooDeep: return "too_deep";
     case core::Refusal::TooBig: return "too_big";
     case core::Refusal::NoTrees: return "no_trees";
+    case core::Refusal::Unaudited: return "unaudited";
     }
     return "?";
 }
@@ -254,7 +284,7 @@ void WriteTrees() {
     try {
         const core::Trees& t = *g_trees;
         out << "kind\tkey\tvalue\n";
-        out << "trees\tok\t" << (t.ok ? 1 : 0) << "\ntrees\ttypes\t" << t.types << "\ntrees\ttriggers\t" << t.triggers
+        out << "trees\tok\t" << (t.ok ? 1 : 0) << "\ntrees\taudited\t" << (t.audited ? 1 : 0) << "\ntrees\ttypes\t" << t.types << "\ntrees\ttriggers\t" << t.triggers
             << "\n";
         for (const auto& n : t.witnessVarNames) out << "witness_variable\t" << n << "\t\n";
         out << "witness_modifiers\tcount\t" << t.witnessMods.size() << "\n";
@@ -262,6 +292,8 @@ void WriteTrees() {
             << "\n";
         for (const auto& [eval, count] : t.otherTests)
             out << "other_test\t0x" << std::hex << (eval - g_imageBase) << std::dec << "\t" << count << "\n";
+        for (const auto& [eval, count] : t.unaudited)
+            out << "unaudited_test\t0x" << std::hex << (eval - g_imageBase) << std::dec << "\t" << count << "\n";
         if (g_verdicts != nullptr) {
             for (const auto& [loop, v] : *g_verdicts) {
                 out << "loop\t" << RefusalName(v.refusal) << "\teffects=" << v.effects << " adds=" << v.adds;
@@ -427,6 +459,11 @@ bool InstallRebelPickMemo(anvil::Host& host, Mode mode) {
 
 void ReportRebelPickMemo() {
     if (g_dir != nullptr) WriteFile();
+}
+
+// A save loaded or left: no span stays open and no kept answer of the old game is used again.
+void NoteRebelPickMemoSession() noexcept {
+    InterlockedIncrement(&g_session);
 }
 
 }  // namespace sb
