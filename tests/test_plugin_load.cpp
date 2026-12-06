@@ -195,6 +195,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"history_add", CFG_HISTORY_ADD_CHECK},
     {"fixed_read", CFG_FIXED_READ_CHECK},
     {"checksum_defer", CFG_CHECKSUM_DEFER_CHECK},
+    {"unit_name_index", CFG_UNIT_NAME_INDEX_CHECK},
 };
 int ChecksBit() { return g_scenario.starts_with("checks") ? g_scenario.back() - '0' : -1; }
 bool CheckOn(std::size_t index, int bit) { return (((index + 1) >> bit) & 1) != 0; }
@@ -820,10 +821,19 @@ int main(int argc, char** argv) {
                    SYM_BUILDING_MODIFIER_COPY_B, SYM_BUILDING_MODIFIER_MERGE, SYM_BUILDING_MODIFIER_ADD}) {
         assert(Live("redirect_call " + std::to_string(s)));
     }
-    // unit_name_index: a hook of 0x2CE9D0 and its two unit walks replaced.
-    assert(Live("hook_function " + std::to_string(SYM_UNIT_NAME_GENERATE)));
-    assert(Live("replace_block " + std::to_string(SYM_UNIT_NAME_WALK1)));
-    assert(Live("replace_block " + std::to_string(SYM_UNIT_NAME_WALK2)));
+    // unit_name_index: a hook of 0x2CE9D0 and its two unit walks replaced; with its check on, mid hooks at the
+    // walks instead, so the game's own walks run.
+    {
+        bool check = false;
+        for (std::size_t i = 0; i < std::size(kChecks); ++i) {
+            if (std::string(kChecks[i].first) == "unit_name_index") check = ChecksBit() >= 0 && CheckOn(i, ChecksBit());
+        }
+        const std::string walk = check ? "mid_hook " : "replace_block ";
+        const std::string other = check ? "replace_block " : "mid_hook ";
+        assert(Live("hook_function " + std::to_string(SYM_UNIT_NAME_GENERATE)));
+        assert(Live(walk + std::to_string(SYM_UNIT_NAME_WALK1)) && Live(walk + std::to_string(SYM_UNIT_NAME_WALK2)));
+        assert(!Live(other + std::to_string(SYM_UNIT_NAME_WALK1)) && !Live(other + std::to_string(SYM_UNIT_NAME_WALK2)));
+    }
     if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));
