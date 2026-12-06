@@ -591,6 +591,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.rebel_pick_memo_check]
+type = "bool"
+default = false
+label = "Check: Rebel type memo"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.ets_lookup_check]
 type = "bool"
 default = false
@@ -818,12 +827,13 @@ values = { border_distance_pairs = true, modifier_merge_dense = true, save_compr
 
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default (less
 # parfor_pool, not measured there yet) plus the modules for its script variables and province flags,
-# the trigger_switch cache for its yearly script pulse, and province_modifier_heap for its province
-# modifier recalculations.
+# the trigger_switch cache for its yearly script pulse, province_modifier_heap for its province
+# modifier recalculations, and rebel_pick_memo for its 2 January census, whose loop bodies add up to 99
+# province modifiers per province (no other mod set checked has more than 5 adds in one body).
 [profile.mt3]
 label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, govname_select = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true, timed_modifier_skip = true, checksum_defer = true, trade_power_skip = true, month_loops = true, trigger_switch_cache = true, province_modifier_heap = true, country_flag_scan = true, never_throttle = true, building_modifier_share = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, govname_select = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true, timed_modifier_skip = true, checksum_defer = true, trade_power_skip = true, month_loops = true, trigger_switch_cache = true, province_modifier_heap = true, country_flag_scan = true, never_throttle = true, building_modifier_share = true, rebel_pick_memo = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true, province_flag_test = true, variable_write_threads = true }
 

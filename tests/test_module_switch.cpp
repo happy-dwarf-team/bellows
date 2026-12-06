@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 56 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 57 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -140,10 +140,10 @@ int main() {
     // ...and builds its saves' province variable blocks on worker threads (autosave series on M&T 1512).
     mt3Values.insert("variable_write_threads");
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
-    // trigger_switch pulse, its province modifier recalculations and its government names.
+    // trigger_switch pulse, its province modifier recalculations, its government names and its 2 January census.
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
-                 "govname_select", "building_modifier_share"}),
+                 "govname_select", "building_modifier_share", "rebel_pick_memo"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
@@ -194,7 +194,7 @@ int main() {
                                           "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum",
                                           "parfor_pool", "govname_select", "favors_scan", "trade_power_skip", "save_inflate",
                                           "variable_op",
-                                          "same_federation", "building_modifier_share"};
+                                          "same_federation", "building_modifier_share", "rebel_pick_memo"};
     assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
