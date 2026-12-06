@@ -73,6 +73,9 @@ bool InstallVariableOp(anvil::Host& host, Mode mode);  // prototype, off by defa
 void ReportVariableOp();  // at exit: variable_op.tsv once more
 bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportSameFederation();  // at exit: same_federation.tsv once more
+bool InstallWarValueMemo(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportWarValueMemo();  // at exit: war_value_memo.tsv once more
+void NoteWarValueMemoSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default

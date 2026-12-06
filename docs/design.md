@@ -59,6 +59,7 @@ code only.
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
+| `war_value_memo` | Simulation, prototype, off by default (the draft PR puts it in the Default and M&T 3.0 profiles once its evidence holds): a province's war-score cost `0xA19330` kept for the rest of the day while every input it reads is unchanged (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 
@@ -1937,6 +1938,84 @@ One innermost hook (Anvil 1.28.0). `"verify"` never answers: the game's function
 with the module's; `same_federation.tsv` gets the counters every 5 s and at exit. `"on"` counts nothing: a shared
 counter on this function would cost about what the module saves. `same_federation_core.hpp` and its test hold the
 comparison against a model of the game's steps.
+
+### war_value_memo (simulation, prototype)
+
+Off by default. The draft pull request adds it to the `default` and `mt3` profiles; each entry stays only with the
+evidence of its card below.
+
+**What it solves.** `0xA19330(province, out, full, tooltip, indent)` writes a province's war-score cost (1000 to
+100000) into `*out`. The AI asks for it many times a day for the same provinces, on the main thread and on the
+threads of the parallel AI loop: the peace-cost sums (`0xA18540`), the knowledge refresh (`0x93FE30`) and the war
+planning. With no tooltip one call scans the province's modifier block for key `0xF`, calls that key's static
+transformer, and runs a chain of fixed-point multiplications and divisions over the inputs below. The lab's probe
+of the function (60 days, normal days only, thread time) measured 2.7–3.3 % of all threads' daily work on late
+saves of the base game (1820), Anbennar (1700), Ante Bellum (1710) and Meiou and Taxes 3.0 (1570).
+
+**What it reads** with a null tooltip (the bytes of `0xA19330`, `0x3D79F0` and the three base-development reads
+are pinned whole in `symbols.toml`, the offsets with `is`):
+
+- the owner tag (`+0x468`): with its set byte (bit 56) clear the answer is 5000 at once;
+- the owner's country (the country database's table `+0x118`): its capital (`+0x14B8`), the object at `+0x9A78`
+  and its `+0x1C`/`+0x20`/`+0x24` when the province is the capital (rounded down to a multiple of 1000), its entry
+  from `0x3D79F0` and that entry's `+0x145`, and with `full` its `+0x1FD4` and `+0xE1C`;
+- the province's id (`+0x20`), raw tax, production and manpower (`+0x3E4`, `+0x3E8`, `+0x3E0`, read through
+  `0xA0D6B0`, `0xA0DFF0` and `0xA0DB50` with their third argument 1), its building list (`+0x3B0..+0x3B8`, the
+  building's `+0x14` and `+0x6B`), its great-project list (`+0x3C8..+0x3D0`), autonomy (`+0x428`) between its bounds
+  (`+0x2DF0`, `+0x2DF4`), colony size (`+0x3F8`), `+0x958` bit 4 and fort level (`+0x2DE0`);
+- five defines;
+- modifier key `0xF` of the province's modifier block (`+0x998`: its dense flag `+0x9A8`, element array `+0x9F0`
+  and count `+0x9FC`) through the static transformer of that key's definition.
+
+The rest of the function builds tooltip text, and its reads of the revolution target only choose a tooltip colour.
+
+**The memo.** Per province id below 16384 and per `full`, the module keeps the last answer with its key: every
+input above read live (the same reads the function makes, in the same widths), the game date, and for the modifier
+block a counter per province and a generation. A call answers from the memo only when the key read now equals the
+key kept, byte for byte; any other call runs the game's function and keeps its answer when the key read after the
+call equals the one read before it. The date in the key makes every memo end with its day.
+
+**Writers.** Inputs read live need no writer list: any change gives another key. The lab's cross-reference index
+of the Steam build lists the writers by offset:
+
+- raw tax `+0x3E4`: `0xA26990`, `0x9DCC10`, `0xA0E500`; raw production `+0x3E8`: `0xA26990`, `0x9D5A20`,
+  `0xA110C0`; raw manpower `+0x3E0`: `0x9D5A20`, `0x9DCC10`, `0xA0E6C0`, `0xA26990`;
+- autonomy `+0x428`: `0xA1A630`, `0x9F35C0` (the monthly update), `0xA1A460`, `0x9D5A20`, `0x9DCC10`; its bounds
+  `+0x2DF0`/`+0x2DF4`: `0x715920`, `0x9D5A20`, `0xA2B850`;
+- colony size `+0x3F8`: `0x9FF570`, `0xA10290`, `0xA242B0`, `0x9D5A20`, `0x9D8FC0` (the save reader), `0x9DCC10`,
+  `0xA00270` (the owner change), `0xA25F90`.
+
+The modifier block is the one input the module does not read: no instruction writes `+0x998`, `+0x9A8`, `+0x9F0`
+or `+0x9FC` relative to a province; the block is written only through the modifier's own methods, called from the
+province's recalculation `0x9F9500` and its cache reset `0xA2B850` (from `0x9DCC10` and the load's `0x7760B0`),
+the closed list `trade_power_skip` relies on. The counter of a province goes up before and after `0x9F9500` (odd
+while it runs) and the generation before and after `0xA2B850` and at every session change; a key with an odd
+counter is neither used nor kept. The transformers are written only while the modifier definitions are built, before
+any game is loaded.
+
+**Hooks.** `0xA19330` innermost (Anvil 1.28.0), so other plugins' hooks of it still see every call; `0x9F9500` and
+`0xA2B850` plain (other modules hook them too). A call with a tooltip, an owner whose set byte is clear, no owner
+country, or an id out of range goes to the game's function.
+
+**How it is checked.** `"verify"` never answers: every call the module would answer runs the game's function too,
+and an answer that differs is a mismatch; `war_value_memo.tsv` gets the calls, would-be answers, game runs, calls
+left to the game, verifications and mismatches every 5 s and at exit. `"on"` keeps no shared counter (one written by
+every thread would cost what the module saves): every 64th answer of a thread runs the game's function as well, and
+after one mismatch every call goes to the game for good. `war_value_memo_core.hpp` holds the key, the seqlock slot
+and the keep/use rules; its test checks that each byte of the key counts, that an odd counter or a moved input
+blocks the memo, and that readers never see a torn record under concurrent writers.
+
+**Where a gain is expected.** Late games with many wars and AI countries (more peace-cost sums per day), mod sets
+with the parallel AI loop, and weaker computers, where the AI's share of the day is larger. Early games have few
+wars: the target there is small.
+
+**Per profile** (gates before any series: the share of would-be answers among the calls the module handles is at
+least 50 %, and verify finds 0 mismatches, including Anbennar with the parallel AI loop on):
+
+| Profile | Saves | Target, chosen before the runs | Whole tick | n per arm |
+| --- | --- | --- | --- | --- |
+| `default` | base game 1820, Anbennar 1700, Ante Bellum 1710 | the probe's inclusive thread time of `0xA19330` on normal days, 60 days from the save | at most +2 % | 6 (base game), 4 (Anbennar, Ante Bellum) |
+| `mt3` | Meiou and Taxes 3.0, 1570 | as above | at most +2 % | 4 |
 
 ### building_modifier_share (simulation, prototype)
 

@@ -5798,3 +5798,144 @@ size = 25
 rva = 0x8F4310
 sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
 size = 25
+
+# --- war_value_memo (prototype, off by default) ----------------------------------------------
+# A province's war-score cost 0xA19330, hooked; the three base development reads it calls (0xA0D6B0, 0xA0DFF0,
+# 0xA0DB50) and the subject entry 0x3D79F0, whose results the module reads live. Every function the module relies on
+# is pinned by its whole bytes; the offsets below are the ones those bytes use.
+
+[symbol.war_value]
+memory = "code"
+signature = "int32_t* (void* province, int32_t* out, uint8_t full, void* tooltip, int32_t indent)"
+values.war_value_country_db = { at = 0x8C, rip_relative = 0x90, type = "const unsigned char* const" }
+values.owner_offset = { at = 0x93, size = 4, is = 0x468 }
+values.countries_offset = { at = 0xA2, size = 4, is = 0x118 }
+values.war_value_game_state = { at = 0xAD, rip_relative = 0xB1, type = "const unsigned char* const" }
+values.war_value_province_cap = { at = 0x2BF, rip_relative = 0x2C3, type = "const int32_t" }
+values.province_id_offset = { at = 0x2FA, size = 1, is = 0x20 }
+values.capital_offset = { at = 0x307, size = 4, is = 0x14B8 }
+values.war_value_capital_mult = { at = 0x30F, rip_relative = 0x313, type = "const int32_t" }
+values.buildings_end_offset = { at = 0x435, size = 4, is = 0x3B8 }
+values.buildings_begin_offset = { at = 0x43C, size = 4, is = 0x3B0 }
+values.building_cost_offset = { at = 0x44A, size = 1, is = 0x14 }
+values.building_flag_offset = { at = 0x450, size = 1, is = 0x6B }
+values.projects_end_offset = { at = 0x4D9, size = 4, is = 0x3D0 }
+values.projects_begin_offset = { at = 0x4E0, size = 4, is = 0x3C8 }
+values.war_value_project_mult = { at = 0x50F, rip_relative = 0x513, type = "const int32_t" }
+values.autonomy_low_offset = { at = 0x53E, size = 4, is = 0x2DF0 }
+values.autonomy_offset = { at = 0x544, size = 4, is = 0x428 }
+values.autonomy_high_offset = { at = 0x54A, size = 4, is = 0x2DF4 }
+values.war_value_autonomy_mult = { at = 0x5CB, rip_relative = 0x5CF, type = "const int32_t" }
+values.colony_offset = { at = 0x61C, size = 4, is = 0x3F8 }
+values.colony_flags_offset = { at = 0x625, size = 4, is = 0x958 }
+values.colony_bit = { at = 0x629, size = 1, is = 0x10 }
+values.subject_flag_offset = { at = 0x633, size = 4, is = 0x145 }
+values.fort_level_offset = { at = 0x66B, size = 4, is = 0x2DE0 }
+values.forts_offset = { at = 0x6AD, size = 4, is = 0x1FD4 }
+values.war_value_fort_ratio = { at = 0x6D0, rip_relative = 0x6D4, type = "const int32_t" }
+values.fort_divisor_offset = { at = 0x6F1, size = 4, is = 0xE1C }
+note = "0xA19330: a province's war-score cost into *out (returns out). With a null tooltip it reads the owner tag (+0x468; set byte clear: 5000), the owner's country (table +0x118): its capital (+0x14B8), 0x3D79F0's entry +0x145, with the third argument its +0x1FD4 and +0xE1C; the province's id (+0x20), the three base development reads (0xA0D6B0, 0xA0DFF0, 0xA0DB50, third argument 1), buildings (+0x3B0..+0x3B8, 16-byte entries, the building's +0x14 and +0x6B), great projects (+0x3C8..+0x3D0, 8-byte entries), autonomy (+0x428 between +0x2DF0 and +0x2DF4), colony size (+0x3F8), +0x958 bit 4, fort level (+0x2DE0), five defines, and modifier key 0xF of the block at +0x998 through the definition's transformer; the rest builds tooltip text. The whole function"
+
+[symbol.war_value.build."eu4-1.37.5-steam-win64"]
+rva = 0xA19330
+sha256 = "476D0CDA452AD370BEC353A262E0D1961DC85CAFC636D499870B8AF88D228CB1"
+size = 3282
+
+[symbol.war_value.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA18310
+sha256 = "1EA9697B699EE0CCF3ABF50B88034C16EE9990328C22AC17116049676B7BFCD4"
+size = 3282
+
+[symbol.war_value.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA18310
+sha256 = "1EA9697B699EE0CCF3ABF50B88034C16EE9990328C22AC17116049676B7BFCD4"
+size = 3282
+
+[symbol.war_value_subject]
+memory = "code"
+signature = "const unsigned char* (const void* country)"
+note = "0x3D79F0: a country's subject entry: with +0x18F7 set, the entry of the relation list (+0x1510, 0x48-byte rows, by the index in +0x18F0's bits 32-47) whose id matches, its +0x08 object's +0x40, else null; reads only. The whole function"
+
+[symbol.war_value_subject.build."eu4-1.37.5-steam-win64"]
+rva = 0x3D79F0
+sha256 = "6F3BCC028A69C56A035FA05988EB3C28A057F368481E52B382B7128561F1A46B"
+size = 102
+
+[symbol.war_value_subject.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x3D78C0
+sha256 = "6F3BCC028A69C56A035FA05988EB3C28A057F368481E52B382B7128561F1A46B"
+size = 102
+
+[symbol.war_value_subject.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x3D78C0
+sha256 = "6F3BCC028A69C56A035FA05988EB3C28A057F368481E52B382B7128561F1A46B"
+size = 102
+
+[symbol.war_value_base_tax]
+memory = "code"
+values.bonus_object_offset = { at = 0x5B, size = 4, is = 0x9A78 }
+values.bonus_capital_offset = { at = 0x6D, size = 4, is = 0x14B8 }
+values.bonus_offset = { at = 0x7A, size = 1, is = 0x1C }
+values.raw_offset = { at = 0x45C, size = 4, is = 0x3E4 }
+note = "0xA0D6B0: a province's base tax; with its third argument 1 the raw value (+0x3E4) plus, when the owner's object at +0x9A78 is set and the owner's capital (+0x14B8) is the province, that object's +0x1C rounded down to a multiple of 1000 (signed division). Not hooked or called: its bytes and offsets only. The whole function"
+
+[symbol.war_value_base_tax.build."eu4-1.37.5-steam-win64"]
+rva = 0xA0D6B0
+sha256 = "2D486A356E43DECE1EED7BD6EBCD45139F82DEFDB09DE67435220E5FE3A3D8E9"
+size = 1183
+
+[symbol.war_value_base_tax.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA0C690
+sha256 = "1F657D4B4AFA313328E87872A21B720438333EF84C8BE6D4D5C83CAA202FBE1D"
+size = 1183
+
+[symbol.war_value_base_tax.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA0C690
+sha256 = "1F657D4B4AFA313328E87872A21B720438333EF84C8BE6D4D5C83CAA202FBE1D"
+size = 1183
+
+[symbol.war_value_base_production]
+memory = "code"
+values.bonus_object_offset = { at = 0x5B, size = 4, is = 0x9A78 }
+values.bonus_capital_offset = { at = 0x6D, size = 4, is = 0x14B8 }
+values.bonus_offset = { at = 0x7A, size = 1, is = 0x20 }
+values.raw_offset = { at = 0x45C, size = 4, is = 0x3E8 }
+note = "0xA0DFF0: a province's base production; as 0xA0D6B0 with the raw value +0x3E8 and the object's +0x20. Not hooked or called: its bytes and offsets only. The whole function"
+
+[symbol.war_value_base_production.build."eu4-1.37.5-steam-win64"]
+rva = 0xA0DFF0
+sha256 = "A3474153BD25719169756CFC5E9EC378BA5229A898D088551486EAF5AD810048"
+size = 1183
+
+[symbol.war_value_base_production.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA0CFD0
+sha256 = "B443B41CF75F8A4EACF2B7784872642A231901C6F94C6DA072A1DE59C3EBF445"
+size = 1183
+
+[symbol.war_value_base_production.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA0CFD0
+sha256 = "B443B41CF75F8A4EACF2B7784872642A231901C6F94C6DA072A1DE59C3EBF445"
+size = 1183
+
+[symbol.war_value_base_manpower]
+memory = "code"
+values.bonus_object_offset = { at = 0x5B, size = 4, is = 0x9A78 }
+values.bonus_capital_offset = { at = 0x6D, size = 4, is = 0x14B8 }
+values.bonus_offset = { at = 0x7A, size = 1, is = 0x24 }
+values.raw_offset = { at = 0x45C, size = 4, is = 0x3E0 }
+note = "0xA0DB50: a province's base manpower; as 0xA0D6B0 with the raw value +0x3E0 and the object's +0x24. Not hooked or called: its bytes and offsets only. The whole function"
+
+[symbol.war_value_base_manpower.build."eu4-1.37.5-steam-win64"]
+rva = 0xA0DB50
+sha256 = "5C4E1D2B62C73387EEC36EA1513A32F842FC5F76016CDE374C3A7E4167D7EF20"
+size = 1183
+
+[symbol.war_value_base_manpower.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA0CB30
+sha256 = "E961047EB83823AF51BE4639364D264543F17549C35B642004978568C4A5BE9E"
+size = 1183
+
+[symbol.war_value_base_manpower.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA0CB30
+sha256 = "E961047EB83823AF51BE4639364D264543F17549C35B642004978568C4A5BE9E"
+size = 1183
