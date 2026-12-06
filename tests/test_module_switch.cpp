@@ -137,6 +137,8 @@ int main() {
     // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
     std::set<std::string> mt3Values = defaultValues;
     mt3Values.insert("province_flag_test");
+    // ...and builds its saves' province variable blocks on worker threads (autosave series on M&T 1512).
+    mt3Values.insert("variable_write_threads");
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
     // trigger_switch pulse, its province modifier recalculations and its government names.
     expect("mt3", "2630437525",
