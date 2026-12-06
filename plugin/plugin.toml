@@ -386,6 +386,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "war_value_memo"
+name = "War score memo"
+description = "Prototype: keeps a province's war score cost for the day while its inputs stay the same. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "building_modifier_share"
 name = "Building modifier sharing"
 description = "Prototype: shares one copy of each building's modifier instead of copying it per recalculation. Same values."

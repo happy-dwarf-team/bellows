@@ -79,6 +79,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
+        {"war_value_memo report", sb::ReportWarValueMemo},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -224,6 +225,8 @@ struct Bellows : anvil::Plugin {
             Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
             // prototype, off by default: an innermost hook of 0x373DC0.
             Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
+            // prototype, off by default: an innermost hook of 0xA19330, hooks of 0x9F9500 and 0xA2B850.
+            Feature("war_value_memo", sb::InstallWarValueMemo, &cfg::war_value_memo_check),
             // prototype, off by default: six redirected call sites of 0x95DCC0.
             Feature("building_modifier_share", sb::InstallBuildingModifierShare, &cfg::building_modifier_share_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
@@ -377,6 +380,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteTradePowerSkipSession();
+            sb::NoteWarValueMemoSession();
             sb::NoteBuildingModifierShareSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
