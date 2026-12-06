@@ -101,6 +101,13 @@ default = false
 label = "Prototype: province flag tests from the index"
 description = "Prototype: a province flag test answers no from the index when the province never got the flag. Same answers."
 module = "province_flag_index"
+
+[setting.variable_write_threads]
+type = "bool"
+default = false
+label = "Prototype: script variables on several threads"
+description = "Prototype: prepares a save's province script variables on several threads. The file is the game's."
+module = "variable_write"
 restart = true
 
 [setting.save_compress_threads]
@@ -829,5 +836,5 @@ label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
 modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, govname_select = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true, modifier_reset_in_place = true, timed_modifier_skip = true, checksum_defer = true, trade_power_skip = true, month_loops = true, trigger_switch_cache = true, province_modifier_heap = true, country_flag_scan = true, never_throttle = true, building_modifier_share = true }
-values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true, province_flag_test = true }
+values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true, province_flag_test = true, variable_write_threads = true }
 

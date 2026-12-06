@@ -375,6 +375,21 @@ interleaved, the mean of each game's two autosaves; the lab's series rule: faste
 | Off | 4 | 4.666 s | 4.587–4.792 s | 2,445–2,535 ms |
 | On | 4 | **2.833 s** | 2.818–2.920 s | 662–698 ms, 7 threads |
 
+`variable_write_threads` in the `mt3` profile, 6 December 2026: the Meiou and Taxes 3.0 save of
+1 January 1512 (observer) with `compress_autosave = yes` and a monthly autosave, speed 5 to 3 July 1512
+(six autosaves a game), the process on processors 1–7, main thread on CPU 4, six workers, the `mt3`
+profile in both arms; one game per run, three interleaved batches (B T T B B T T B, its mirror, then
+B T T B B T T B T B B T T B B T), one T run out for a day missed in the date poll; per run the median of
+its six autosaves; the lab's series rule (90 % bootstrap, 2 % tolerance). Check mode first: 36,684
+blocks compared with the game's `0xD7C500`, 0 mismatches, 29,960 of them built by the workers
+([design](design.md#variable_write-saving-prototype)):
+
+| Metric | Off (n = 16) | On (n = 15) | Verdict |
+| --- | ---: | ---: | --- |
+| Autosave (life of `autosave.tmp`) | 2.730 s | **1.979 s** | faster, by at least 26.8 % |
+| Normal days' ticks (not on a 1st, no save) | 17.99 s | 17.98 s | not slower, at most +1.31 % |
+| Days/s over the stretch | 4.494 | **5.059** | faster, by at least 11.7 % |
+
 `transfer_skip`, 4 November 2026: Anvil 1.9.0, Tongs 0.26.0, the process on processors 1–7, a warm
 start per run, "Continue" clicked through Tongs; the time from the click to the game ready. Five
 interleaved runs per arm; Bellows defaults otherwise; "No Bellows" is Anvil, anvil-game and Tongs
