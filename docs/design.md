@@ -3240,4 +3240,8 @@ was not found. The question and the series:
   committed block and the event passed. Since then a block of 1 MiB or more,
   or a realloc to that size, goes to the Windows heap, so such tables keep the
   layout they have without Bellows. A read past a table can still fault there,
-  as it can without Bellows.
+  as it can without Bellows. A smaller table read past its end reads a
+  neighbouring mimalloc block where the Windows heap held its own neighbour:
+  both answers are wrong, but they differ. In `"menu"` this reaches only data
+  loaded at start-up; in `"session"` (the M&T 3.0 profile) it reaches the
+  loaded game state too.
