@@ -165,6 +165,34 @@ void TestRebuild() {
     assert(!set.built() && set.empty());
 }
 
+// The crash of 6 December (Russia 1719): a set of a small list in a table grown for a large one, whose units were
+// renamed or freed before the set was emptied. Emptying it must not read their names (MSVC's clear() then erases
+// node by node and placed each key again by hashing its text).
+void TestStaleKeys() {
+    FakeList big;
+    for (int i = 0; i < 3000; ++i) big.Add(std::to_string(i) + "th Regiment");
+    un::NameSet set;
+    assert(set.Build(big.Head(), NameOf) && set.read() == 3000);
+    for (int round = 0; round < 20; ++round) {
+        FakeList small;
+        for (int i = 0; i < 5; ++i) small.Add("Army of Province " + std::to_string(round * 10 + i));
+        assert(set.Build(small.Head(), NameOf) && set.read() == 5);
+        assert(set.Find("Army of Province " + std::to_string(round * 10 + 2)) == &small.nodes[2]);
+        // the units go away or are renamed before the next call
+        for (auto& u : small.units) {
+            std::memset(u.bytes, 0xCD, sizeof u.bytes);
+            u.heap.assign(40, '\xCD');
+        }
+        set.Reset();
+        assert(!set.built() && set.empty());
+    }
+    FakeList last;
+    last.Add("1st Army");
+    assert(set.Build(last.Head(), NameOf));
+    assert(Same(last, set, "1st Army") == &last.nodes[0]);
+    assert(Same(last, set, "2nd Army") == nullptr);
+}
+
 void TestUseSet() {
     assert(!un::UseSet(0));
     assert(un::UseSet(1) && un::UseSet(50));
@@ -218,6 +246,7 @@ int main() {
     TestBytesAndCase();
     TestRandom();
     TestRebuild();
+    TestStaleKeys();
     TestUseSet();
     TestChecker();
     std::puts("unit_name_index: ok");

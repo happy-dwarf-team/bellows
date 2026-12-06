@@ -219,10 +219,17 @@ void* SB_GenerateUnitName(void* country, void* result, bool navy, const void* pr
         st->walks = 0;
         st->checker = un::Checker();
     }
+    // The set's keys are views of the units' names: it is emptied before the call ends, while they are valid
+    // (also when the game's code throws through the hook).
     struct Depth {
         State* st;
         explicit Depth(State* s) : st(s) { ++st->depth; }
-        ~Depth() { --st->depth; }
+        ~Depth() {
+            if (--st->depth == 0) {
+                st->set.Reset();
+                st->country = nullptr;
+            }
+        }
     } depth(st);
     void* r = g_generate.next_pointer()(country, result, navy, province);
     if (st->depth == 1) {

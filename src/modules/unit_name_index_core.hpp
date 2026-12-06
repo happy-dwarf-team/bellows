@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <string_view>
 #include <unordered_map>
 
@@ -72,8 +73,26 @@ template <class NameOf> WalkAnswer Walk(void* head, std::string_view candidate, 
     return a;
 }
 
+// A key of the set: a view of a unit's own name string and the text's hash, taken while the view was valid.
+// The table never reads the text to place a key again: MSVC's clear() of a small table with many buckets erases
+// node by node and hashes every key to find its bucket, and a set left from an earlier call holds views of units
+// that may since be gone or renamed. Hashing their text there broke the buckets (an access violation inside the
+// table on the next call, Russia 1719).
+struct Key {
+    std::string_view text;
+    std::size_t hash;
+};
+struct KeyHash {
+    std::size_t operator()(const Key& k) const noexcept { return k.hash; }
+};
+struct KeyEqual {
+    bool operator()(const Key& a, const Key& b) const noexcept { return a.hash == b.hash && a.text == b.text; }
+};
+inline Key MakeKey(std::string_view text) noexcept { return {text, std::hash<std::string_view>{}(text)}; }
+
 // The names of one unit list: name -> the first node holding it, which is the node the game's walk stops at.
-// The keys are views of the units' own name strings, valid while the units are (one call of 0x2CE9D0).
+// The keys are views of the units' own name strings, valid while the units are (one call of 0x2CE9D0); the owner
+// resets the set before the call ends.
 class NameSet {
 public:
     // Reads the whole list. false: out of memory, and the set is unbuilt.
@@ -83,7 +102,7 @@ public:
             if (hint_ != 0) names_.reserve(hint_);
             std::size_t n = 0;
             for (void* node = head; node != nullptr; node = NextNode(node)) {
-                names_.try_emplace(View(name_of(UnitOf(node))), node);  // keeps the first node of a name
+                names_.try_emplace(MakeKey(View(name_of(UnitOf(node)))), node);  // keeps the first node of a name
                 ++n;
             }
             read_ = n;
@@ -108,12 +127,12 @@ public:
 
     // The node the game's walk stops at for this candidate, or nullptr.
     void* Find(std::string_view candidate) const noexcept {
-        const auto it = names_.find(candidate);
+        const auto it = names_.find(MakeKey(candidate));
         return it == names_.end() ? nullptr : it->second;
     }
 
 private:
-    std::unordered_map<std::string_view, void*> names_;
+    std::unordered_map<Key, void*, KeyHash, KeyEqual> names_;
     std::size_t hint_ = 0;  // the largest list read on this thread: reserve() before the next build
     std::size_t read_ = 0;
     bool built_ = false;
