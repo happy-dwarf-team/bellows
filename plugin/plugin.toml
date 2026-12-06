@@ -396,7 +396,7 @@ default = false
 [[modules]]
 id = "rebel_pick_memo"
 name = "Rebel type memo"
-description = "Prototype: keeps a province's most likely rebel type across a script loop that changes nothing it depends on. Same answers."
+description = "Prototype: keeps a province's most likely rebel type through a script loop that changes nothing it reads."
 group = "Simulation"
 affects_gameplay = false
 default = false
