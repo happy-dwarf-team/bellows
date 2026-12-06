@@ -1982,31 +1982,44 @@ efficiency core, which then runs the daily tick's serial part.
 
 The module replaces eu4.exe's import of `SetThreadAffinityMask`. The first
 call for the calling thread whose mask is the game's pick for the current
-process mask is the pin. The module reads the CPUs' efficiency classes
-(`GetSystemCpuSetInformation`, processor group 0) and, when the mask holds
-more than one class, passes the CPU the game's rule picks among the mask's
-top-class CPUs: CPU 8 on the 8 + 16 core CPU with the whole mask, as the
-game picks on an 8-core, 16-thread CPU. With one class in the mask (every
-symmetric CPU, and masks of performance cores only, such as the lab's `1-7`
-and `0-15`) it passes the game's mask unchanged, so the call is the game's;
-the same when a CPU of the mask is missing from the list. Every other call
-goes through as it is. `"verify"` always passes the game's mask and logs
-what `"on"` would use. The log names the process mask, the game's CPU and
-the chosen one. Thread placement changes no result. `main_affinity_core.hpp`
-holds the rule and the choice; its test covers the lab's masks, 8 + 16 and
-6 + 8 core hybrids, a symmetric 8-core CPU and incomplete information, and
-prints this machine's choices.
+process mask is the pin (one per process). The module lists the CPUs of the
+thread's processor group (`GetThreadGroupAffinity`) with their level-3 cache
+sizes (`GetLogicalProcessorInformationEx`, `RelationCache`, level 3) and
+efficiency classes (`GetSystemCpuSetInformation`), and narrows the mask in
+two steps:
 
-Largest cache. Within the top class the module also reads each CPU's
-level-3 cache (`GetLogicalProcessorInformationEx`, `RelationCache`, level 3,
-group 0). When the class's CPUs sit behind caches of different sizes, it
-applies the game's rule to the CPUs of the largest cache only. That is an
-AMD part with one stacked-cache die, which Windows reports as one efficiency
-class: on 16 cores / 32 CPUs (96 MB on die 0, 32 MB on die 1) the game picks
-CPU 16 on the smaller die, the module CPU 8; on 12 cores / 24 CPUs CPU 12 and
-CPU 6. Two dies with equal caches, a mask on one die, and an unknown size
-leave the game's pick. Not measured: the lab has no such CPU (its i9-13900KF
-has one level-3 cache), so only the test's topologies show the choice.
+1. Largest cache. When the mask's CPUs sit behind caches of different sizes,
+   it keeps the CPUs of the largest one. That is an AMD part with one
+   stacked-cache die (96 MB on die 0, 32 MB on die 1). The cache comes first
+   because such a part may give its higher-clocked small-cache die the
+   higher efficiency class. Equal caches, and a CPU whose size is unknown
+   (low-power efficiency cores without a level-3 cache), narrow nothing.
+2. Top class. Among those CPUs it keeps the ones of the top efficiency
+   class: the performance cores of a hybrid CPU, which share one cache.
+
+When the game's CPU is one of the narrowed CPUs, or nothing was narrowed, it
+passes the game's mask unchanged, so the call is the game's; the same when a
+CPU of the mask is missing from the list. Otherwise it passes the CPU the
+game's rule picks among the narrowed CPUs. With the whole machine in the
+mask: on 8 + 16 cores the game's CPU 16 (an efficiency core) becomes CPU 8,
+as the game picks on an 8-core, 16-thread CPU; on 4 + 8 cores CPU 8 becomes
+CPU 4; on 6 + 8 cores the game's CPU 10 is already a performance thread and
+stays; on 16 stacked-cache cores (32 CPUs) CPU 16 on the smaller die becomes
+CPU 8, and on 12 cores (24 CPUs) CPU 12 becomes CPU 6. With one class and one
+cache size in the mask (every symmetric CPU, and masks of performance cores
+only, such as the lab's `1-7` and `0-15`) the call is the game's. Every other
+call goes through as it is. `"verify"` always passes the game's mask and logs
+what `"on"` would use. The log names the process mask, the game's CPU and the
+chosen one. Thread placement changes no result.
+
+`main_affinity_core.hpp` holds the rule, the choice and the CPU list; its test
+covers the lab's masks, 8 + 16, 6 + 8 and 4 + 8 core hybrids, three classes
+with low-power cores, a symmetric 8-core CPU, stacked-cache parts (also one
+whose small-cache die reports the higher class), equal and unknown caches and
+incomplete information, and prints this machine's choices. Not measured: the
+lab has neither a stacked-cache part nor a mask with efficiency cores in it
+(its i9-13900KF has one level-3 cache, and its masks hold performance cores),
+so only the test's topologies show the choice.
 
 ### knowledge_index (simulation, prototype)
 
