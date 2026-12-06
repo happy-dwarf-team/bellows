@@ -84,8 +84,8 @@ endif()
 #     release changes both, on purpose, in its own pull request.
 #   - An unpacked SDK archive, or an SDK installed from a local Anvil checkout
 #     (`cmake --install <anvil build> --component sdk`): -DAnvilPlugin_DIR=<sdk>/cmake.
-set(SB_ANVIL_VERSION 1.28.0)
-set(SB_ANVIL_SDK_SHA256 5993e5b2f532808d6fa1cc520cf10bcfd8474395e77652a948027b065f11763a)
+set(SB_ANVIL_VERSION 1.29.0)
+set(SB_ANVIL_SDK_SHA256 0000000000000000000000000000000000000000000000000000000000000000)
 if(AnvilPlugin_DIR)
     find_package(AnvilPlugin REQUIRED)
 else()

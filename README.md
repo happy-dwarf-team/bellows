@@ -27,7 +27,7 @@ three times as fast and years pass sooner at speed 5, with no game file or rule 
 ## Requirements
 
 - EU4 1.37.5 (Steam) or 1.37.5.2 / 1.37.5.0 (GOG), Windows 64-bit.
-- **Anvil 1.28 or newer** ([install](https://anvil.happydwarf.dev/docs/install/)), with its
+- **Anvil 1.29 or newer** ([install](https://anvil.happydwarf.dev/docs/install/)), with its
   standard plugin `anvil-game`, which comes with Anvil.
 - Anvil checks every game address Bellows uses against `eu4.exe`. On another build, or on any
   mismatch, it skips Bellows, writes the reason to `anvil/anvil.log`, and the game starts normally.
