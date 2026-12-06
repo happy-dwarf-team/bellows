@@ -1981,8 +1981,9 @@ function sets up a trigger scope on its stack and, for each entry, evaluates the
 
 An entry whose sets lack the id cannot make the answer true, so its triggers need not run; when no entry has the
 id, the answer is the reform's own sets and the scope is not needed either. That is the same answer only if the
-skipped triggers only read game state. The detour (one hook at the entry, `reform_attr_core.hpp` for the game's set
-lookup) answers itself when no entry has the id and every trigger of every entry is a kind on a list: the
+skipped triggers only read game state. The detour (one innermost hook at the entry, so a function-time probe or
+another plugin's hook of `0x7A6020` sees every call and the module's time; `reform_attr_core.hpp` holds the game's set
+lookup and the decision, tested against a model of the function's loop) answers itself when no entry has the id and every trigger of every entry is a kind on a list: the
 `has_dlc`, `has_global_flag` and a bool game-rule trigger's `Evaluate` (`0xCC6140`, `0xC4D500`, `0xD27820`), and
 AND, OR and NOT (`0xB98200`, `0xB985B0`, `0xB98910`, children at `+0x08`, count at `+0x14`) whose children are on
 the list too. The kind is the `Evaluate` in the trigger's vtable slot `+0x30`, compared with the six functions
@@ -1990,11 +1991,15 @@ declared in `symbols.toml`. Anything else, or an entry with the id, runs the gam
 and Anbennar 1623 a year asks 59 and 89 million times, 5.5 and 7.9 million with entries, and in 99.7 % of those no
 entry has the id; the triggers met there were only the kinds above.
 
-`"verify"` runs the game's function on every call the module would answer and compares; `"on"` compares every
-1024th and goes back to the game's function for good after a difference. `reform_attr_filter.tsv` (calls, calls
-with entries, answered, sent to the game because an entry has the id or a trigger is not on the list,
-verifications, mismatches, disabled) and `reform_attr_filter_triggers.tsv` (the `Evaluate` RVAs of triggers not on
-the list) every 5 s and at exit. The function and the six `Evaluate`s are declared whole in `symbols.toml`.
+`"verify"` never answers: it runs the game's function on every call, compares where the module would answer, and
+counts. `"on"` counts nothing on its path (a shared counter on 60-90 million calls a year would cost what it saves):
+it compares one answer in 1024 of each thread and goes back to the game's function for good after a difference.
+`reform_attr_filter.tsv` (in `"verify"`: calls, calls with entries, answered, sent to the game because an entry has the id or a trigger is not on the list,
+verifications, mismatches, disabled; in `"on"` only the sampled verifications, mismatches and disabled) and
+`reform_attr_filter_triggers.tsv` (the `Evaluate` RVAs of triggers not on the list, `"verify"` only) every 5 s and at
+exit. The function and the six `Evaluate`s are declared whole in `symbols.toml`; their callees are not: `has_dlc`
+tail-calls a DLC-state read and `has_global_flag` asks the trigger's own flag getter (slot `+0x80`), which for a flag
+name built from the scope looks the name up under the game's flag lock without adding it. Both only read.
 
 ### knowledge_index (simulation, prototype)
 

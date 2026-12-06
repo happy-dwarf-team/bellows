@@ -10,15 +10,17 @@
 //
 // An entry whose sets do not hold the id cannot make the answer true, whatever its triggers say. When no entry
 // holds the id, the answer is the reform's own sets, and the scope and every trigger evaluation can be skipped,
-// provided the skipped triggers only read game state. The detour checks that per call: every trigger of every
-// entry must be one of the declared kinds whose Evaluate (vtable slot +0x30) only reads (has_dlc, has_global_flag,
-// a bool game-rule trigger, and AND/OR/NOT whose children, at +0x08 with a count at +0x14, are such kinds too).
+// provided the skipped triggers only read game state. sb::ra::Answer (reform_attr_core.hpp) checks that per call:
+// every trigger of every entry must be one of the declared kinds whose Evaluate (vtable slot +0x30) only reads
+// (has_dlc, has_global_flag, a bool game-rule trigger, and AND/OR/NOT whose children are such kinds too).
 // Otherwise, or when an entry holds the id, the game's function runs.
 //
-// "verify" runs the game's function on every call it would answer and compares; "on" answers and compares every
-// 1024th of them, and goes back to the game's function for good after a difference. A background thread writes
-// reform_attr_filter.tsv (and the Evaluate RVAs of triggers that sent a call to the game,
-// reform_attr_filter_triggers.tsv) to the data directory every 5 s.
+// One innermost hook (Anvil 1.28.0): other plugins' hooks of 0x7A6020, a function-time probe among them, still see
+// every call and the module's time. "verify" never answers: it runs the game's function on every call the module
+// would answer, compares, and counts (reform_attr_filter.tsv and the Evaluate RVAs of triggers that sent a call to
+// the game, reform_attr_filter_triggers.tsv, every 5 s and at exit). "on" counts nothing on its path (a shared
+// counter on a function called 60-90 million times a year would cost what the module saves): it compares one call
+// in 1024 of each thread with the game's function and goes back to the game's function for good after a difference.
 #include "modules.hpp"
 #include "../file_write.hpp"
 #include "reform_attr_core.hpp"
@@ -28,7 +30,9 @@
 
 namespace {
 
-struct Counters {
+using TestFn = bool (*)(void* reform, std::int32_t id);
+
+struct Counters {  // "verify" counts all; "on" only its sampled comparisons
     volatile LONG64 calls, withEntries, answered, entryHasId, otherTrigger, verifications, mismatches;
     volatile LONG disabled;
 };
@@ -38,19 +42,16 @@ constexpr int kOther = 32;
 volatile LONG64 g_other[kOther] = {};  // Evaluate RVA in eu4.exe of a trigger kind not on the list
 volatile LONG64 g_otherCount[kOther] = {};
 
-anvil::HookOf<sym::reform_has_attribute> g_hook;
-bool (*g_next)(void*, std::int32_t) = nullptr;
+TestFn g_next = nullptr;
+anvil::Change g_change;
 sb::ra::Layout g_layout;
-std::uintptr_t g_leaf[3] = {};       // Evaluate of has_dlc, has_global_flag, the bool game-rule trigger
-std::uintptr_t g_container[3] = {};  // Evaluate of AND, OR, NOT
+sb::ra::Kinds g_kinds;
 std::uintptr_t g_imageBase = 0;
 bool g_verifyOnly = false;
-LONG64 g_sequence = 0;
 std::wstring* g_dir = nullptr;
 constexpr DWORD kWriteEveryMs = 5000;
-constexpr int kMaxDepth = 8;
 
-void Bump(volatile LONG64& counter) noexcept { counter = counter + 1; }  // approximate, no lock on the hot path
+void Bump(volatile LONG64& counter) noexcept { InterlockedIncrement64(&counter); }
 
 void RecordOther(std::uintptr_t evaluate) noexcept {
     const auto rva = static_cast<LONG64>(evaluate - g_imageBase);
@@ -64,67 +65,47 @@ void RecordOther(std::uintptr_t evaluate) noexcept {
     }
 }
 
-// Does evaluating this trigger only read game state? Kinds on the list, containers by their children.
-bool ReadOnly(const unsigned char* trigger, int depth) noexcept {
-    const auto* vtable = sb::ra::Read<const unsigned char*>(trigger, 0);
-    const auto evaluate = sb::ra::Read<std::uintptr_t>(vtable, 0x30);
-    for (std::uintptr_t leaf : g_leaf)
-        if (evaluate == leaf) return true;
-    for (std::uintptr_t container : g_container) {
-        if (evaluate != container) continue;
-        if (depth >= kMaxDepth) return false;
-        const auto* children = sb::ra::Read<const unsigned char* const*>(trigger, 0x08);
-        const std::int32_t n = sb::ra::Read<std::int32_t>(trigger, 0x14);
-        for (std::int32_t i = 0; i < n; ++i)
-            if (!ReadOnly(children[i], depth + 1)) return false;
-        return true;
-    }
-    RecordOther(evaluate);
-    return false;
-}
+const auto kNoRecord = [](std::uintptr_t) noexcept {};
 
-// The answer without the entries' triggers, or -1 when the game's function has to run.
-int Answer(const unsigned char* reform, std::int32_t id) noexcept {
-    const std::int32_t n = sb::ra::Read<std::int32_t>(reform, g_layout.entryCount);
-    const auto* entries = sb::ra::Read<const unsigned char* const*>(reform, g_layout.entries);
-    for (std::int32_t i = 0; i < n; ++i) {
-        const unsigned char* e = entries[i];
-        if (sb::ra::InEither(e, g_layout, id)) {
-            Bump(g_count.entryHasId);
-            return -1;
-        }
-        const auto* list = sb::ra::Read<const unsigned char* const*>(e, g_layout.triggers);
-        const std::int32_t t = sb::ra::Read<std::int32_t>(e, g_layout.triggerCount);
-        for (std::int32_t k = 0; k < t; ++k) {
-            if (!ReadOnly(list[k], 0)) {
-                Bump(g_count.otherTrigger);
-                return -1;
-            }
-        }
-    }
-    return sb::ra::InEither(reform, g_layout, id) ? 1 : 0;
-}
-
-bool Detour(void* reform, std::int32_t id) {
-    Bump(g_count.calls);
+// "on": answers where the entries cannot change the answer; no shared write on the way.
+bool SB_ReformHasAttribute(void* reform, std::int32_t id) {
     const auto* r = static_cast<const unsigned char*>(reform);
     // Without entries the game's function only probes the reform's own sets: nothing to skip.
-    if (g_count.disabled != 0 || sb::ra::Read<std::int32_t>(r, g_layout.entryCount) <= 0) return g_next(reform, id);
-    Bump(g_count.withEntries);
-    const int answer = Answer(r, id);
+    if (sb::ra::Read<std::int32_t>(r, g_layout.entryCount) <= 0 || g_count.disabled != 0) return g_next(reform, id);
+    sb::ra::Why why;
+    const int answer = sb::ra::Answer(r, g_layout, g_kinds, id, why, kNoRecord);
     if (answer < 0) return g_next(reform, id);
-    if (g_verifyOnly || (++g_sequence & 1023) == 0) {
+    thread_local unsigned sequence = 0;
+    if ((++sequence & 1023) == 0) {
         Bump(g_count.verifications);
         const bool game = g_next(reform, id);
         if (game != (answer == 1)) {
-            InterlockedIncrement64(&g_count.mismatches);
-            if (!g_verifyOnly && InterlockedExchange(&g_count.disabled, 1) == 0)
+            Bump(g_count.mismatches);
+            if (InterlockedExchange(&g_count.disabled, 1) == 0)
                 sb::Log(ANVIL_LOG_WARNING, "reform_attr_filter: another answer than the game's; back to the game's function");
         }
         return game;
     }
-    Bump(g_count.answered);
     return answer == 1;
+}
+
+// "verify": the game's function answers every call; the module's answer is compared where it would give one.
+bool SB_ReformHasAttributeVerify(void* reform, std::int32_t id) {
+    Bump(g_count.calls);
+    const auto* r = static_cast<const unsigned char*>(reform);
+    if (sb::ra::Read<std::int32_t>(r, g_layout.entryCount) <= 0) return g_next(reform, id);
+    Bump(g_count.withEntries);
+    sb::ra::Why why;
+    const int answer = sb::ra::Answer(r, g_layout, g_kinds, id, why, RecordOther);
+    const bool game = g_next(reform, id);
+    if (why == sb::ra::Why::EntryHasId) Bump(g_count.entryHasId);
+    if (why == sb::ra::Why::OtherTrigger) Bump(g_count.otherTrigger);
+    if (answer >= 0) {
+        Bump(g_count.answered);
+        Bump(g_count.verifications);
+        if (game != (answer == 1)) Bump(g_count.mismatches);
+    }
+    return game;
 }
 
 void WriteFiles() {
@@ -148,8 +129,9 @@ DWORD WINAPI WriterThread(void*) {
     LONG64 written = -1;
     for (;;) {
         Sleep(kWriteEveryMs);
-        if (g_count.calls != written) {
-            written = g_count.calls;
+        const LONG64 now = g_count.calls + g_count.verifications;
+        if (now != written) {
+            written = now;
             WriteFiles();
         }
     }
@@ -187,22 +169,27 @@ bool InstallReformAttrFilter(anvil::Host& host, Mode mode) {
                   static_cast<std::size_t>(Value(host, "set_a_head"))};
     g_layout.b = {static_cast<std::size_t>(Value(host, "set_b_buckets")), static_cast<std::size_t>(Value(host, "set_b_mask")),
                   static_cast<std::size_t>(Value(host, "set_b_head"))};
-    g_leaf[0] = Address(host, sym::trigger_has_dlc_eval);
-    g_leaf[1] = Address(host, sym::trigger_has_global_flag_eval);
-    g_leaf[2] = Address(host, sym::trigger_end_game_tags_eval);
-    g_container[0] = Address(host, sym::trigger_and_eval);
-    g_container[1] = Address(host, sym::trigger_or_eval);
-    g_container[2] = Address(host, sym::trigger_not_eval);
+    g_kinds.leaf[0] = Address(host, sym::trigger_has_dlc_eval);
+    g_kinds.leaf[1] = Address(host, sym::trigger_has_global_flag_eval);
+    g_kinds.leaf[2] = Address(host, sym::trigger_end_game_tags_eval);
+    g_kinds.container[0] = Address(host, sym::trigger_and_eval);
+    g_kinds.container[1] = Address(host, sym::trigger_or_eval);
+    g_kinds.container[2] = Address(host, sym::trigger_not_eval);
     g_imageBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
-    host.hook(g_hook, sym::reform_has_attribute, &Detour);
-    g_next = g_hook.next_pointer();
+    AnvilChange* handle = nullptr;
+    const AnvilResult r = host.c_api().hook_function_innermost(
+        host.self(), sym::reform_has_attribute.id,
+        reinterpret_cast<void*>(g_verifyOnly ? &SB_ReformHasAttributeVerify : &SB_ReformHasAttribute),
+        reinterpret_cast<void**>(&g_next), &handle);
+    if (r != ANVIL_OK) throw anvil::Error(r, "hook_function_innermost reform_has_attribute refused");
+    g_change = anvil::Change(handle);
     HANDLE thread = CreateThread(nullptr, 0, WriterThread, nullptr, 0, nullptr);
     if (thread != nullptr) {
         SetThreadDescription(thread, L"bellows reform_attr_filter writer");
         CloseHandle(thread);
     }
-    Log(ANVIL_LOG_INFO, g_verifyOnly ? "reform_attr_filter: verify (the game's function answers, compared)"
-                                     : "reform_attr_filter: on (entries whose triggers cannot change the answer are skipped)");
+    Log(ANVIL_LOG_INFO, g_verifyOnly ? "reform_attr_filter: checking the reform attribute test (innermost hook)"
+                                     : "reform_attr_filter: answering the reform attribute test (innermost hook)");
     return true;
 }
 

@@ -5779,8 +5779,8 @@ sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
 size = 25
 
 # --- reform_attr_filter (prototype, off by default) -----------------------------
-# The reform attribute test, the whole function: the hook at its entry, the layouts it reads as values, and
-# the DLC list's bounds from the two rip-relative `lea`s at +0x48 and +0x4F.
+# The reform attribute test, the whole function: the innermost hook at its entry and the layouts it reads as values.
+# The trigger kinds below are compared by their Evaluate (vtable slot +0x30); their callees are not declared.
 
 [symbol.reform_has_attribute]
 memory = "code"

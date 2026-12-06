@@ -821,8 +821,8 @@ int main(int argc, char** argv) {
                    SYM_BUILDING_MODIFIER_COPY_B, SYM_BUILDING_MODIFIER_MERGE, SYM_BUILDING_MODIFIER_ADD}) {
         assert(Live("redirect_call " + std::to_string(s)));
     }
-    // reform_attr_filter: a hook at the entry of the reform attribute test.
-    assert(Live("hook_function " + std::to_string(SYM_REFORM_HAS_ATTRIBUTE)));
+    // reform_attr_filter: an innermost hook of the reform attribute test.
+    assert(Live("hook_function_innermost " + std::to_string(SYM_REFORM_HAS_ATTRIBUTE)));
     if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));

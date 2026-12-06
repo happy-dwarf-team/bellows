@@ -1,5 +1,5 @@
-// reform_attr_filter: the layouts 0x7A6020 reads and its attribute-set lookup (declared offsets in symbols.toml,
-// tested in tests/test_reform_attr.cpp).
+// reform_attr_filter: the layouts 0x7A6020 reads, its attribute-set lookup and the module's decision to answer
+// without the entries' triggers (declared offsets in symbols.toml, tested in tests/test_reform_attr.cpp).
 //
 // 0x7A6020 answers whether a government reform has an attribute id. A reform (and each of its conditional entries)
 // keeps two hash sets of ids: an MSVC unordered_set<int>, its list head at `head`, its bucket vector (pairs of the
@@ -54,6 +54,66 @@ inline bool Contains(const unsigned char* object, const IdSet& set, std::int32_t
 
 inline bool InEither(const unsigned char* object, const Layout& l, std::int32_t id) noexcept {
     return Contains(object, l.a, id) || Contains(object, l.b, id);
+}
+
+// The trigger kinds whose evaluation only reads game state, by the Evaluate in their vtable slot +0x30: leaves, and
+// containers (AND, OR, NOT) whose children, an array of pointers at +0x08 with a count at +0x14, are such kinds too.
+struct Kinds {
+    std::uintptr_t leaf[3] = {};
+    std::uintptr_t container[3] = {};
+};
+inline constexpr int kMaxDepth = 8;  // container nesting deeper than this goes to the game's function
+
+// Does evaluating `trigger` only read game state? `other(evaluate)` is told of a kind not on the list.
+template <class Other>
+bool ReadOnly(const unsigned char* trigger, const Kinds& kinds, int depth, Other&& other) noexcept {
+    const auto* vtable = Read<const unsigned char*>(trigger, 0);
+    const auto evaluate = Read<std::uintptr_t>(vtable, 0x30);
+    for (std::uintptr_t leaf : kinds.leaf)
+        if (evaluate == leaf) return true;
+    for (std::uintptr_t container : kinds.container) {
+        if (evaluate != container) continue;
+        if (depth >= kMaxDepth) return false;
+        const auto* children = Read<const unsigned char* const*>(trigger, 0x08);
+        const std::int32_t n = Read<std::int32_t>(trigger, 0x14);
+        for (std::int32_t i = 0; i < n; ++i)
+            if (!ReadOnly(children[i], kinds, depth + 1, other)) return false;
+        return true;
+    }
+    other(evaluate);
+    return false;
+}
+
+enum class Why { Answered, EntryHasId, OtherTrigger };
+
+// The answer of 0x7A6020 for a reform with conditional entries without evaluating their triggers: 1 or 0, or -1 when
+// the game's function has to run (an entry holds the id, or a trigger is not a kind that only reads).
+//
+// The game's loop: for each entry, if every trigger of it passes and its sets hold the id, the answer is true; after
+// the entries, the reform's own sets. An entry whose sets lack the id cannot make it true, whatever its triggers say,
+// so when no entry holds the id the answer is the reform's own sets, provided skipping the triggers changes nothing.
+template <class Other>
+int Answer(const unsigned char* reform, const Layout& l, const Kinds& kinds, std::int32_t id, Why& why,
+           Other&& other) noexcept {
+    const std::int32_t n = Read<std::int32_t>(reform, l.entryCount);
+    const auto* entries = Read<const unsigned char* const*>(reform, l.entries);
+    for (std::int32_t i = 0; i < n; ++i) {
+        const unsigned char* e = entries[i];
+        if (InEither(e, l, id)) {
+            why = Why::EntryHasId;
+            return -1;
+        }
+        const auto* list = Read<const unsigned char* const*>(e, l.triggers);
+        const std::int32_t t = Read<std::int32_t>(e, l.triggerCount);
+        for (std::int32_t k = 0; k < t; ++k) {
+            if (!ReadOnly(list[k], kinds, 0, other)) {
+                why = Why::OtherTrigger;
+                return -1;
+            }
+        }
+    }
+    why = Why::Answered;
+    return InEither(reform, l, id) ? 1 : 0;
 }
 
 }  // namespace sb::ra
