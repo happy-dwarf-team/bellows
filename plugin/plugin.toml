@@ -402,6 +402,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "main_affinity"
+name = "Main thread core"
+description = "Prototype: puts the game's main thread on a performance core or the larger-cache die, by the game's own rule."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
