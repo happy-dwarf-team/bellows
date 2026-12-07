@@ -250,6 +250,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "modifier_reset_in_place"
+name = "Modifier reset in place"
+description = "Prototype: empties a country's modifier list in place instead of freeing and rebuilding it. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "reform_validate"
 name = "Single reform potential check"
 description = "Prototype: checks a reform's potential once, not twice, when the game drops invalid reforms. Same answers."
