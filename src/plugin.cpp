@@ -79,6 +79,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
+        {"cannon_merge report", sb::ReportCannonMerge},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -228,6 +229,8 @@ struct Bellows : anvil::Plugin {
             Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
             // prototype, off by default: an innermost hook of 0x373DC0.
             Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
+            // off by default: the call of 0x8EA420 at 0xD54700 redirected.
+            Feature("cannon_merge", sb::InstallCannonMerge, &cfg::cannon_merge_check),
             // prototype, off by default: six redirected call sites of 0x95DCC0.
             Feature("building_modifier_share", sb::InstallBuildingModifierShare, &cfg::building_modifier_share_check),
             // prototype, off by default: replaces eu4.exe's import of SetThreadAffinityMask (one call, 0x14C2DB4).
