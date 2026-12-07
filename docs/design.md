@@ -2009,7 +2009,9 @@ probe, its own cost subtracted), off against on, interleaved: the whole 90 % int
 164 ms in 120 days). The whole daily tick (120 days, serial AI, Default with it against Default without it, n = 8/8
 after one top-up): not slower on Anbennar (upper end +1.48 %, n = 4/4), but the intervals stayed above 0 on the base
 game (+0.70..+3.52 %) and Ante Bellum (+0.27..+3.06 %), spread over most parts of the tick rather than in this
-function. So no profile turns it on; the cause of that cost is not known.
+function. So the Default profile was taken out of its pull request, and no profile turns it on. Missing before it
+can join Default: the cause of that cost, and a whole-tick series not slower (upper end at most +2 %) on the base
+game and Ante Bellum.
 
 ### knowledge_index (simulation, prototype)
 
