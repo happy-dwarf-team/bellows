@@ -614,6 +614,9 @@ type = "bool"
 default = false
 label = "Check: Main thread core"
 description = "Logs the core it would choose and keeps the game's."
+module = "diagnostics"
+advanced = true
+restart = true
 
 [setting.unit_name_index_check]
 type = "bool"
@@ -848,7 +851,7 @@ off = ["off"]
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true, modifier_reset_once = true, checksum_defer = true, timed_modifier_skip = true, trade_power_skip = true, ets_lookup = true, month_loops = true, is_number = true, country_flag_scan = true, never_throttle = true, parfor_pool = true, cannon_merge = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true, modifier_reset_once = true, checksum_defer = true, timed_modifier_skip = true, trade_power_skip = true, ets_lookup = true, month_loops = true, is_number = true, country_flag_scan = true, never_throttle = true, parfor_pool = true, cannon_merge = true, unit_name_index = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true }
 
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default (less
