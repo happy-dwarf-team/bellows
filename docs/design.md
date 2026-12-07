@@ -61,7 +61,7 @@ code only.
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
-| `reform_attr_filter` | Simulation, prototype, off by default, on in the Default profile: the reform attribute test `0x7A6020` skips its conditional entries' trigger evaluations when no entry has the id and every trigger only reads game state (§6a) | see §6a |
+| `reform_attr_filter` | Simulation, prototype, off by default: the reform attribute test `0x7A6020` skips its conditional entries' trigger evaluations when no entry has the id and every trigger only reads game state (§6a) | see §6a: the function faster, the whole daily tick not shown not slower |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -2000,6 +2000,16 @@ verifications, mismatches, disabled; in `"on"` only the sampled verifications, m
 exit. The function and the six `Evaluate`s are declared whole in `symbols.toml`; their callees are not: `has_dlc`
 tail-calls a DLC-state read and `has_global_flag` asks the trigger's own flag getter (slot `+0x80`), which for a flag
 name built from the scope looks the name up under the game's flag lock without adding it. Both only read.
+
+Measured on 6 and 7 December 2026 (Steam 1.37.5, the CI build of the module's PR, one machine): `"verify"` found 0
+differences on Ante Bellum 1597, Anbennar 1623, Meiou and Taxes 3.0 1512 and the base game's 1719 save (a year each)
+and the base game's 1620 save (120 days, 1.98 M calls answered). The function's inclusive time (a function-time
+probe, its own cost subtracted), off against on, interleaved: the whole 90 % interval below 0 on Ante Bellum
+(n = 4/4, medians 538 and 504 ms a year), Anbennar (n = 8/8, 782 and 759 ms) and the base game 1620 (n = 4/4, 180 and
+164 ms in 120 days). The whole daily tick (120 days, serial AI, Default with it against Default without it, n = 8/8
+after one top-up): not slower on Anbennar (upper end +1.48 %, n = 4/4), but the intervals stayed above 0 on the base
+game (+0.70..+3.52 %) and Ante Bellum (+0.27..+3.06 %), spread over most parts of the tick rather than in this
+function. So no profile turns it on; the cause of that cost is not known.
 
 ### knowledge_index (simulation, prototype)
 
