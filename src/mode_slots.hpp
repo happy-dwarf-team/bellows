@@ -38,7 +38,8 @@ inline constexpr const char* kModeSlots[] = {
     "trade_power_skip", "same_federation", "building_modifier_share", "province_view_leak", "knowledge_index",
     "save_compress",
     // 51-
-    "variable_write", "transfer_skip", "save_checksum", "save_inflate", "diagnostics", "reform_attr_filter",
+    "variable_write", "transfer_skip", "save_checksum", "save_inflate", "diagnostics", "modifier_reset_in_place", "main_affinity",
+    "cannon_merge", "reform_attr_filter",
     // A new module goes here, at the end.
 };
 

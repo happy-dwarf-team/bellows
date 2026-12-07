@@ -54,6 +54,7 @@ bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by de
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallMainAffinity(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
 bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
@@ -75,11 +76,14 @@ bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by 
 void ReportSameFederation();  // at exit: same_federation.tsv once more
 bool InstallReformAttrFilter(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportReformAttrFilter();  // at exit: reform_attr_filter*.tsv once more
+bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
+void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallModifierResetInPlace(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallGovnameSelect(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallTriggerSwitchCache(anvil::Host& host, Mode mode);  // prototype, off by default
