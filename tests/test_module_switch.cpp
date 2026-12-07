@@ -120,9 +120,9 @@ int main() {
     };
     const std::set<std::string> base = {"text_lexer", "fixed_read", "conquer_scan", "diplo_scan", "relation_month",
                                         "knowledge_index", "loc_index", "variable_write", "province_view_leak",
-                                        "modifier_reset_once", "modifier_reset_in_place", "checksum_defer",
-                                        "timed_modifier_skip", "trade_power_skip", "ets_lookup", "month_loops",
-                                        "is_number", "country_flag_scan", "never_throttle"};
+                                        "modifier_reset_once", "checksum_defer", "timed_modifier_skip",
+                                        "trade_power_skip", "ets_lookup", "month_loops", "is_number",
+                                        "country_flag_scan", "never_throttle"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
         extra.insert(base.begin(), base.end());
@@ -140,10 +140,11 @@ int main() {
     // ...and builds its saves' province variable blocks on worker threads (autosave series on M&T 1512).
     mt3Values.insert("variable_write_threads");
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
-    // trigger_switch pulse, its province modifier recalculations and its government names.
+    // trigger_switch pulse, its province modifier recalculations, its government names and its country modifier
+    // resets (modifier_reset_in_place: series on M&T 1512; on Anbennar it stayed inconclusive, so not in Default).
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
-                 "govname_select", "building_modifier_share"}),
+                 "govname_select", "building_modifier_share", "modifier_reset_in_place"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
