@@ -57,7 +57,7 @@ code only.
 | `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default, on in the Default profile: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
-| `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | not measured |
+| `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | measured once, exploratory: main-thread work 20.9 s → 12.0 s on 8 + 16 cores with the whole mask; in no profile (§ main_affinity says what is missing) |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
@@ -2071,10 +2071,23 @@ chosen one. Thread placement changes no result.
 covers the lab's masks, 8 + 16, 6 + 8 and 4 + 8 core hybrids, three classes
 with low-power cores, a symmetric 8-core CPU, stacked-cache parts (also one
 whose small-cache die reports the higher class), equal and unknown caches and
-incomplete information, and prints this machine's choices. Not measured: the
-lab has neither a stacked-cache part nor a mask with efficiency cores in it
-(its i9-13900KF has one level-3 cache, and its masks hold performance cores),
-so only the test's topologies show the choice.
+incomplete information, and prints this machine's choices.
+
+Measured once, exploratory: on an i9-13900KF (8 + 16 cores) with the game on
+the whole mask (0xFFFFFFFF) and no affinity tool, the base game's Russia save
+of 17 March 1719 over 60 days, 4 interleaved runs per arm: the main thread on
+CPU 16 (off) or CPU 8 (on), and the main thread's work over the 41 common days
+at a median of 20930 ms (off) and 12040 ms (on). The planned verdict was
+inconclusive: without a tie-break the runs on the whole mask do not play the
+same days (the draw count differs within the off arm too), so the figures come
+from all runs, not from runs proven equal. The gain is this topology's: where
+the game's pin already lands on a performance core the module keeps the
+game's call and the gain is 0.
+
+Off in every profile. Missing before it can join one: a confirming series with
+a tie-break on the whole mask; Default's three sets (the base game, Anbennar,
+Ante Bellum) on such a mask; the fixed-seed pair of CONTRIBUTING.md
+(condition 1); and a stacked-cache part, which the lab does not have.
 
 ### knowledge_index (simulation, prototype)
 
