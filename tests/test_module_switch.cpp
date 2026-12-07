@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 59 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 60 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -142,9 +142,10 @@ int main() {
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
     // trigger_switch pulse, its province modifier recalculations, its government names and its country modifier
     // resets (modifier_reset_in_place: series on M&T 1512; on Anbennar it stayed inconclusive, so not in Default).
+    // save_wake likewise: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only.
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
-                 "govname_select", "building_modifier_share", "modifier_reset_in_place"}),
+                 "govname_select", "building_modifier_share", "modifier_reset_in_place", "save_wake"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
@@ -202,8 +203,11 @@ int main() {
 
     // Each module but Diagnostics and the modules new since 2.0 was a mode setting of 1.x (verifypath_session
     // an on / off one): its "off" turns the module off, and for a module off by default its "on" turns it on.
+    // New since 3.0 without a check: save_wake only shortens a helper thread's sleep (CONTRIBUTING.md).
+    const std::set<std::string> since3Unchecked = {"save_wake"};
+    for (const std::string& id : since3Unchecked) assert(!checks.contains(id) && declared.at(id) == false);
     for (const auto& [id, on] : declared) {
-        if (id == "diagnostics" || since2.contains(id)) {
+        if (id == "diagnostics" || since2.contains(id) || since3Unchecked.contains(id)) {
             assert(!retired.contains(id));
             continue;
         }
