@@ -2035,7 +2035,7 @@ the countries that have units on its own pool (`parfor_pool_core.hpp`, at most 7
 countries and it does nothing that day). For each country a worker keeps every word the sum reads
 (`army_power_memo_core.hpp`, `Walk`: the country's tag word, technology words, the whole modifier list with its
 dense word, the special units and hired entries, each army's leader, company and condottieri words, and each regiment's type,
-strength, drill, unit and `_Category`) and then runs the game's `0x93C790` on that country. The workers run with
+strength, drill, unit, category (`+0x60`) and used category) and then runs the game's `0x93C790` on that country. The workers run with
 the main thread's MXCSR and the DLC override byte of its thread block, inside the game's parallel-loop state (a
 random draw there is the game's own error, as in its parallel loops). A country the walk refuses gets no sum: the
 calculating state set, a regiment whose unit is not its army, a tag that does not lead back to the country, the
