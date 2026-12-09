@@ -235,6 +235,87 @@ int main() {
         }
     }
     assert(memoHits > memoQueries / 4 && memoHits < memoQueries);
+
+    // verify's diagnosis: when an input changes after the memo was filled, the logs of the filling walk and of a
+    // fresh walk first differ at the read of that input, and the copies FirstRecDiff compares tell a unit apart.
+    {
+        World w = RandomWorld(3, 0);
+        for (int u = 0; u < 3; ++u) w.units.push_back({u, MakeAllegiance(u, 0, 1), true, 1000 + u});
+        w.countries[0].enemies = {1};
+        std::vector<tt::Entry> bucket(3);
+        for (std::uint32_t u = 0; u < 3; ++u) {
+            bucket[u].id[0] = 54;
+            bucket[u].id[1] = u;
+            w.stamps[{54, u}] = 0;
+        }
+        std::vector<tt::Rec> recs;
+        tt::Build(w, kC, bucket.data(), 3, recs);
+        Unit asker{0, MakeAllegiance(0, 0, 1), true, 5};
+        tt::UnitEval ue{};
+        ue.unit = &asker;
+        ue.own = 10.0f;
+        tt::Memo<tt::UnitSums, 3> um;
+        std::vector<tt::Read> filled, fresh;
+        bool hit = false, stored = false;
+        tt::Recording<World> rw(w, filled);
+        tt::MemoUnit(rw, kC, um, 0, recs.data(), recs.size(), 9, ue, tt::Allegiance{asker.alleg}, hit, &stored);
+        assert(!hit && stored);
+        w.units[1].strength = 4000000;  // the enemy's strength changes after the memo was filled
+        const int got = tt::MemoUnit(w, kC, um, 0, recs.data(), recs.size(), 9, ue, tt::Allegiance{asker.alleg}, hit);
+        const int ref = tt::ReferenceUnit(w, kC, bucket.data(), 3, 9, ue);
+        assert(hit && got != ref);
+        tt::Recording<World> rf(w, fresh);
+        tt::UnitSums s;
+        tt::WalkUnit(rf, kC, recs.data(), recs.size(), 9, ue, tt::Allegiance{asker.alleg}, s);
+        assert(tt::FinishUnit(kC, s, ue.own) == ref);
+        const std::ptrdiff_t at = tt::FirstDiff(filled, fresh);
+        assert(at >= 0 && fresh[at].kind == tt::kReadStrength && fresh[at].arg == reinterpret_cast<std::int64_t>(&w.units[1]));
+        assert(tt::FirstDiff(fresh, fresh) == -1);
+        std::vector<tt::Rec> other = recs;
+        other[2].unit = &asker;
+        int field = 0;
+        assert(tt::FirstRecDiff(recs, other, field) == 2 && field == 1);
+        assert(tt::FirstRecDiff(recs, recs, field) == -1 && field == 0);
+        other.pop_back();
+        assert(tt::FirstRecDiff(recs, other, field) == 2 && field == 5);
+    }
+    // The first verify run's 15,829 differences: the special country indexes are 0 until the country database loads
+    // (0x281E60 writes them, after the plugin installs), so constants read at install miss a special-country unit (here a pirate), the only
+    // hostile one in the window, and answer 0 where the game answers more. The module reads them before each stage.
+    {
+        World w = RandomWorld(5, 0);
+        for (auto& c : w.countries) {
+            c.enemies.clear();
+            std::fill(c.relations.begin(), c.relations.end(), 0);
+        }
+        w.units.push_back({4, MakeAllegiance(4, 0, 1), true, 2000});    // the asking side
+        w.units.push_back({kC.pirates, MakeAllegiance(kC.pirates, 0, 1), true, 3000000});
+        std::vector<tt::Entry> bucket(2);
+        for (std::uint32_t u = 0; u < 2; ++u) {
+            bucket[u].id[0] = 54;
+            bucket[u].id[1] = u;
+            w.stamps[{54, u}] = 0;
+        }
+        Unit asker{4, MakeAllegiance(4, 0, 1), true, 5};
+        tt::UnitEval ue{};
+        ue.unit = &asker;
+        ue.own = 10.0f;
+        tt::CountryEval ce{};
+        ce.tag = MakeAllegiance(4, 0, 1);
+        tt::Consts install = kC;
+        install.rebels = install.pirates = install.natives = 0;
+        std::vector<tt::Rec> stale, live;
+        tt::Build(w, install, bucket.data(), 2, stale);
+        tt::Build(w, kC, bucket.data(), 2, live);
+        const int game = tt::ReferenceUnit(w, kC, bucket.data(), 2, 9, ue);
+        assert(game > 0);
+        assert(tt::QueryUnit(w, install, stale.data(), stale.size(), 9, ue) == 0);
+        assert(tt::QueryUnit(w, kC, live.data(), live.size(), 9, ue) == game);
+        const int gameCountry = tt::ReferenceCountry(w, kC, bucket.data(), 2, 9, ce);
+        assert(gameCountry > 0);
+        assert(tt::QueryCountry(w, install, stale.data(), stale.size(), 9, ce) == 0);
+        assert(tt::QueryCountry(w, kC, live.data(), live.size(), 9, ce) == gameCountry);
+    }
     std::printf("threat_table: %ld memo queries equal the reference (%ld from the memo)\n", memoQueries, memoHits);
     std::printf("threat_table: %ld unit and %ld country queries equal the reference (%ld non-zero)\n", unitQueries,
                 countryQueries, nonzero);

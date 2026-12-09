@@ -19,6 +19,8 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 extern "C" {
 // requests = calls inside a stage on the game's map, hits = calls answered from the table, misses = buckets copied,
@@ -52,6 +54,11 @@ const void* g_strengthFactor = nullptr;                // 0x177DF0, the caching 
 const unsigned char* g_map = nullptr;                  // the threat map 0x242BA00
 const unsigned char* const* g_countries = nullptr;     // the country database's instance pointer
 tt::Consts g_c{};
+// The special country indexes are written when the country database loads (0x281E60), after the plugin installs,
+// so the stage hook reads them again before each stage; the float constants are read-only data.
+const int* g_rebels = nullptr;
+const int* g_pirates = nullptr;
+const int* g_natives = nullptr;
 bool g_verifyOnly = false;
 std::wstring* g_dir = nullptr;
 constexpr LONG64 kCheckEvery = 1024;
@@ -183,6 +190,9 @@ void JobDetour(void* list, void* arg) {
             }
         }
         if (count != 0 && count <= g_bucketCount) {
+            g_c.rebels = *g_rebels;  // no worker runs between stages; the release below publishes them
+            g_c.pirates = *g_pirates;
+            g_c.natives = *g_natives;
             g_bucketsNow.store(count, std::memory_order_relaxed);
             g_generation.fetch_add(1, std::memory_order_relaxed);
             InterlockedIncrement64(&g_stages);
@@ -229,6 +239,267 @@ bool CheckDue() noexcept {
     return g_verifyOnly || InterlockedIncrement64(&g_calls) % kCheckEvery == 0;
 }
 
+// verify's diagnosis. Every answer is also worked out without the memo (the copy's walk) and from the live bucket
+// (the reference loop), and a difference is put in one class: memo (only the memo's answer differs), copy (the
+// copy's walk differs, the live loop does not), walk (the live loop differs too) or other. For a memo difference the
+// reads of the walk that filled the memo are compared with the fresh walk's (the first read that differs names the
+// input that changed); for a copy difference the kept entries are compared with a fresh copy. The first kMaxDiffs
+// differences go to threat_table_diffs.tsv.
+enum DiffClass { kMemo, kCopy, kWalk, kOther, kClasses };
+constexpr std::size_t kMaxDiffs = 400;
+volatile LONG64 g_diff[2][kClasses] = {};       // [unit, country][class]
+volatile LONG64 g_copyWrong[2] = {}, g_liveWrong[2] = {};  // the copy's walk, the live loop differ from the game
+volatile LONG64 g_memoRead[2][8] = {};          // memo differences by the kind of the first read that differs
+volatile LONG64 g_copyField[2][6] = {};         // copy differences by the field that differs
+SRWLOCK g_diffLock = SRWLOCK_INIT;
+std::vector<std::string>* g_diffLines = nullptr;
+
+struct Stored {
+    std::vector<tt::Read> log;
+    void* asker = nullptr;
+    float own = 0.0f;
+    std::uint64_t call = 0;   // the thread's call ordinal when stored
+    std::uint32_t reuses = 0;
+};
+struct ThreadDiag {
+    std::uint64_t gen = 0, cgen = 0, calls = 0;
+    std::unordered_map<std::uint64_t, Stored> unit, country;
+    std::vector<tt::Read> walk, fresh;
+};
+thread_local ThreadDiag t_diag;
+
+struct DiffNote {
+    int which = 0;          // 0 unit, 1 country
+    DiffClass cls = kOther;
+    bool hit = false;
+    std::size_t bucket = 0;
+    int delta = 0, trust = 0, side = 0;
+    void* asker = nullptr;
+    float own = 0.0f;
+    int game = 0, answer = 0, copy = 0, live = 0;
+    const Stored* stored = nullptr;
+    std::ptrdiff_t at = -1;  // the read or entry that differs
+    const tt::Read* was = nullptr;
+    const tt::Read* now = nullptr;
+    int field = 0;
+    std::size_t kept = 0, fresh = 0;
+};
+
+void NoteDiff(const DiffNote& d) {
+    InterlockedIncrement64(&g_diff[d.which][d.cls]);
+    if (d.cls == kMemo && d.was != nullptr) InterlockedIncrement64(&g_memoRead[d.which][d.was->kind & 7]);
+    if (d.cls == kMemo && d.was == nullptr && d.now != nullptr) InterlockedIncrement64(&g_memoRead[d.which][d.now->kind & 7]);
+    if (d.cls == kCopy) InterlockedIncrement64(&g_copyField[d.which][d.field % 6]);
+    if (g_diffLines == nullptr) return;
+    std::ostringstream o;
+    static const char* const kClass[] = {"memo", "copy", "walk", "other"};
+    o << EU4SB_ThreatTableStats.requests << "\t" << g_stages << "\t" << GetCurrentThreadId() << "\t" << t_diag.calls << "\t"
+      << (d.which == 0 ? "unit" : "country") << "\t" << kClass[d.cls] << "\t" << (d.hit ? 1 : 0) << "\t" << d.side << "\t"
+      << d.bucket << "\t" << d.delta << "\t" << d.trust << "\t" << d.asker << "\t" << d.own << "\t" << d.game << "\t"
+      << d.answer << "\t" << d.copy << "\t" << d.live << "\t";
+    if (d.stored != nullptr)
+        o << d.stored->asker << "\t" << d.stored->own << "\t" << (t_diag.calls - d.stored->call) << "\t" << d.stored->reuses;
+    else
+        o << "\t\t\t";
+    o << "\t" << d.at << "\t";
+    if (d.was != nullptr) o << int(d.was->kind) << ":" << reinterpret_cast<void*>(d.was->arg) << "=" << d.was->value;
+    o << "\t";
+    if (d.now != nullptr) o << int(d.now->kind) << ":" << reinterpret_cast<void*>(d.now->arg) << "=" << d.now->value;
+    o << "\t" << d.field << "\t" << d.kept << "\t" << d.fresh;
+    AcquireSRWLockExclusive(&g_diffLock);
+    try {
+        if (g_diffLines->size() < kMaxDiffs) g_diffLines->push_back(o.str());
+    } catch (...) {
+    }
+    ReleaseSRWLockExclusive(&g_diffLock);
+}
+
+// After a difference that the copy's walk shares and the live loop does not: the kept entries against a fresh copy.
+void CopyDetail(World& w, const Bucket& b, const std::int64_t* bucket, DiffNote& d) {
+    std::vector<tt::Rec> fresh;
+    try {
+        const auto* entries = reinterpret_cast<const tt::Entry*>(bucket[0]);
+        tt::Build(w, g_c, entries, static_cast<std::int32_t>((bucket[1] - bucket[0]) >> 4), fresh);
+    } catch (...) {
+        return;
+    }
+    d.at = tt::FirstRecDiff(b.recs, fresh, d.field);
+    d.kept = b.recs.size();
+    d.fresh = fresh.size();
+}
+
+int DiagnoseUnit(World& w, const Bucket& b, std::size_t index, std::int64_t* bucket, int delta, std::int64_t stamps,
+                 std::int64_t* eval, int* out) {
+    const auto& ev = *reinterpret_cast<const tt::UnitEval*>(eval);
+    const tt::Allegiance qa{w.Allegiance(ev.unit)};
+    ThreadDiag& t = t_diag;
+    ++t.calls;
+    int value = 0;
+    bool hit = false;
+    const Stored* stored = nullptr;
+    const std::uint64_t key = tt::Memo<tt::UnitSums, 12>::Key(index, delta, ev.trust);
+    if (Caching(ev.strength)) {
+        ThreadMemo& m = t_memo;
+        const std::uint64_t gen = g_generation.load(std::memory_order_relaxed);
+        if (m.gen != gen || m.evaluator != ev.strength || m.side != qa.tag()) {
+            m.unit.Reset();
+            t.unit.clear();
+            m.gen = gen;
+            m.evaluator = ev.strength;
+            m.side = qa.tag();
+        }
+        t.walk.clear();
+        tt::Recording<World> rw(w, t.walk);
+        bool put = false;
+        value = tt::MemoUnit(rw, g_c, m.unit, index, b.recs.data(), b.recs.size(), delta, ev, qa, hit, &put);
+        if (hit) {
+            InterlockedIncrement64(&g_memoHits);
+            auto it = t.unit.find(key);
+            if (it != t.unit.end()) stored = &it->second;
+        }
+        if (put) {
+            Stored& s = t.unit[key];
+            s.log.swap(t.walk);
+            s.asker = ev.unit;
+            s.own = ev.own;
+            s.call = t.calls;
+            s.reuses = 0;
+        }
+    } else {
+        tt::UnitSums s;
+        tt::WalkUnit(w, g_c, b.recs.data(), b.recs.size(), delta, ev, qa, s);
+        value = tt::FinishUnit(g_c, s, ev.own);
+    }
+    g_unitNext(out, bucket, delta, stamps, eval);
+    const int game = *out;
+    t.fresh.clear();
+    tt::Recording<World> rf(w, t.fresh);
+    tt::UnitSums s2;
+    tt::WalkUnit(rf, g_c, b.recs.data(), b.recs.size(), delta, ev, qa, s2);
+    const int copy = tt::FinishUnit(g_c, s2, ev.own);
+    const auto* entries = reinterpret_cast<const tt::Entry*>(bucket[0]);
+    const int live = tt::ReferenceUnit(w, g_c, entries, static_cast<std::int32_t>((bucket[1] - bucket[0]) >> 4), delta, ev);
+    if (copy != game) InterlockedIncrement64(&g_copyWrong[0]);
+    if (live != game) InterlockedIncrement64(&g_liveWrong[0]);
+    if (value != game) {
+        DiffNote d;
+        d.which = 0;
+        d.hit = hit;
+        d.bucket = index;
+        d.delta = delta;
+        d.trust = ev.trust;
+        d.side = qa.tag();
+        d.asker = ev.unit;
+        d.own = ev.own;
+        d.game = game;
+        d.answer = value;
+        d.copy = copy;
+        d.live = live;
+        d.stored = stored;
+        if (live != game) {
+            d.cls = kWalk;
+        } else if (copy != game) {
+            d.cls = kCopy;
+            CopyDetail(w, b, bucket, d);
+        } else if (hit) {
+            d.cls = kMemo;
+            if (stored != nullptr) {
+                d.at = tt::FirstDiff(stored->log, t.fresh);
+                if (d.at >= 0 && static_cast<std::size_t>(d.at) < stored->log.size()) d.was = &stored->log[d.at];
+                if (d.at >= 0 && static_cast<std::size_t>(d.at) < t.fresh.size()) d.now = &t.fresh[d.at];
+            }
+        } else {
+            d.cls = kOther;
+        }
+        NoteDiff(d);
+    }
+    InterlockedIncrement64(&EU4SB_ThreatTableStats.verifications);
+    if (value != game) InterlockedIncrement64(&EU4SB_ThreatTableStats.mismatches);
+    if (stored != nullptr) ++const_cast<Stored*>(stored)->reuses;
+    return game;
+}
+
+int DiagnoseCountry(World& w, const Bucket& b, std::size_t index, std::int64_t* bucket, int delta, std::int64_t stamps,
+                    std::int64_t* eval, int* out) {
+    const auto& ev = *reinterpret_cast<const tt::CountryEval*>(eval);
+    ThreadDiag& t = t_diag;
+    ++t.calls;
+    int value = 0;
+    bool hit = false;
+    const Stored* stored = nullptr;
+    const std::uint64_t key = tt::Memo<int, 12>::Key(index, delta, ev.trust);
+    const std::int64_t side = tt::Allegiance{ev.tag}.tag();
+    if (Caching(ev.strength)) {
+        ThreadMemo& m = t_memo;
+        const std::uint64_t gen = g_generation.load(std::memory_order_relaxed);
+        if (m.cgen != gen || m.cevaluator != ev.strength || m.cside != side) {
+            m.country.Reset();
+            t.country.clear();
+            m.cgen = gen;
+            m.cevaluator = ev.strength;
+            m.cside = side;
+        }
+        t.walk.clear();
+        tt::Recording<World> rw(w, t.walk);
+        value = tt::MemoCountry(rw, g_c, m.country, index, b.recs.data(), b.recs.size(), delta, ev, hit);
+        if (hit) {
+            InterlockedIncrement64(&g_memoHits);
+            auto it = t.country.find(key);
+            if (it != t.country.end()) stored = &it->second;
+        } else {
+            Stored& s = t.country[key];
+            s.log.swap(t.walk);
+            s.call = t.calls;
+            s.reuses = 0;
+        }
+    } else {
+        value = tt::QueryCountry(w, g_c, b.recs.data(), b.recs.size(), delta, ev);
+    }
+    g_countryNext(out, bucket, delta, stamps, eval);
+    const int game = *out;
+    t.fresh.clear();
+    tt::Recording<World> rf(w, t.fresh);
+    const int copy = tt::QueryCountry(rf, g_c, b.recs.data(), b.recs.size(), delta, ev);
+    const auto* entries = reinterpret_cast<const tt::Entry*>(bucket[0]);
+    const int live = tt::ReferenceCountry(w, g_c, entries, static_cast<std::int32_t>((bucket[1] - bucket[0]) >> 4), delta, ev);
+    if (copy != game) InterlockedIncrement64(&g_copyWrong[1]);
+    if (live != game) InterlockedIncrement64(&g_liveWrong[1]);
+    if (value != game) {
+        DiffNote d;
+        d.which = 1;
+        d.hit = hit;
+        d.bucket = index;
+        d.delta = delta;
+        d.trust = ev.trust;
+        d.side = static_cast<int>(side);
+        d.game = game;
+        d.answer = value;
+        d.copy = copy;
+        d.live = live;
+        d.stored = stored;
+        if (live != game) {
+            d.cls = kWalk;
+        } else if (copy != game) {
+            d.cls = kCopy;
+            CopyDetail(w, b, bucket, d);
+        } else if (hit) {
+            d.cls = kMemo;
+            if (stored != nullptr) {
+                d.at = tt::FirstDiff(stored->log, t.fresh);
+                if (d.at >= 0 && static_cast<std::size_t>(d.at) < stored->log.size()) d.was = &stored->log[d.at];
+                if (d.at >= 0 && static_cast<std::size_t>(d.at) < t.fresh.size()) d.now = &t.fresh[d.at];
+            }
+        } else {
+            d.cls = kOther;
+        }
+        NoteDiff(d);
+    }
+    InterlockedIncrement64(&EU4SB_ThreatTableStats.verifications);
+    if (value != game) InterlockedIncrement64(&EU4SB_ThreatTableStats.mismatches);
+    if (stored != nullptr) ++const_cast<Stored*>(stored)->reuses;
+    return game;
+}
+
 void Differ(const char* which) {
     InterlockedIncrement64(&EU4SB_ThreatTableStats.mismatches);
     if (!g_verifyOnly && InterlockedExchange(&EU4SB_ThreatTableStats.cacheDisabled, 1) == 0)
@@ -245,6 +516,10 @@ int* UnitDetour(int* out, std::int64_t* bucket, int delta, std::int64_t stamps, 
     InterlockedIncrement64(&EU4SB_ThreatTableStats.requests);
     InterlockedIncrement64(&g_unitCalls);
     World w;
+    if (g_verifyOnly) {
+        DiagnoseUnit(w, *b, index, bucket, delta, stamps, eval, out);
+        return out;
+    }
     const auto& ev = *reinterpret_cast<const tt::UnitEval*>(eval);
     const tt::Allegiance qa{w.Allegiance(ev.unit)};
     int value = 0;
@@ -286,6 +561,10 @@ int* CountryDetour(int* out, std::int64_t* bucket, int delta, std::int64_t stamp
     InterlockedIncrement64(&EU4SB_ThreatTableStats.requests);
     InterlockedIncrement64(&g_countryCalls);
     World w;
+    if (g_verifyOnly) {
+        DiagnoseCountry(w, *b, index, bucket, delta, stamps, eval, out);
+        return out;
+    }
     const auto& ev = *reinterpret_cast<const tt::CountryEval*>(eval);
     int value = 0;
     if (Caching(ev.strength)) {
@@ -324,6 +603,28 @@ void WriteFile() {
             << g_countryCalls << "\t" << s.hits << "\t" << g_memoHits << "\t" << s.misses << "\t" << g_entries << "\t" << s.skips << "\t"
             << s.verifications << "\t" << s.mismatches << "\t" << s.cacheDisabled << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\threat_table.tsv", out.str());
+        if (!g_verifyOnly) return;
+        // verify's diagnosis (DiagnoseUnit): differences by class, the copy's walk and the live loop against the
+        // game, the first read a memo difference changes (1 country, 2 allegiance, 3 enemy, 4 relation, 5 trust,
+        // 6 strength) and the field a copy difference changes (1 unit, 2 date, 3 powers, 4 allegiance, 5 count).
+        std::ostringstream d;
+        d << "query\tmemo\tcopy\twalk\tother\tcopy_walk_wrong\tlive_loop_wrong\tmemo_read_1..6\tcopy_field_1..5\n";
+        for (int q = 0; q < 2; ++q) {
+            d << (q == 0 ? "unit" : "country");
+            for (int c = 0; c < kClasses; ++c) d << "\t" << g_diff[q][c];
+            d << "\t" << g_copyWrong[q] << "\t" << g_liveWrong[q] << "\t";
+            for (int k = 1; k <= 6; ++k) d << (k > 1 ? "," : "") << g_memoRead[q][k];
+            d << "\t";
+            for (int k = 1; k <= 5; ++k) d << (k > 1 ? "," : "") << g_copyField[q][k];
+            d << "\n";
+        }
+        d << "\nrequest\tstage\tthread\tthread_call\tquery\tclass\tmemo_hit\tside\tbucket\tdelta\ttrust\tasker\town\tgame\t"
+             "answer\tcopy_walk\tlive_loop\tstored_by\tstored_own\tcalls_since_stored\treuses_before\tat\twas\tnow\tfield\t"
+             "kept\tfresh\n";
+        AcquireSRWLockShared(&g_diffLock);
+        for (const auto& line : *g_diffLines) d << line << "\n";
+        ReleaseSRWLockShared(&g_diffLock);
+        sb::ReplaceFileWith(*g_dir + L"\\threat_table_diffs.tsv", d.str());
     } catch (...) {
     }
 }
@@ -349,6 +650,7 @@ bool InstallThreatTable(anvil::Host& host, Mode mode) {
     g_verifyOnly = mode == Mode::Verify;
     try {
         g_dir = new std::wstring(host.data_dir().wstring());
+        if (g_verifyOnly) g_diffLines = new std::vector<std::string>();
     } catch (...) {
         return false;
     }
@@ -359,9 +661,9 @@ bool InstallThreatTable(anvil::Host& host, Mode mode) {
     g_c.strength = *host.data(sym::threat_strength);
     g_c.country = *host.data(sym::threat_country_scale);
     g_c.result = *host.data(sym::threat_result);
-    g_c.rebels = *host.data(sym::threat_rebels);
-    g_c.pirates = *host.data(sym::threat_pirates);
-    g_c.natives = *host.data(sym::threat_natives);
+    g_rebels = host.data(sym::threat_rebels);
+    g_pirates = host.data(sym::threat_pirates);
+    g_natives = host.data(sym::threat_natives);
     g_countries = host.data(sym::threat_countries);
     g_map = host.data(sym::threat_map);
     g_lookup = host.function(sym::unit_lookup);

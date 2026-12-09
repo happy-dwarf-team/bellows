@@ -2440,6 +2440,17 @@ stage, with another map, or with a bucket index out of range goes to the game.
 `threat_table.tsv` every 5 s: stages, queries per function, answered, answered from the memo, buckets copied, entries kept, game calls,
 checks and differences.
 
+**Constants.** The float constants are read-only data, read once at install. The rebel, pirate and native country
+indexes (`0x233D8A4`, `0x233D8D8`, `0x233D8DC`) are not: they are zero until the country database loads (`0x281E60`
+is their only writer), after the plugin installs, so the module reads them again before each stage. The
+differences of the first two `"verify"` runs on Russia 1719 (20,512 in 12,234,221 queries, and 15,829 in 12,491,494,
+every logged one an answer of 0 where the game's was higher) came from reading them at install.
+
+**Diagnosis.** In `"verify"` each query is also answered by a fresh walk of the copy and by a walk of the live bucket,
+and a difference is put in one class: the memo (the stored answer's reads differ from a fresh walk's, first differing
+read named), the copy (a fresh copy differs, first differing entry and field named), the walk (the live walk differs
+from the game's) or other. `threat_table_diffs.tsv` has the counts per class and the first 400 differences.
+
 RESULTS_PLACEHOLDER
 
 Off in every profile. Missing before it can join one: Default's three sets (the base game, Anbennar, Ante Bellum),

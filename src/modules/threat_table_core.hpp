@@ -315,14 +315,18 @@ private:
 // 0x1998F0 through the asking side's memo (the caller resets it when the side, the evaluator or the stage changes).
 template <class World, int Bits>
 int MemoUnit(World& w, const Consts& c, Memo<UnitSums, Bits>& m, std::size_t bucket, const Rec* recs,
-             std::size_t count, int delta, const UnitEval& ev, Allegiance qa, bool& hit) {
+             std::size_t count, int delta, const UnitEval& ev, Allegiance qa, bool& hit, bool* stored = nullptr) {
     const std::uint64_t key = Memo<UnitSums, Bits>::Key(bucket, delta, ev.trust);
     const UnitSums* kept = m.Find(key);
     hit = kept != nullptr && !kept->Has(ev.unit);
+    if (stored != nullptr) *stored = false;
     if (hit) return FinishUnit(c, *kept, ev.own);
     UnitSums s;
     WalkUnit(w, c, recs, count, delta, ev, qa, s);
-    if (s.Storable()) m.Put(key, s);
+    if (s.Storable()) {
+        m.Put(key, s);
+        if (stored != nullptr) *stored = true;
+    }
     return FinishUnit(c, s, ev.own);
 }
 
@@ -337,6 +341,84 @@ int MemoCountry(World& w, const Consts& c, Memo<int, Bits>& m, std::size_t bucke
     const int value = QueryCountry(w, c, recs, count, delta, ev);
     m.Put(key, value);
     return value;
+}
+
+// verify's diagnosis of a difference: a World that logs, in call order, every answer of the game a walk reads, so
+// two walks of the same key can be compared read by read (FirstDiff).
+enum ReadKind : std::uint8_t { kReadCountry = 1, kReadAllegiance, kReadEnemy, kReadRelation, kReadTrust, kReadStrength };
+struct Read {
+    std::uint8_t kind;
+    std::int64_t arg;    // the tag, or the unit or country pointer
+    std::int64_t value;
+    bool operator==(const Read& o) const noexcept { return kind == o.kind && arg == o.arg && value == o.value; }
+};
+
+template <class World>
+class Recording {
+public:
+    Recording(World& w, std::vector<Read>& log) : w_(w), log_(log) {}
+    bool StampValid(const Entry& e) const { return w_.StampValid(e); }
+    void* Unit(const Entry& e) const { return w_.Unit(e); }
+    int OwnerTag(const void* unit) const { return w_.OwnerTag(unit); }
+    bool KnownAllegiance(const void* unit, std::uint64_t& out) const { return w_.KnownAllegiance(unit, out); }
+    int CountryTag(const void* country) const { return w_.CountryTag(country); }
+    void* Country(int tag) {
+        void* c = w_.Country(tag);
+        Log(kReadCountry, tag, reinterpret_cast<std::int64_t>(c));
+        return c;
+    }
+    std::uint64_t Allegiance(void* unit) {
+        const std::uint64_t a = w_.Allegiance(unit);
+        Log(kReadAllegiance, reinterpret_cast<std::int64_t>(unit), static_cast<std::int64_t>(a));
+        return a;
+    }
+    bool Enemy(const void* country, int tag) {
+        const bool e = w_.Enemy(country, tag);
+        Log(kReadEnemy, tag, e ? 1 : 0);
+        return e;
+    }
+    int Relation(const void* country, int tag) {
+        const int r = w_.Relation(country, tag);
+        Log(kReadRelation, tag, r);
+        return r;
+    }
+    bool Trust(void* country, void* other) {
+        const bool t = w_.Trust(country, other);
+        Log(kReadTrust, reinterpret_cast<std::int64_t>(other), t ? 1 : 0);
+        return t;
+    }
+    std::int64_t Strength(void* evaluator, void* unit) {
+        const std::int64_t s = w_.Strength(evaluator, unit);
+        Log(kReadStrength, reinterpret_cast<std::int64_t>(unit), s);
+        return s;
+    }
+
+private:
+    void Log(ReadKind k, std::int64_t arg, std::int64_t value) { log_.push_back(Read{k, arg, value}); }
+    World& w_;
+    std::vector<Read>& log_;
+};
+
+// The first read at which two logs differ (a shorter log differs at its end), or -1 when they are equal.
+inline std::ptrdiff_t FirstDiff(const std::vector<Read>& a, const std::vector<Read>& b) noexcept {
+    const std::size_t n = a.size() < b.size() ? a.size() : b.size();
+    for (std::size_t i = 0; i < n; ++i)
+        if (!(a[i] == b[i])) return static_cast<std::ptrdiff_t>(i);
+    return a.size() == b.size() ? -1 : static_cast<std::ptrdiff_t>(n);
+}
+
+// The first kept entry that differs between two copies of a bucket (a shorter copy differs at its end), or -1.
+// `field` names what differs: 1 unit, 2 date, 3 powers, 4 allegiance, 5 count.
+inline std::ptrdiff_t FirstRecDiff(const std::vector<Rec>& a, const std::vector<Rec>& b, int& field) noexcept {
+    const std::size_t n = a.size() < b.size() ? a.size() : b.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        field = a[i].unit != b[i].unit ? 1 : a[i].date != b[i].date ? 2
+                : (std::memcmp(&a[i].p0, &b[i].p0, sizeof(float)) != 0 || std::memcmp(&a[i].p1, &b[i].p1, sizeof(float)) != 0) ? 3
+                : (a[i].live != b[i].live || a[i].alleg != b[i].alleg) ? 4 : 0;
+        if (field != 0) return static_cast<std::ptrdiff_t>(i);
+    }
+    field = a.size() == b.size() ? 0 : 5;
+    return field == 0 ? -1 : static_cast<std::ptrdiff_t>(n);
 }
 
 // The game's loops as the disassembly reads, entry by entry with every lookup, for the tests' comparisons.
