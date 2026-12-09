@@ -71,7 +71,10 @@ jobs:
           restore-keys: sccache-${{ runner.os }}-
 
       # The sources FetchContent downloads and their sub-builds, keyed on the CMake
-      # files that pin them: Configure then skips the clones and downloads.
+      # files that pin them: Configure then skips the clones and downloads. Most
+      # pull requests change a CMakeLists.txt (a new module's sources), so the last
+      # cache is restored when the key misses: FetchContent fetches again only what
+      # its pins changed.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: ${{ inputs.ref == '' }}
         with:
@@ -79,6 +82,7 @@ jobs:
             build/_deps/*-src
             build/_deps/*-subbuild
           key: fetchcontent-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
+          restore-keys: fetchcontent-${{ runner.os }}-
 
       - name: Configure
         shell: pwsh
@@ -96,8 +100,10 @@ jobs:
           cmake --build build --config Release
           sccache --show-stats
 
+      # In parallel, one test per core: each test keeps its files in a folder named
+      # after its process ID. One after another they took 40 s.
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure --parallel $env:NUMBER_OF_PROCESSORS
 
       # plugin.toml, symbols.toml and settings.toml against Anvil's schemas, every
       # text of them in all eight files of plugin/translations/ (--complete-translations),
