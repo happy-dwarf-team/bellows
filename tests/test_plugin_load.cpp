@@ -265,7 +265,7 @@ AnvilResult SubscribeSetting(AnvilPlugin*, AnvilSetting, AnvilSettingCallback, v
 // --- the stand-in module() of Anvil 1.22 and later ----------------------------
 std::vector<std::string> g_moduleCalls;
 std::set<std::string> g_manifestModules;  // the ids of plugin.toml's [[modules]], as Anvil knows them
-unsigned char g_moduleHandles[64] = {};  // a distinct address per module; the stand-in calls ignore `self`
+unsigned char g_moduleHandles[128] = {};  // a distinct address per module (Anvil allows 128); the calls ignore `self`
 
 // The `id` of each [[modules]] table of the built plugin's plugin.toml, in its order.
 std::vector<std::string> ManifestModuleList(const fs::path& manifest) {
