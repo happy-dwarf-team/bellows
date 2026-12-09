@@ -112,8 +112,9 @@ An off module merges off, and the body and its section in
 Each module gets its own answer: an arm with several new modules on shows
 progress and decides nothing. Whether the modules add up to a slowdown is a
 question for the release: its Default against the last release's, in separate
-processes with every module on from the start, at most 2 % slower anywhere in the
-interval. When it is slower, switch the new modules off by halves to find which.
+processes with every module on from the start and without `-seed`, at most 2 %
+slower anywhere in the interval. When it is slower, switch the new modules off by
+halves to find which.
 
 **Saves for `default`.** Default has to hold for any mod, so its evidence covers
 at least three sets: the base game, Anbennar and Ante Bellum. Conditions 1 and 3
@@ -128,12 +129,24 @@ four valid runs per arm. The difference is X's median against B's median, in %
 of B's median, with a 90 % bootstrap interval. Faster: the whole interval is
 below 0. Not slower: the interval's upper end is at most +2 %. A whole-tick
 interval entirely above +2 % rejects the module. Anything else is
-inconclusive: add runs, and never call it "in the noise". Every run loads the
-same save, with the AI's ties broken by a fixed rule, and records the random
-draw count at its end; a run whose count differs from the others of its series
-played another game and is left out. A profile whose
+inconclusive: add runs, and never call it "in the noise". A profile whose
 condition 1 or 3 is still not shown after the added runs stays off, and the body
 says which measurement is missing.
+
+**The seed.** Every run of a module's series loads the same save with the same
+`-seed`, with the AI's ties broken by a fixed rule, and records the random draw
+count at its end. So both arms play the same game, and the count shows it: a run
+whose count differs from the others of its series is left out, and on a save where
+the runs without the module agree, it is a sign that the module changes the game.
+The price is that `-seed` runs the AI's daily work on one thread: such a series
+does not see what a module costs or gains through the AI's threads. Hence:
+
+- A module that acts on the threaded AI work has conditions 2 and 3 measured
+  without `-seed`, after a series without `-seed` on that save that switches
+  nothing.
+- Without `-seed` the counts differ by design, and Meiou and Taxes 3.0 games
+  differ even with it. Those runs stay in, and the result says so; a Meiou and
+  Taxes run more than 0.1 % from its series' median count is still left out.
 
 The evidence, with n per arm and each interval, is in the pull request's body
 and in a row of [docs/measurements.md](docs/measurements.md). A profile that is
