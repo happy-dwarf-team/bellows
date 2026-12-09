@@ -144,8 +144,10 @@ int main() {
     defaultValues.insert("save_compress_threads");
     // Default also runs the parallel loops on Bellows' pool (series on the base game, Ante Bellum and Anbennar);
     // M&T 3.0 leaves it out until a series there. cannon_merge too: its target was not shown faster on M&T.
+    // Default also answers the monthly favor update from favors_scan's list of live countries (a series on the
+    // loop's own time on Anbennar, a guard on the tick's work on three saves; none on M&T 3.0 yet).
     // unit_name_index: Default only (its card proposes no other profile).
-    expect("default", nullptr, with({"parfor_pool", "cannon_merge", "unit_name_index"}), defaultValues);
+    expect("default", nullptr, with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan"}), defaultValues);
     // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
     std::set<std::string> mt3Values = defaultValues;
     mt3Values.insert("province_flag_test");
