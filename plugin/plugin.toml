@@ -482,6 +482,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "stage_units"
+name = "Army AI unit scans"
+description = "Prototype: the AI's army code keeps each unit's strength and skips provinces without armies. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "save_compress"
 name = "Save compression"
 description = "Compresses saves faster. The file is the game's, byte for byte, unless you choose several threads."
