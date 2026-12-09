@@ -78,6 +78,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"favors_scan report", sb::ReportFavorsScan},
         {"trade_power_skip report", sb::ReportTradePowerSkip},
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
+        {"unit_name_index report", sb::ReportUnitNameIndex},
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
         {"cannon_merge report", sb::ReportCannonMerge},
@@ -237,6 +238,8 @@ struct Bellows : anvil::Plugin {
             Feature("building_modifier_share", sb::InstallBuildingModifierShare, &cfg::building_modifier_share_check),
             // prototype, off by default: replaces eu4.exe's import of SetThreadAffinityMask (one call, 0x14C2DB4).
             Feature("main_affinity", sb::InstallMainAffinity, &cfg::main_affinity_check),
+            // prototype, off by default: a hook of 0x2CE9D0 and its two unit walks replaced.
+            Feature("unit_name_index", sb::InstallUnitNameIndex, &cfg::unit_name_index_check),
             // prototype, off by default: hooks of 0x9F9500 and 0x327DC0, redirects of the calls at 0x60C5B8 and
             // 0x60C5CD.
             Feature("modifier_add_calc_once", sb::InstallModifierAddCalcOnce, &cfg::modifier_add_calc_once_check),

@@ -418,6 +418,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "unit_name_index"
+name = "Unit name index"
+description = "Prototype: checks a new unit's name against a set of the country's unit names, not every unit. Same names."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "modifier_add_calc_once"
 name = "Single add recalculation"
 description = "Prototype: leaves out a province modifier recalculation that repeats the one just done. Same values."
