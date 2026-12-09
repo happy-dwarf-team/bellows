@@ -42,6 +42,7 @@ inline constexpr const char* kModeSlots[] = {
     "cannon_merge",
     "save_wake",
     "unit_name_index",
+    "rebel_pick_memo",
     "transfer_read",
     // A new module goes here, at the end.
 };
