@@ -164,12 +164,12 @@ int main() {
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
     // trigger_switch pulse, its province modifier recalculations, its government names and its country modifier
     // resets (modifier_reset_in_place: series on M&T 1512; on Anbennar it stayed inconclusive, so not in Default).
-    // save_wake and save_checksum as in Default (save_checksum: autosave and load faster on M&T 1512).
+    // save_wake as in Default; save_checksum not: its whole tick stayed inconclusive on M&T 1512.
     // unit_name_index is in Default and, after its own M&T 1570 series, in M&T 3.0 too.
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
                  "govname_select", "building_modifier_share", "modifier_reset_in_place", "save_wake",
-                 "save_checksum", "unit_name_index"}),
+                 "unit_name_index"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
