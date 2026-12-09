@@ -209,7 +209,8 @@ bool InstallArmySearchMemo(anvil::Host& host, Mode mode) {
     } catch (...) {
         Log(ANVIL_LOG_WARNING, "army_search_memo: the naval-base distance loop stays the game's (its hooks were refused)");
     }
-    // The fort test's route walk without the route's copy (route_walk.cpp) shares the switch and the check too.
+    // The fort test's route walk without the route's copy (route_walk.cpp, a prototype, off unless army_route_walk
+    // is on) shares the switch and the check.
     try {
         InstallRouteWalk(host, mode);
     } catch (...) {

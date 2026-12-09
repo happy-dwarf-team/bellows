@@ -897,6 +897,8 @@ int main(int argc, char** argv) {
         assert(!Live("hook_function " + std::to_string(SYM_MODIFIER_VALUE)));
         // The border distance pass is a prototype behind border_distance_pairs, off as well.
         assert(!Live("hook_function " + std::to_string(SYM_BORDER_DISTANCE_UPDATE)));
+        // The fort test's route walk is a prototype behind army_route_walk, off as well.
+        assert(!Live("mid_hook " + std::to_string(SYM_ROUTE_WALK)));
         assert(OwnedBy("swap_pointer " + std::to_string(SYM_ZIP_IO_READ_SLOT), "diagnostics"));
         for (auto s : {SYM_ARMY_SEARCH, SYM_SCORE_MOVE, SYM_MONTHLY_TICK, SYM_COUNTRY_MONTH, SYM_RANGE_MIN_DISTANCE}) {
             assert(OwnedBy("hook_function " + std::to_string(s), "diagnostics"));

@@ -8,7 +8,8 @@
 // again, rbx and the copy's slots are set as the block leaves them) and jumps to 0xD45482. A route longer than
 // route_walk_core.hpp's limit, or no route at all, is the game's block.
 //
-// It shares army_search_memo's switch. "verify" walks, lets the game run the block and compares r12 and r13 at
+// It is a prototype behind the setting army_route_walk (off by default: its series on the base game did not show
+// the whole tick not slower) and takes army_search_memo's mode. "verify" walks, lets the game run the block and compares r12 and r13 at
 // 0xD45482 (a second mid hook); "on" does that for every 1024th walk of a thread and goes back to the game's block
 // for good after a difference. A background thread writes the counters every 5 s to route_walk.tsv in the data
 // directory.
@@ -180,8 +181,13 @@ DWORD WINAPI WriterThread(void*) {
 
 namespace sb {
 
+// army_route_walk (off by default): set before the modules install.
+bool g_routeWalkWanted = false;
+
+void SetRouteWalk(bool on) { g_routeWalkWanted = on; }
+
 bool InstallRouteWalk(anvil::Host& host, Mode mode) {
-    if (mode == Mode::Off) return false;
+    if (mode == Mode::Off || !g_routeWalkWanted) return false;
     g_verifyOnly = mode == Mode::Verify;
     try {
         g_dir = new std::wstring(host.data_dir().wstring());

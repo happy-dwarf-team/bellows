@@ -979,8 +979,9 @@ the compared calls in both. Lab samples: the function is ~0.45% of the main
 thread in the base game (28 of 6,234, 19 of them on the `idiv`), none on
 Anbennar.
 
-**Route walk of the fort test (draft).** `army_search_memo`'s switch also
-replaces a block of `0xD45250` (`0xD4533A..0xD45482`), the part that runs when
+**Route walk of the fort test (prototype, off by default).** The setting
+`army_route_walk` (off in every profile) lets `army_search_memo`'s switch also
+replace a block of `0xD45250` (`0xD4533A..0xD45482`), the part that runs when
 its fourth argument is set. The block copies the army's route (a list of
 province ids at `army+0x100`) into a new list with `0x1BEBA0`, a node per id on
 the heap; puts the army's locked location (`army+0xE8`, its id at `+0x20`) in
@@ -1007,6 +1008,13 @@ r12 and r13 at `0xD45482` (a second mid hook; the walk's calls only read, so
 running them twice changes nothing); `"on"` does that for every 1024th walk of a
 thread and goes back to the game's block for good after a difference.
 `route_walk.tsv` has the counters.
+
+It stays off because its gain was not shown. On the base game (Russia 1719,
+94 days from 17 March, the AI stage in parallel) `"verify"` found 0 differences
+in 3.19 M walks, and a fixed-seed pair had the same draw count. The days per
+second, main against main plus the walk, interleaved, n = 9/8, gave an
+inconclusive interval of −2.91..+2.18 % (bellows#382). The copy it saves is a
+few heap nodes per call, below the spread of the whole tick.
 
 ### conquer_scan (simulation, prototype)
 
