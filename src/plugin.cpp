@@ -211,6 +211,9 @@ struct Bellows : anvil::Plugin {
             Feature("province_modifier_heap", sb::InstallProvinceModifierHeap, &cfg::province_modifier_heap_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
+            // prototype, off by default: redirects eleven calls of 0x1FD1A0 (0xD7C330, 0xD7C3B0, 0xD7C450, 0xD7CE90
+            // and seven variable effects) and hooks the entry of 0x417110; variable_read's own lookups go through it.
+            Feature("variable_index", sb::InstallVariableIndex, &cfg::variable_index_check),
             // prototype, off by default: redirects the calls of 0xD7C450 in 0x6636D0, 0x663C40, 0x6641B0 and
             // 0x664740.
             Feature("variable_op", sb::InstallVariableOp, &cfg::variable_op_check),
@@ -412,6 +415,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
+            sb::NoteVariableIndexSession();
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteTradePowerSkipSession();
