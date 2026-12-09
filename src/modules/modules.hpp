@@ -76,6 +76,8 @@ bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by 
 void ReportSameFederation();  // at exit: same_federation.tsv once more
 bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
 void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
+bool InstallArmyPowerMemo(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportArmyPowerMemo();  // at exit: army_power_memo.tsv once more
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default

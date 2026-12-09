@@ -60,12 +60,12 @@ struct RunResult {
 class Pool {
 public:
     // Starts `workers` threads (0 to kMaxWorkers). spinTicks: how long a worker spins after a job before it parks.
-    Pool(int workers, std::int64_t spinTicks) : spinTicks_(spinTicks) {
+    Pool(int workers, std::int64_t spinTicks, const wchar_t* name = L"bellows parfor_pool worker") : spinTicks_(spinTicks) {
         workers = std::clamp(workers, 0, kMaxWorkers);
         for (int i = 0; i < workers; ++i) {
             HANDLE h = CreateThread(nullptr, 0, &Pool::WorkerMain, this, 0, nullptr);
             if (h == nullptr) break;
-            SetThreadDescription(h, L"bellows parfor_pool worker");
+            SetThreadDescription(h, name);
             threads_[count_++] = h;
         }
     }

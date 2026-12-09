@@ -600,6 +600,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.army_power_memo_check]
+type = "bool"
+default = false
+label = "Check: Army strength sums"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.building_modifier_share_check]
 type = "bool"
 default = false

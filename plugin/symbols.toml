@@ -5936,3 +5936,251 @@ size = 37
 rva = 0x5C3EF0
 sha256 = "E3F0EA78A9D29E47F2A07C3FD0EA5381189CE4BB6D90D017FD5024F9BD90A226"
 size = 37
+
+# --- army_power_memo (prototype, off by default) -----------------------------------------------
+# The country loop of the serial daily phase (0x75B0D0) asks every country's army strength sum (0x93C790). The
+# module computes the sums of the countries with units in parallel before the loop (0x75B1F3), keeps every input
+# word the sum reads, and answers a main-thread call while the live words equal the kept ones; 0x75B0D0's return
+# ends the day's sums. The functions the sum calls are pinned so that their reads stay the module's list.
+
+[symbol.army_power]
+memory = "code"
+signature = "int64_t* (void* cached, int64_t* out, uint8_t unused)"
+values.units_offset = { at = 0x28, size = 4, is = 0xD18 }
+values.army_slot = { at = 0x5B, size = 4, is = 0x80 }
+values.rented_slot = { at = 0x9F, size = 4, is = 0x90 }
+values.self_slot = { at = 0xB7, size = 1, is = 0x60 }
+values.tls_guard_offset = { at = 0xD7, size = 4, is = 0xC }
+values.tls_override_offset = { at = 0xEA, size = 4, is = 0x10 }
+values.rented_tag_offset = { at = 0x11F, size = 4, is = 0x220 }
+values.hired_offset = { at = 0x126, size = 4, is = 0x17A0 }
+values.hired_count_offset = { at = 0x12D, size = 4, is = 0x17AC }
+values.army_power_game_state = { at = 0x168, rip_relative = 0x16C, type = "const unsigned char* const" }
+values.date_offset = { at = 0x16F, size = 4, is = 0x1DD0 }
+values.hire_date_offset = { at = 0x1AD, size = 1, is = 0x20 }
+note = "a country's army strength sum (this = country + 0x28C0, [this] = the country): for each unit of the list at country + 0xD18 (node +0 unit, +0x10 next) that is an army (vtable +0x80), 0xD46800's strength; a rented army (vtable +0x90, which reads the flag at +0x227 unless the DLC flag is set and not disabled) is ramped by the days since its company's start date (+0x20) in the country's list at +0x17A0 (16-byte entries, count at +0x17AC, matched by the tag index at +0x224 of the unit that vtable +0x60 returns, the unit itself); the thread's DLC override byte is TLS block 0 + 0x10 after the guard at + 0xC (0x1A334C0 initialises it); the sum is kept at 0 or above. The whole function"
+
+[symbol.army_power.build."eu4-1.37.5-steam-win64"]
+rva = 0x93C790
+sha256 = "F21D9ACEAACAD7AC43DF61A04D89A705135CA779E855F9E58F8D75C4129B9442"
+size = 734
+
+[symbol.army_power.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x93B9C0
+sha256 = "2E0B949C80EF8BDBA4A9F86A07E9A736C89CAA870E4344A4C5EAFE679D49B0A5"
+size = 734
+
+[symbol.army_power.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x93B9C0
+sha256 = "2E0B949C80EF8BDBA4A9F86A07E9A736C89CAA870E4344A4C5EAFE679D49B0A5"
+size = 734
+
+[symbol.army_strength]
+memory = "code"
+signature = "int64_t* (void* unit, int64_t* out, void* province, uint8_t attachments, uint8_t morale, int32_t* pips)"
+values.owner_offset = { at = 0x2D, size = 4, is = 0xD0 }
+values.army_power_rebel_tag = { at = 0x45, rip_relative = 0x49, type = "const int" }
+values.army_power_countries = { at = 0x4C, rip_relative = 0x50, type = "const unsigned char* const" }
+values.rebel_offset = { at = 0x55, size = 4, is = 0x188 }
+values.countries_offset = { at = 0xBE, size = 4, is = 0x118 }
+values.regiments_offset = { at = 0x134, size = 1, is = 0x30 }
+values.regiments_end_offset = { at = 0x224, size = 1, is = 0x38 }
+values.regiment_strength_offset = { at = 0x290, size = 1, is = 0x28 }
+values.regiment_type_offset = { at = 0x2A4, size = 1, is = 0x20 }
+values.leader_offset = { at = 0x3F4, size = 4, is = 0xD8 }
+note = "one army's strength: the owner's country from the tag index at +0xD4 (the rebel faction's country when it is the rebel tag), 0xAE0F00 per regiment of the vector at +0x30..+0x38, the cavalry-ratio penalty (modifier 299 of the unit), the leader at +0xD8 (its pips go to an out-parameter 0x93C790 does not read); the whole function, pinned for army_power_memo's list of inputs, not hooked"
+
+[symbol.army_strength.build."eu4-1.37.5-steam-win64"]
+rva = 0xD46800
+sha256 = "31EEFCCD545D97F5362EE32466EBA706219B6C0CAA83C1417620FFC94A1F34F3"
+size = 1195
+
+[symbol.army_strength.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD44FB0
+sha256 = "89D981FBD269A0E23FF76A796357634C34D0D8B27ED0226225674388740A6EDF"
+size = 1195
+
+[symbol.army_strength.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD44FB0
+sha256 = "89D981FBD269A0E23FF76A796357634C34D0D8B27ED0226225674388740A6EDF"
+size = 1195
+
+[symbol.regiment_strength]
+memory = "code"
+values.max_morale_offset = { at = 0x27, size = 4, is = 0x9878 }
+values.drill_offset = { at = 0x171, size = 1, is = 0x30 }
+values.used_category_offset = { at = 0x24B, size = 1, is = 0x64 }
+note = "one regiment's strength from the owner's max morale (+0x9878), the regiment's strength, drill (+0x30) and used category (+0x64), its type's and category's power; the whole function, pinned for army_power_memo's list of inputs, not hooked"
+
+[symbol.regiment_strength.build."eu4-1.37.5-steam-win64"]
+rva = 0xAE0F00
+sha256 = "FEA64B9E558A1B55097DA22C9ADB77BC71EA7EDB07FB9580359E37513AE3B404"
+size = 740
+
+[symbol.regiment_strength.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xADF920
+sha256 = "A9D5EFF8989E24ACE08665600F8D4440D6CE49F34C587581C576DB6A9AEEC870"
+size = 740
+
+[symbol.regiment_strength.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xADF920
+sha256 = "A9D5EFF8989E24ACE08665600F8D4440D6CE49F34C587581C576DB6A9AEEC870"
+size = 740
+
+[symbol.regiment_uses_drill]
+memory = "code"
+values.category_offset = { at = 0x6E, size = 1, is = 0x60 }
+values.regiment_unit_offset = { at = 0xE5, size = 1, is = 0x40 }
+values.mercenary_offset = { at = 0xEE, size = 1, is = 0x48 }
+note = "whether a regiment uses drill: its vtable +0x60, the DLC test with the thread's override byte, its category (+0x60) and its unit's (+0x40) mercenary company (+0x48); the whole function, pinned for army_power_memo, not hooked"
+
+[symbol.regiment_uses_drill.build."eu4-1.37.5-steam-win64"]
+rva = 0xADCB50
+sha256 = "719A4275CB3E338ADCC414081F2360E78E0D40AB67A51DD077085266B5524AB3"
+size = 889
+
+[symbol.regiment_uses_drill.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xADB570
+sha256 = "2F13B546DB88B1CD03EB6FF405B3D1E9D86065D51D9D08CD1108DAB71CBDF5FE"
+size = 889
+
+[symbol.regiment_uses_drill.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xADB570
+sha256 = "2F13B546DB88B1CD03EB6FF405B3D1E9D86065D51D9D08CD1108DAB71CBDF5FE"
+size = 889
+
+[symbol.special_unit_modifiers]
+memory = "code"
+values.specials_offset = { at = 0x19, size = 4, is = 0x210 }
+values.special_count_offset = { at = 0x20, size = 4, is = 0x21C }
+values.special_modifier_offset = { at = 0x36, size = 1, is = 0x30 }
+note = "adds the static modifier (+0x30) of each entry of the country's special-unit array (+0x210, count +0x21C) to a modifier list; the whole function, pinned for army_power_memo, not hooked"
+
+[symbol.special_unit_modifiers.build."eu4-1.37.5-steam-win64"]
+rva = 0xAEDF20
+sha256 = "5576AFBCC236CAA38A325D87A2E0173484A619D9A92E84CEC249C3440BF5D6ED"
+size = 163
+
+[symbol.special_unit_modifiers.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xAEC940
+sha256 = "7F79B97CA1CC752ECC0ACD466C7D91A21FC05E6271261D125941B7DA699A1FB3"
+size = 163
+
+[symbol.special_unit_modifiers.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xAEC940
+sha256 = "7F79B97CA1CC752ECC0ACD466C7D91A21FC05E6271261D125941B7DA699A1FB3"
+size = 163
+
+[symbol.army_tech_read]
+memory = "code"
+values.technology_offset = { at = 3, size = 4, is = 0x2440 }
+values.tactics_offset = { at = 10, size = 1, is = 0x58 }
+note = "0x3C74A0 reads the country's technology object (+0x2440) and its military tactics word (+0x58); army_power_memo keeps the object's words +0x38..+0x5B"
+
+[symbol.army_tech_read.build."eu4-1.37.5-steam-win64"]
+rva = 0x3C74C5
+sha256 = "8DDA77722E02CF2CC7565B0A405B8E60A0742FF9A029616B0059787152DBE435"
+size = 11
+
+[symbol.army_tech_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x3C7395
+sha256 = "8DDA77722E02CF2CC7565B0A405B8E60A0742FF9A029616B0059787152DBE435"
+size = 11
+
+[symbol.army_tech_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x3C7395
+sha256 = "8DDA77722E02CF2CC7565B0A405B8E60A0742FF9A029616B0059787152DBE435"
+size = 11
+
+[symbol.country_army_power_call]
+memory = "code"
+values.cached_offset = { at = 3, size = 4, is = 0x28C0 }
+values.result_offset = { at = 0x1C, size = 4, is = 0x6E00 }
+note = "0x2EE280 (a country's daily update, while the AI is on): 0x93C790(country + 0x28C0, &out) and the result kept at + 0x6E00; the call's third argument is not set"
+
+[symbol.country_army_power_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x2EE4D5
+sha256 = "277E1A22CCDDA3FABB496A641F31D46C28751A099E45F0D7209232BD1AF51151"
+size = 32
+
+[symbol.country_army_power_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2EE485
+sha256 = "38F44F7BDF08939DBEEA4E9333081A34DDFC5C46974BC572291863B59FBADEF5"
+size = 32
+
+[symbol.country_army_power_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2EE485
+sha256 = "38F44F7BDF08939DBEEA4E9333081A34DDFC5C46974BC572291863B59FBADEF5"
+size = 32
+
+[symbol.country_serial_day]
+memory = "code"
+signature = "void (void* state)"
+note = "the serial daily country phase: rebels' clean-up, a parallel loop over the countries, the unit manager's update, then 0x2EE280 for every country of the list at state + 0x1D08 (count + 0x1D14) in order; the whole function"
+
+[symbol.country_serial_day.build."eu4-1.37.5-steam-win64"]
+rva = 0x75B0D0
+sha256 = "60187F1B421094A5DE1F82C64A04FBDE8612E39FBCB0EACF1758591D12E2920F"
+size = 499
+
+[symbol.country_serial_day.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x75A290
+sha256 = "D88FB505034EC8F8241E11B4F4F3EC11262B21E17203FD8A24EFD543D3417938"
+size = 499
+
+[symbol.country_serial_day.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x75A290
+sha256 = "D88FB505034EC8F8241E11B4F4F3EC11262B21E17203FD8A24EFD543D3417938"
+size = 499
+
+[symbol.country_loop_entry]
+memory = "code"
+values.count_offset = { at = 2, size = 4, is = 0x1D14 }
+values.list_offset = { at = 0x10, size = 4, is = 0x1D08 }
+note = "0x75B0D0 after the unit manager's update: the count test and the first steps of the country loop (rdi = the state); army_power_memo's build runs here, before the game's instruction"
+
+[symbol.country_loop_entry.build."eu4-1.37.5-steam-win64"]
+rva = 0x75B1F3
+sha256 = "897DFEC0DF1E1DE90555FBDCD3507086E782BF942B7A2C1A92A6222EF2220917"
+size = 24
+
+[symbol.country_loop_entry.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x75A3B3
+sha256 = "897DFEC0DF1E1DE90555FBDCD3507086E782BF942B7A2C1A92A6222EF2220917"
+size = 24
+
+[symbol.country_loop_entry.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x75A3B3
+sha256 = "897DFEC0DF1E1DE90555FBDCD3507086E782BF942B7A2C1A92A6222EF2220917"
+size = 24
+
+[symbol.tls_dynamic_init]
+memory = "code"
+signature = "void ()"
+note = "the thread's dynamic TLS initialisation, which the DLC override readers call while the guard byte is 0"
+
+[symbol.tls_dynamic_init.build."eu4-1.37.5-steam-win64"]
+rva = 0x1A334C0
+sha256 = "2CF8C4C4577C7D6AF22192433584E9C98203C0A6666ACEAD76DFB63716B13E96"
+size = 14
+
+[symbol.tls_dynamic_init.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1A1D140
+sha256 = "2CF8C4C4577C7D6AF22192433584E9C98203C0A6666ACEAD76DFB63716B13E96"
+size = 14
+
+[symbol.tls_dynamic_init.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1A1D140
+sha256 = "2CF8C4C4577C7D6AF22192433584E9C98203C0A6666ACEAD76DFB63716B13E96"
+size = 14
+
+[symbol.army_category_power]
+memory = "code"
+sha256 = "9CAF1AE165BC611E0D60F9E055204FEAEF9E33679B78634B093B5D83AFAA3729"
+size = 144
+any = [37, 38, 39, 114, 115, 116]
+values.country_tag_offset = { at = 0x8E, size = 1, is = 0x20 }
+note = "0xAE1330: a regiment category's power; the start, up to the read of the country's tag (+0x20) whose country's special units 0xAE7600 adds; pinned for army_power_memo, not hooked"
+build."eu4-1.37.5-steam-win64" = { rva = 0xAE1330 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xADFD50 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xADFD50 }

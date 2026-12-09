@@ -402,6 +402,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "army_power_memo"
+name = "Army strength sums"
+description = "Prototype: computes armies' daily strength in parallel before the country loop and reuses it. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "building_modifier_share"
 name = "Building modifier sharing"
 description = "Prototype: shares one copy of each building's modifier instead of copying it per recalculation. Same values."
