@@ -247,6 +247,8 @@ struct Bellows : anvil::Plugin {
             Feature("unit_name_index", sb::InstallUnitNameIndex, &cfg::unit_name_index_check),
             // prototype, off by default: a redirect of the call at 0xA257F0, hooks of six loop effects.
             Feature("rebel_pick_memo", sb::InstallRebelPickMemo, &cfg::rebel_pick_memo_check),
+            // prototype, off by default: a block of 0x302EE0 and, for its check, one or two sites of it.
+            Feature("core_expiry", sb::InstallCoreExpiry, &cfg::core_expiry_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),

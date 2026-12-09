@@ -752,6 +752,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.core_expiry_check]
+type = "bool"
+default = false
+label = "Check: Core expiry"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 # The settings profile (Anvil ADR 0015): Automatic picks a profile below for the enabled mods; under
 # a profile its modules and values apply, and the player's own choices wait for Custom.
 [setting.profile]

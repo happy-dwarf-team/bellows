@@ -6805,3 +6805,144 @@ size = 1596
 rva = 0x16F4D70
 sha256 = "CCD4C2FCA7475F4F1B4E5DB8904ED5E9C226F3C57E345560CC1D4A67D3E9D341"
 size = 1596
+
+# --- core_expiry (prototype, off by default) --------------------------------------------------
+# The monthly check of a country's cores on foreign provinces (0x302EE0), pinned whole with the functions whose reads
+# core_expiry_core.hpp writes out. The module replaces the first instruction of the history scans and resumes at the
+# game's code for a core that stays.
+
+[symbol.core_expiry]
+memory = "code"
+values.core_expiry_start = { at = 623, rip_relative = 627, type = "const int" }
+values.core_expiry_years = { at = 630, rip_relative = 634, type = "const int" }
+values.core_expiry_years_group = { at = 737, rip_relative = 741, type = "const int" }
+values.core_expiry_years_own = { at = 749, rip_relative = 753, type = "const int" }
+values.cores_offset = { at = 0x4b, size = 4, is = 0x1378 }
+values.owner_offset = { at = 0x84, size = 4, is = 0x468 }
+values.rows_offset = { at = 0xa7, size = 4, is = 0x1510 }
+values.added_offset = { at = 0x1cd, size = 4, is = 0xA8 }
+values.owners_offset = { at = 0x11f, size = 4, is = 0x90 }
+values.culture_offset = { at = 0x285, size = 4, is = 0x440 }
+values.group_offset = { at = 0x293, size = 4, is = 0x88 }
+values.last_war_offset = { at = 0x26b, size = 1, is = 0x34 }
+values.modifier_entry = { at = 0x31e, size = 4, is = 0x8A4 }
+values.modifier_id = { at = 0x339, size = 4, is = 0x114 }
+values.value_object_offset = { at = 0x35b, size = 4, is = 0x67C0 }
+values.year_hours = { at = 0x3c9, size = 4, is = 0x2238 }
+note = "the monthly check of a country's cores (list at +0x1378) on provinces of others: the core is lost when max(last owned, core added, last war, start) + years is not ahead; the whole function"
+
+[symbol.core_expiry.build."eu4-1.37.5-steam-win64"]
+rva = 0x302EE0
+sha256 = "7156967BF981E0588D46E9FF2B7F340FFE4F8960BB6B11BF9C1D610A2C652F3B"
+size = 3167
+
+[symbol.core_expiry.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x302E90
+sha256 = "637E131D8A9B4B587C7D446223899E4DE5A57F998593AB87A17A1D987F5D7054"
+size = 3167
+
+[symbol.core_expiry.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x302E90
+sha256 = "637E131D8A9B4B587C7D446223899E4DE5A57F998593AB87A17A1D987F5D7054"
+size = 3167
+
+[symbol.core_expiry_scans]
+sha256 = "48E88BCC4E55BB1B520EDFFAEC0715BF8F3CAE96AC0B6F9D116398E8ED7B1092"
+size = 10
+memory = "code"
+note = "0x302EE0, the first instruction of the history scans, mov dword ptr [rbp+0x1A0], 0x29C77F8 (r12 = country, r13 = province, [rbp-0x50] = today). Replaced: the module does it and resumes after it, or resumes at core_expiry_keep"
+build."eu4-1.37.5-steam-win64" = { rva = 0x302FF2 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x302FA2 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x302FA2 }
+
+[symbol.core_expiry_scanned]
+memory = "code"
+note = "0x302EE0, the end of the history scans: mov rax, [the country database]; hooked for the check's timer only"
+
+[symbol.core_expiry_scanned.build."eu4-1.37.5-steam-win64"]
+rva = 0x303114
+sha256 = "70C08FAA58E69BC9ECEB75A6BA5DBA28142005495CE2BA194FA619AA81EAC06B"
+size = 7
+
+[symbol.core_expiry_scanned.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x3030C4
+sha256 = "858327E84419C71B3ACDD49745553533A290A9C7CA48B809152717496D647EC0"
+size = 7
+
+[symbol.core_expiry_scanned.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x3030C4
+sha256 = "858327E84419C71B3ACDD49745553533A290A9C7CA48B809152717496D647EC0"
+size = 7
+
+[symbol.core_expiry_lost]
+sha256 = "B8E0138026BE355B36C26008AF80CF3AA625E4BFB7B984DB5298CEB86630B6BF"
+size = 7
+memory = "code"
+note = "0x302EE0, reached only when the core is lost: cmp byte ptr [rbp+0x198], 0; hooked for the check"
+build."eu4-1.37.5-steam-win64" = { rva = 0x3032E9 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x303299 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x303299 }
+
+[symbol.core_expiry_keep]
+sha256 = "3C5C29A0553EF6E0892C11785030FC8C3B7A81CE2324AC38DE603FB182830B2F"
+size = 7
+memory = "code"
+note = "0x302EE0, the core stays: movzx ebx, byte ptr [rbp+0x190], then the next core of the list"
+build."eu4-1.37.5-steam-win64" = { rva = 0x303ABE }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x303A6E }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x303A6E }
+
+[symbol.core_expiry_history]
+memory = "code"
+values.list_offset = { at = 0x53, size = 1, is = 0x20 }
+values.next_offset = { at = 0x86, size = 1, is = 0x10 }
+values.kind_slot = { at = 0x8f, size = 4, is = 0x80 }
+values.owner_kind = { at = 0x94, size = 4, is = 0x2841 }
+values.other_owner_kind = { at = 0xa7, size = 4, is = 0x33D1 }
+values.tag_offset = { at = 0xb0, size = 1, is = 0x58 }
+values.date_offset = { at = 0xca, size = 1, is = 0x10 }
+note = "the day a country last lost a province, a recursive walk over a history; the whole function, pinned because core_expiry writes it out, not hooked"
+
+[symbol.core_expiry_history.build."eu4-1.37.5-steam-win64"]
+rva = 0x9FA230
+sha256 = "E39BBC82FEBC2228D278F946FB55C4F902A24E1BFD404A3DA17EA817F0609D1D"
+size = 475
+
+[symbol.core_expiry_history.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F9210
+sha256 = "C1D6FB4BC5079AAC8B86564C65FEFA4197B8F8B61FCF01371AB4D3A42A364655"
+size = 475
+
+[symbol.core_expiry_history.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F9210
+sha256 = "C1D6FB4BC5079AAC8B86564C65FEFA4197B8F8B61FCF01371AB4D3A42A364655"
+size = 475
+
+[symbol.core_expiry_year]
+sha256 = "534506D95A29304130733A84318C1CD87E6D9B10B8EDB0AF2BA30357EE861E58"
+size = 148
+memory = "code"
+note = "the year of a date in hours; the whole function, pinned for core_expiry, not hooked"
+build."eu4-1.37.5-steam-win64" = { rva = 0xCFD70 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xCFDA0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xCFDA0 }
+
+[symbol.core_expiry_modifiers]
+memory = "code"
+values.state_offset = { at = 0x32, size = 1, is = 0x8 }
+note = "a country's computed modifiers (this + 8, whose first int is 1 while they are computed); the whole function, pinned for core_expiry, not hooked"
+
+[symbol.core_expiry_modifiers.build."eu4-1.37.5-steam-win64"]
+rva = 0x93D750
+sha256 = "A8247688AB7B2B261A970E2BB10A170F0E481704E78B98F8E8391EC5A4EB4525"
+size = 739
+
+[symbol.core_expiry_modifiers.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x93C980
+sha256 = "E8CB303FAD3206D52F30704608D3D7469CD4894B764C28156542DB7DF8ED21CA"
+size = 739
+
+[symbol.core_expiry_modifiers.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x93C980
+sha256 = "E8CB303FAD3206D52F30704608D3D7469CD4894B764C28156542DB7DF8ED21CA"
+size = 739

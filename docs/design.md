@@ -67,6 +67,7 @@ code only.
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
+| `core_expiry` | Simulation, prototype, off by default: the monthly check of cores on foreign provinces leaves out the walk over a province's history when a cheaper date already keeps the core (§6a) | see §6a |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 
@@ -1765,6 +1766,60 @@ Other modules on the same path: `variable_read` replaces reads (`0xD7CE90`'s cal
 `variable_write` touches only the save writer (`0xD7C500`), so both compose with it. A module that replaces the
 variables map or its lookup (an index over the names) changes what `[rsp+0x20]` holds; such a module must either be
 exclusive with `variable_op` or hand its found node to the same frame slot.
+
+### core_expiry (simulation, prototype)
+
+**What the game does.** Once a month `0x302EE0` goes through a country's cores (the list at `+0x1378`). For a core on
+a province of another country that is neither its subject nor at war with it, it computes the day the core is lost,
+
+    max(last owned, core added, last war, start of the game) + years * 365 days
+
+and keeps the core while that day is ahead, or for good when the years are -1. Before it looks at anything else, it
+scans two history vectors of the province (`+0x88` owners, `+0xA0` cores) and walks the province's whole history
+recursively (`0x9FA230`) for the day the country last lost it. A country that no longer exists still has its
+cores, and its cores on its own culture never expire, so the same walks run every month for the rest of the game.
+
+**What the module does.** It replaces the first instruction of that block (`0x302FF2`) and asks for a proof that the
+core stays (`core_expiry_core.hpp`), the cheap reasons first:
+
+| Reason | Reads |
+| --- | --- |
+| the years are -1 | the province's culture (`+0x440`: its group `+0x88`, its primary country `+0x14`), the country's (`+0x1228`), the game mode (`[0x233FE78]+0x2150`, `+0x34`), the three defines |
+| last war + years is ahead | the owner's relation row with the country (`+0x1510`, `+0x34`); the years scaled by the owner's modifier `0x114` (`+0x28C8`: its state, and the list at `+8`) |
+| start + years is ahead | the start date |
+| core added + years is ahead | the core vector (`+0xA0`), newest first: the tag `+0x58` and the date `+0x10` |
+| last owned + years is ahead | the owner vector (`+0x88`), then the history (`+0x30`) as `0x9FA230` walks it |
+
+The day is a maximum, so one date ahead is enough, and with a proof the game resumes where it goes for a core that stays
+(`0x303ABE`). Without one the game's own block runs from its start: **the module never decides that a core is lost**.
+The walk stops at the first date that keeps the core, or when no later entry can change its answer (the date it looks
+for only rises, and only until it is past the day the country last got the province); it does not start when the
+country never owned the province, where `0x9FA230` changes nothing. A modifier with a value object for id `0x114`, or an
+owner whose modifiers are being computed, leaves the core to the game.
+
+**No key to miss.** Nothing is kept between cores, so nothing can be stale. The table above is every field the proof
+reads; `0x302EE0`, `0x9FA230`, the year function and the modifier lookup are pinned whole, so a build that reads
+anything else does not load the module. `0x302EE0` is called from the monthly update on the main thread and while a
+save loads, never twice at once.
+
+**How it is checked.** `core_expiry_check` lets the game's block run every time and hooks the place it reaches only when
+the core is lost (`0x3032E9`): reaching it for a core the module would have kept is a difference. It times the
+module's proof and the game's scans (`core_expiry.tsv`, with a count per reason). `"on"` does that for every 256th kept
+core and goes back to the game's code for good after a difference. The unit test compares the proof with the game's rule
+written out on 60,000 random provinces, both ways: whenever the module keeps a core the game keeps it, and it finds
+every core the game keeps.
+
+**Where a gain is expected.** The first day of each month, growing with the dead countries and the length of the
+provinces' histories: late saves most.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target | Guard | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game Russia 1719, Anbennar, Ante Bellum | the module's time against the game's scans for the same cores (the check's `module_us` / `game_us`); the tick of each month's first day in `tick_profile_days.tsv`, normal days apart | the whole tick not slower (at most 2 %) | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 | the same | the same | 4 per arm |
+
+The lab's in-process switch (`lab_ab.cpp`) can turn it off and on: it keeps nothing, so there is nothing to forget.
 
 ### ets_lookup (simulation, prototype)
 
