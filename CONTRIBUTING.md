@@ -68,8 +68,22 @@ The draft opens with a module card:
   the gain should grow with game age, and a run on fewer cores when the module
   concerns threads.
 
-A profile entry is merged only when that profile's evidence shows all three, on
-every save the card names for it:
+Modules are built to be switched on. Before the merge the pull request's body
+answers, in one line: "Default: on/off in Default and in M&T (`mt3`), because
+…". A module is on in a profile when that profile's evidence shows conditions 1
+and 3 below on every save the card names for it: it is exact and nothing gets
+slower. A gain on its target (condition 2) is welcome and reported, but not
+required: a module that costs nothing goes on even where its gain is too small
+to measure. A module is off in a profile only for a named cost:
+
+- it is not exact (its check finds a difference, or it has neither a check nor
+  the stand-in of condition 1);
+- a measured regression: condition 3 or the target is slower on some save;
+- an untested risk in multiplayer or ironman;
+- lab-only code: a diagnostic or a probe.
+
+An off module merges off, and the body and its section in
+[docs/design.md](docs/design.md) name the cost. The conditions:
 
 1. **Exact:** the module's check, comparing each of its answers with the game's
    own code over the save's load and the measured days, finds 0 differences.
@@ -79,8 +93,10 @@ every save the card names for it:
    without it, ends every measured span with the same random draw count and the
    same game checksum. A save-time module also writes a save that the game loads
    back to the same checksum as the save written without it.
-2. **Faster on its target:** the measurement named in the card is faster, with
-   the whole interval of the difference below zero, not only the median.
+2. **Its target (reported):** the measurement named in the card, with its
+   verdict: faster (the whole interval of the difference below zero, not only
+   the median), not slower, or inconclusive. Slower is a regression and keeps
+   the module off.
 3. **Not slower overall:** the whole daily tick over the measured days is at
    most 2 % slower anywhere in its interval. A start-up module is also judged on
    the start-up time to the main menu, a loading module on the load time, and a
@@ -89,30 +105,25 @@ every save the card names for it:
 
 **Saves for `default`.** Default has to hold for any mod, so its evidence covers
 at least three sets: the base game, Anbennar and Ante Bellum. Conditions 1 and 3
-hold on each of them. Condition 2 holds on each set where the card expects a
-gain, and on at least one set. A set where the module has too little work for
-the target to be resolved is named as such in the card before the runs, with
-the target's size there; on it the target must not be slower (at most 2 %). A
-set that does not resolve and was not named before the runs counts as failed.
-`mt3` needs a Meiou and Taxes 3.0 save.
+hold on each of them; condition 2 is reported for each. A set where the module
+has too little work for its target to be resolved is named as such in the card
+before the runs, with the target's size there. `mt3` needs a Meiou and Taxes 3.0
+save.
 
 **How a verdict is computed.** The two arms' runs are interleaved (B, X, X, B,
 …, never more than two runs of one arm in a row) on one computer, with at least
 four valid runs per arm. The difference is X's median against B's median, in %
 of B's median, with a 90 % bootstrap interval. Faster: the whole interval is
 below 0. Not slower: the interval's upper end is at most +2 %. Anything else is
-inconclusive: add runs or leave the profile out, and never call it "in the
-noise".
+inconclusive: add runs, and never call it "in the noise". A profile whose
+condition 1 or 3 is still not shown after the added runs stays off, and the body
+says which measurement is missing.
 
 The evidence, with n per arm and each interval, is in the pull request's body
-and in a row of [docs/measurements.md](docs/measurements.md). A profile that
-fails is taken out of the pull request before the merge, and the module's
-section in [docs/design.md](docs/design.md) says which profile, on what
-measurement, and what is missing.
-
-A module that is off in every profile is an exception: a diagnostic, a probe,
-or a module whose section in docs/design.md says what is missing before it can
-join a profile.
+and in a row of [docs/measurements.md](docs/measurements.md). A profile that is
+off is left out of `plugin/settings.toml` in that pull request, and the module's
+section in docs/design.md says which profile and why: the named cost, or the
+measurement still missing.
 
 ## Versions and releases
 
