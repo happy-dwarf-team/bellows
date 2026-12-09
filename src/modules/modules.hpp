@@ -52,6 +52,8 @@ bool InstallProvinceModifierView(anvil::Host& host, Mode mode);
 bool InstallArmySearchMemo(anvil::Host& host, Mode mode);
 bool InstallNavalBases(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
 bool InstallRoughTravel(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
+void SetRouteWalk(bool on);  // army_route_walk: whether InstallArmySearchMemo also installs the route walk
+bool InstallRouteWalk(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
 bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -217,6 +219,7 @@ void ReportProvinceModifierView();
 void ReportArmySearchMemo();
 void ReportNavalBases();  // from ReportArmySearchMemo
 void ReportRoughTravel();  // from ReportArmySearchMemo
+void ReportRouteWalk();  // from ReportArmySearchMemo
 void ReportPopsPacing();
 void ReportNeverThrottle();
 void ReportProvinceViewLeak();

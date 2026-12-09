@@ -351,6 +351,7 @@ struct Bellows : anvil::Plugin {
         sb::SetModifierLookup(cfg::modifier_value_scan.get());
         sb::SetModifierMergeDense(cfg::modifier_merge_dense.get());
         sb::SetBorderPairs(cfg::border_distance_pairs.get());
+        sb::SetRouteWalk(cfg::army_route_walk.get());
         sb::SetProvinceFlagTest(cfg::province_flag_test.get());
         sb::SetBorderScan(cfg::border_distance_scan.get());
         sb::SetVariableWriteThreads(cfg::variable_write_threads.get());

@@ -95,6 +95,14 @@ description = "Prototype: works out each pair of countries' border distance once
 module = "port_table"
 restart = true
 
+[setting.army_route_walk]
+type = "bool"
+default = false
+label = "Prototype: fort test's route walk in place"
+description = "Prototype: walks the army's route for the AI's fort test without copying it. Same answers."
+module = "army_search_memo"
+restart = true
+
 [setting.province_flag_test]
 type = "bool"
 default = false

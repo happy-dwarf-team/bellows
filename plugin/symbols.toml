@@ -2070,6 +2070,86 @@ build."eu4-1.37.5-steam-win64" = { rva = 0xD45291 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xD43A41 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0xD43A41 }
 
+# army_search_memo's route_walk.cpp: the fort test's route walk without the route's copy (route_walk_core.hpp).
+
+[symbol.route_walk]
+memory = "code"
+values.route_offset = { at = 3, size = 4, is = 0x100 }
+values.locked_offset = { at = 21, size = 4, is = 0xE8 }
+values.locked_slot = { at = 35, size = 4, is = 0x118 }
+values.locked_id_offset = { at = 64, size = 1, is = 0x20 }
+values.route_root = { at = 157, rip_relative = 161, type = "const unsigned char* const" }
+values.provinces_offset = { at = 164, size = 4, is = 0x1CA8 }
+values.province_stride = { at = 188, size = 4, is = 0x2E10 }
+values.template_offset = { at = 214, size = 1, is = 0x28 }
+values.land_flags_offset = { at = 217, size = 4, is = 0x228 }
+values.land_bit = { at = 221, size = 1, is = 0x8 }
+note = "0xD45250 (is a move blocked by a fort's zone of control), with its fourth argument set: copies the army's route (army + 0x100) with 0x1BEBA0, puts the locked location (army + 0xE8, id + 0x20) in front when the army's virtual + 0x118 says so and the copy does not start with it, walks the copy from its tail keeping in r13 the first province other than the move's source and in r12 the first land province for which 0xA275D0 is null, then frees the copy; the whole block, which the mid hook at its start skips to route_walk_end"
+
+[symbol.route_walk.build."eu4-1.37.5-steam-win64"]
+rva = 0xD4533A
+sha256 = "5091263267443882DAF9970DCE8AB36BC68EC5BF32F564C24A37DC97249FC075"
+size = 328
+
+[symbol.route_walk.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD43AEA
+sha256 = "E05C507B8ACCA8443813122CFFD9B4AF08394CC77B4A0B3B60DE4B23930EE9BF"
+size = 328
+
+[symbol.route_walk.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD43AEA
+sha256 = "E05C507B8ACCA8443813122CFFD9B4AF08394CC77B4A0B3B60DE4B23930EE9BF"
+size = 328
+
+[symbol.route_walk_end]
+sha256 = "741736907854C5F0B1AE07404EA9524B74E94D6D257161F3258C2F79AA570609"
+size = 11
+memory = "code"
+note = "0xD45250 after the route walk, also reached when the fourth argument is clear: the province's template and its flag byte + 0x22A; the check's mid hook compares r12 and r13 here"
+build."eu4-1.37.5-steam-win64" = { rva = 0xD45482 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xD43C32 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xD43C32 }
+
+[symbol.route_copy]
+memory = "code"
+values.node_next_offset = { at = 67, size = 1, is = 0x10 }
+note = "0x1BEBA0 (a list of ints copied into a new list): follows the source's next links (node + 0x10) from its head and appends each id; the whole function, pinned, not hooked"
+
+[symbol.route_copy.build."eu4-1.37.5-steam-win64"]
+rva = 0x1BEBA0
+sha256 = "C223ACECE1375452DA0F31B817E1BE8CDD18A6DC57A8D9BB58CC963C10039EBF"
+size = 154
+
+[symbol.route_copy.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1BEB70
+sha256 = "ADCA72C3483E4963E629394B0E20EEF172763AC05A4E925A74564B3EB983B34B"
+size = 154
+
+[symbol.route_copy.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1BEB70
+sha256 = "ADCA72C3483E4963E629394B0E20EEF172763AC05A4E925A74564B3EB983B34B"
+size = 154
+
+[symbol.fort_blocking]
+memory = "code"
+signature = "void* (void* province, uint64_t country)"
+note = "0xA275D0 (the fort that blocks a country in a province, or null): only reads; the whole function, pinned and called by the route walk, not hooked"
+
+[symbol.fort_blocking.build."eu4-1.37.5-steam-win64"]
+rva = 0xA275D0
+sha256 = "246A3E2E63DCE5C2CE401184A5090CE858C1BADDD4C27C81D97D476F1BD25214"
+size = 433
+
+[symbol.fort_blocking.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA265B0
+sha256 = "8E7868260BF134537DF8FDA21E9AD67318A3D9668BD48869B5D5DF27867C8D7F"
+size = 433
+
+[symbol.fort_blocking.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA265B0
+sha256 = "8E7868260BF134537DF8FDA21E9AD67318A3D9668BD48869B5D5DF27867C8D7F"
+size = 433
+
 # army_search_memo's naval_bases.cpp: the distance loop of 0x2E3E10 (naval_bases_core.hpp).
 
 [symbol.naval_bases_loop]
