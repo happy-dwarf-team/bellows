@@ -6942,6 +6942,25 @@ rva = 0x750974
 sha256 = "426F5AC5260E957C5DF2063090765474D924FBE18C6A6D36E2FCA36AE5F75DCC"
 size = 8
 
+[symbol.save_parallel_join]
+memory = "code"
+note = "0x74FF30, after the last section of the game state, before the writer's file name decides whether the AI part follows: mov rax,[rsi+10h]; test rax,rax; lea r15,[rax+18h]. A mid hook: save_parallel_ahead joins here, or resumes at save_parallel_provinces so the game writes the loops and the rest itself"
+
+[symbol.save_parallel_join.build."eu4-1.37.5-steam-win64"]
+rva = 0x751BD3
+sha256 = "AF3AF20ED93A3460E9D7C129A3F4072E70AE51EED2B0BF25695F432DDA3B7F60"
+size = 11
+
+[symbol.save_parallel_join.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x750D93
+sha256 = "AF3AF20ED93A3460E9D7C129A3F4072E70AE51EED2B0BF25695F432DDA3B7F60"
+size = 11
+
+[symbol.save_parallel_join.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x750D93
+sha256 = "AF3AF20ED93A3460E9D7C129A3F4072E70AE51EED2B0BF25695F432DDA3B7F60"
+size = 11
+
 [symbol.save_date_holder]
 memory = "code"
 signature = "void* (void* value)"

@@ -3044,11 +3044,23 @@ writer (ironman and binary saves; text only for now), a file whose write slots a
 without its overflow vector (the save's file always has one; the runs' appends go there) or with its bad flag set, fewer than two threads, and anything above not made
 yet. Each refusal is logged once with its reason; the loop then runs as the game's.
 
+**Beside the rest of the save** (`save_parallel_ahead`, a prototype value, off). After the two loops the game writes
+about thirty more sections (wars, diplomacy, statistics, ...) on the main thread, 0x7517BC to 0x751BD3. With the value on,
+the pool gets both loops at the provinces' start, and the module points the game's writer at a memory file of its
+own, so the main thread writes those sections at the same time. A mid hook at `0x751BD3`, after the last section,
+helps with the runs left, waits, points the writer back at the game's file and appends: the provinces, what the game
+wrote between the loops, the countries, the rest. The game's file changes only in that append. When anything failed
+before it (a run, the rest not fitting its buffer), the module resumes at the provinces' start, and the game writes
+both loops and the sections itself; so the save is the game's in every case. The same step is the check: with
+`save_parallel_check` on, the module always goes back, and at the end compares all the game's bytes from the
+provinces on with the pieces. The store census above, rooted at `0x74FF30` itself, adds no global the workers share.
+
 **How it is checked.** `save_parallel_check` (Diagnostics) lets the game write both loops as well: the module's runs
 are made first, the game's loop writes the file, and a mid hook at the loop's exit compares the game's bytes with
 the runs and logs the first difference. `"on"` rewrites one run of the first loop and of every 16th loop after it on the main thread and compares the
 bytes; a difference sends the module to the game's loop for the rest of the process. Every loop adds a row to
-`save_parallel.tsv`: the reason when refused, items, runs, threads, bytes, buffer growths, the write and append
+`save_parallel.tsv` (and the sections after the loops a `rest` row, its `write_ms` the main thread's time on them):
+the reason when refused, items, runs, threads, bytes, buffer growths, the write and append
 times, and the compared and different bytes. The unit test checks that the runs cover every item once and in list
 order for any count and thread count, the buffer sizes, that the pool runs every task once with its per-thread
 preparation, and that runs written with growth on overflow and appended in order give the serial bytes.

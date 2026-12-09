@@ -898,12 +898,14 @@ int main(int argc, char** argv) {
     assert(Live("hook_function_innermost " + std::to_string(SYM_SAME_FEDERATION)));
     // cannon_merge: the country merge of the fleet cannon count redirected.
     assert(Live("redirect_call " + std::to_string(SYM_CANNON_COUNTRY_MERGE_CALL)));
-    // save_parallel: the two loop starts, the inlined holder sites and the two holders; its check's mid hooks.
+    // save_parallel: the two loop starts, the inlined holder sites and the two holders; the mid hook at the end of
+    // the game state, and its check's.
     for (auto s : {SYM_SAVE_PARALLEL_PROVINCES, SYM_SAVE_PARALLEL_COUNTRIES, SYM_SAVE_DATE_HOLDER_COOLDOWN_STORE,
                    SYM_SAVE_DATE_HOLDER_COOLDOWN_OBJECT, SYM_SAVE_DATE_HOLDER_COUNTRY_COOLDOWN,
                    SYM_SAVE_DATE_HOLDER_IDEA_DATES_STORE, SYM_SAVE_DATE_HOLDER_IDEA_DATES_OBJECT}) {
         assert(Live("replace_block " + std::to_string(s)));
     }
+    assert(Live("mid_hook " + std::to_string(SYM_SAVE_PARALLEL_JOIN)));
     assert(Live("hook_function " + std::to_string(SYM_SAVE_DATE_HOLDER)));
     assert(Live("hook_function " + std::to_string(SYM_SAVE_STATUS_HOLDER)));
     // save_wake: the helper's update function and the tbb thread join.

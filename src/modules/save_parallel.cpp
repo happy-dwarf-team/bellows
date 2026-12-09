@@ -24,6 +24,12 @@
 // up, the null government and the null timed modifier definition already made (both are made on first use without a
 // lock), at least 64 items, at least two threads, and no other save in the module at the time.
 //
+// With the value save_parallel_ahead the pool gets both loops at the first one's start, and the main thread goes on
+// with the rest of the game state, into a memory file of the module's own (the game's writer points at it meanwhile).
+// Once the last section is written (a mid hook at 0x751BD3) the module waits for the pool, points the writer back at
+// the game's file and appends the pieces in the game's order. The game's file changes only then, so when anything
+// failed the module resumes at the first loop instead, and the game writes the loops and the rest itself.
+//
 // "verify" (save_parallel_check) writes the runs as "on" does, then lets the game's loop run and compares its bytes
 // with the runs' at the loop's end, keeping the game's. "on" rewrites one run on the main thread in the first loop
 // and every 16th loop after it, before the append, and compares it; after a difference the game's loops run for good. Each loop adds a
@@ -40,7 +46,9 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <functional>
 #include <mutex>
+#include <new>
 #include <string>
 #include <utility>
 #include <vector>
@@ -67,7 +75,7 @@ anvil::HookOf<sym::save_date_holder> g_dateHook;
 anvil::HookOf<sym::save_status_holder> g_statusHook;
 HolderFn g_dateNext = nullptr;
 HolderFn g_statusNext = nullptr;
-anvil::Change g_provincesBlock, g_countriesBlock, g_provincesEnd, g_countriesEnd;
+anvil::Change g_provincesBlock, g_countriesBlock, g_provincesEnd, g_countriesEnd, g_join;
 anvil::Change g_cooldownStore, g_cooldownObject, g_countryCooldown, g_ideaDatesStore, g_ideaDatesObject;
 
 constexpr std::size_t kHolderSize = 0x20;  // a value holder: vtable, type, the value's address (+0x10), a byte (+0x18)
@@ -78,6 +86,8 @@ constexpr std::size_t kTokenSize = 0x210;  // a token: type, 0x200 bytes of text
 constexpr std::size_t kTokenText = 4;
 constexpr std::size_t kTagSize = 8;
 constexpr unsigned kCheckEvery = 16;
+// "ahead": the rest's first buffer; a page costs memory only once written.
+constexpr std::size_t kRestCapacity = std::size_t{64} << 20;
 
 // Offsets and addresses, all from plugin/symbols.toml.
 struct Layout {
@@ -97,6 +107,7 @@ bool g_layoutFits = false;           // the pinned offsets fit the module's copi
 const void* g_dataWriteAt = nullptr;  // the data write's address, which slot 3 must hold
 const void* const* g_fileVtable = nullptr;  // the memory file's vtable, from its string-write slot
 std::size_t g_fileSlots[4] = {};            // the file's write slots: string, 32-bit, byte, data
+void* g_provincesStart = nullptr;
 void* g_provincesExit = nullptr;
 void* g_countriesExit = nullptr;
 unsigned char* g_gameDate = nullptr;
@@ -110,6 +121,7 @@ void* const* g_nullGovernment = nullptr;
 void* const* g_nullTimedModifier = nullptr;
 
 bool g_verifyOnly = false;
+bool g_aheadOn = false;  // save_parallel_ahead
 unsigned g_threads = 1;
 volatile LONG g_session = 0;  // 0 none known, 1 single player, 2 multiplayer
 volatile LONG g_busy = 0;
@@ -183,8 +195,10 @@ void IdeaDatesObject(anvil::Cpu& cpu) { cpu.rcx = reinterpret_cast<std::uintptr_
 
 // --- one loop ---------------------------------------------------------------------------------------------------
 
-enum class Kind { Provinces, Countries };
-const char* KindName(Kind k) { return k == Kind::Provinces ? "provinces" : "countries"; }
+enum class Kind { Provinces, Countries, Rest };
+const char* KindName(Kind k) {
+    return k == Kind::Provinces ? "provinces" : k == Kind::Countries ? "countries" : "rest";
+}
 
 // What every run of one loop shares, read on the main thread.
 struct Job {
@@ -245,6 +259,7 @@ struct Run {
     std::size_t size = 0, last = 0;
     unsigned grows = 0;
     bool ok = false;
+    const char* data() const noexcept { return buffer.data(); }
 };
 
 // Per loop kind: its runs (their sizes kept from save to save, their buffers only for the save).
@@ -289,6 +304,19 @@ bool WriteCountry(void* writer, void* country) {
     return true;
 }
 
+// Makes `stream`, a copy of the game's file, an empty one over `buffer`: no overflow blob, so a write that does not
+// fit is dropped and marks it bad.
+void SetStream(unsigned char* stream, char* buffer, std::size_t capacity) {
+    Put<void*>(stream, g.fileBlob, nullptr);
+    Put<void*>(stream, g.fileBuffer, buffer);
+    Put<std::int32_t>(stream, g.fileSize, 0);
+    Put<std::int32_t>(stream, g.filePosition, 0);
+    Put<std::int32_t>(stream, g.fileCapacity, static_cast<std::int32_t>(capacity));
+    stream[g.fileBad] = 0;
+    stream[g.fileBad + 1] = 0;  // the destructor's flags: the copy is never destroyed, but keep them clear
+    stream[g.fileBad + 2] = 0;
+}
+
 // Writes one run into its buffer with copies of the writer and the file; false when it failed.
 bool WriteRunBody(Run& run, const Job& job) {
     alignas(16) unsigned char stream[kStreamSize];
@@ -298,14 +326,7 @@ bool WriteRunBody(Run& run, const Job& job) {
     for (;;) {
         std::memcpy(stream, job.stream, kStreamSize);
         std::memcpy(writer, job.writer, kWriterSize);
-        Put<void*>(stream, g.fileBlob, nullptr);
-        Put<void*>(stream, g.fileBuffer, run.buffer.data());
-        Put<std::int32_t>(stream, g.fileSize, 0);
-        Put<std::int32_t>(stream, g.filePosition, 0);
-        Put<std::int32_t>(stream, g.fileCapacity, static_cast<std::int32_t>(capacity));
-        stream[g.fileBad] = 0;
-        stream[g.fileBad + 1] = 0;  // the destructor's flags: the copy is never destroyed, but keep them clear
-        stream[g.fileBad + 2] = 0;
+        SetStream(stream, run.buffer.data(), capacity);
         Put<void*>(writer, g.writerFile, stream);
         for (std::uint32_t i = run.range.begin; i < run.range.end; ++i) {
             if (job.kind == Kind::Provinces) {
@@ -376,11 +397,12 @@ void AppendRow(const Row& row) {
         if (fresh)
             std::fputs("time\tmode\tloop\tpath\treason\titems\truns\tthreads\tbytes\tgrows\twrite_ms\tappend_ms\tcompared\tmismatch\n",
                        file);
+        const char* mode = g_verifyOnly ? (g_aheadOn ? "verify-ahead" : "verify") : (g_aheadOn ? "ahead" : "on");
         SYSTEMTIME t;
         GetLocalTime(&t);
         std::fprintf(file, "%04u-%02u-%02u %02u:%02u:%02u.%03u\t%s\t%s\t%s\t%s\t%u\t%zu\t%u\t%zu\t%u\t%.3f\t%.3f\t%d\t%d\n",
                      t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds,
-                     g_verifyOnly ? "verify" : "on", KindName(row.kind), row.path, row.reason, row.items, row.runs,
+                     mode, KindName(row.kind), row.path, row.reason, row.items, row.runs,
                      g_threads, row.bytes, row.grows, sb::TicksToMs(row.writeTicks), sb::TicksToMs(row.appendTicks),
                      row.compared ? 1 : 0, row.mismatch ? 1 : 0);
         std::fclose(file);
@@ -431,45 +453,62 @@ const char* Refusal(std::uintptr_t writer, Job& job) {
     return nullptr;
 }
 
-// Writes every run of `count` items on the pool; null on success, else why not.
-const char* WriteAll(Job& job, std::uint32_t count, Row& row) {
-    std::vector<Run>*& runs = g_runs[job.kind == Kind::Provinces ? 0 : 1];
+std::vector<Run>& RunsOf(Kind kind) {
+    std::vector<Run>*& runs = g_runs[kind == Kind::Provinces ? 0 : 1];
     if (runs == nullptr) runs = new std::vector<Run>;
-    if (g_pool == nullptr) {
-        g_pool = new sp::Pool(g_threads - 1, [] { t_worker = true; });
-        sb::Log(ANVIL_LOG_INFO, "save_parallel: %u threads write the province and country blocks of saves", g_threads);
-    }
+    return *runs;
+}
+
+void EnsurePool() {
+    if (g_pool != nullptr) return;
+    g_pool = new sp::Pool(g_threads - 1, [] { t_worker = true; });
+    sb::Log(ANVIL_LOG_INFO, "save_parallel: %u threads write the province and country blocks of saves", g_threads);
+}
+
+// The runs of `count` items, not written yet.
+std::vector<Run>& PrepareRuns(Kind kind, std::uint32_t count) {
+    std::vector<Run>& runs = RunsOf(kind);
     const auto ranges = sp::Split(count, g_threads * sp::kRunsPerThread);
-    runs->resize(ranges.size());
+    runs.resize(ranges.size());
     for (std::size_t r = 0; r < ranges.size(); ++r) {
-        Run& run = (*runs)[r];
+        Run& run = runs[r];
         run.range = ranges[r];
         run.ok = false;
         run.grows = 0;
         run.size = 0;
     }
-    volatile LONG otherLocale = 0;
-    const LONG64 t0 = sb::Ticks();
-    g_pool->Run(
-        runs->size(),
-        [&] {
-            PrepareThread(job);
-            if (!SameDecimalPoint(job)) InterlockedExchange(&otherLocale, 1);
-        },
-        [&](std::size_t r) {
-            Run& run = (*runs)[r];
-            run.ok = WriteRun(run, job);
-        });
-    row.writeTicks = sb::Ticks() - t0;
-    row.runs = runs->size();
-    if (otherLocale != 0) return "worker locale";
-    for (Run& run : *runs) {
+    return runs;
+}
+
+// The written runs' totals into `row`; null when every run was written, else why not.
+const char* CollectRuns(std::vector<Run>& runs, Row& row) {
+    row.runs = runs.size();
+    for (Run& run : runs) {
         row.grows += run.grows;
         if (!run.ok) return "a run failed";
         row.bytes += run.size;
         run.last = run.size;
     }
     return nullptr;
+}
+
+// Writes every run of `count` items on the pool; null on success, else why not.
+const char* WriteAll(Job& job, std::uint32_t count, Row& row) {
+    EnsurePool();
+    std::vector<Run>& runs = PrepareRuns(job.kind, count);
+    volatile LONG otherLocale = 0;
+    const LONG64 t0 = sb::Ticks();
+    g_pool->Run(
+        runs.size(),
+        [&] {
+            PrepareThread(job);
+            if (!SameDecimalPoint(job)) InterlockedExchange(&otherLocale, 1);
+        },
+        [&](std::size_t r) { runs[r].ok = WriteRun(runs[r], job); });
+    row.writeTicks = sb::Ticks() - t0;
+    row.runs = runs.size();
+    if (otherLocale != 0) return "worker locale";
+    return CollectRuns(runs, row);
 }
 
 // Rewrites run `r` on this thread into a fresh buffer; true when its bytes are the pool's.
@@ -501,6 +540,37 @@ struct Pending {
 };
 Pending g_pending[2];
 
+// The loop's items into `job`, and how many.
+std::uint32_t FindItems(Job& job, std::uintptr_t state) {
+    if (job.kind == Kind::Provinces) {
+        const auto begin = At<std::int64_t>(state, g.provincePtrsBegin);
+        const auto end = At<std::int64_t>(state, g.provincePtrsEnd);
+        const auto n = static_cast<std::int32_t>((end - begin) >> 3);
+        job.items = At<std::uintptr_t>(state, g.provinceArray);
+        return n > 0 ? static_cast<std::uint32_t>(n) : 0;
+    }
+    void* self = reinterpret_cast<void*>(state);
+    const int n = (*static_cast<CountFn* const*>(self))[g.countryCountSlot / sizeof(void*)](self);
+    job.items = At<std::uintptr_t>(state, g.countryPtrs);
+    return n > 0 ? static_cast<std::uint32_t>(n) : 0;
+}
+
+// Every kCheckEvery-th call: one of `runs` written again on this thread and compared. False when it differed, and
+// the module is then off for good.
+bool SampleAgrees(const Job& job, const std::vector<Run>& runs, Row& row) {
+    if (++g_saves % kCheckEvery != 1) return true;
+    const Run& sample = runs[(g_saves / kCheckEvery) % runs.size()];
+    row.compared = true;
+    InterlockedIncrement64(&EU4SB_SaveParallelStats.verifications);
+    if (SameAgain(job, sample)) return true;
+    row.mismatch = true;
+    InterlockedIncrement64(&EU4SB_SaveParallelStats.mismatches);
+    if (InterlockedExchange(&EU4SB_SaveParallelStats.cacheDisabled, 1) == 0)
+        sb::Log(ANVIL_LOG_WARNING, "save_parallel: a %s run differed when written again; back to the game's loops",
+                KindName(job.kind));
+    return false;
+}
+
 // Called at a loop's start on the main thread; true when the module wrote the loop (the caller resumes at its end).
 bool TryLoop(Kind kind, anvil::Cpu& cpu, std::uint32_t& count, Row& row) {
     const std::uintptr_t state = cpu.r14, writer = cpu.rsi;
@@ -512,18 +582,7 @@ bool TryLoop(Kind kind, anvil::Cpu& cpu, std::uint32_t& count, Row& row) {
     job.kind = kind;
     // The game's file changes only in Append, the last step: every other answer leaves the loop to the game.
     const auto write = [&]() -> const char* {
-        if (kind == Kind::Provinces) {
-            const auto begin = At<std::int64_t>(state, g.provincePtrsBegin);
-            const auto end = At<std::int64_t>(state, g.provincePtrsEnd);
-            const auto n = static_cast<std::int32_t>((end - begin) >> 3);
-            count = n > 0 ? static_cast<std::uint32_t>(n) : 0;
-            job.items = At<std::uintptr_t>(state, g.provinceArray);
-        } else {
-            void* self = reinterpret_cast<void*>(state);
-            const int n = (*static_cast<CountFn* const*>(self))[g.countryCountSlot / sizeof(void*)](self);
-            count = n > 0 ? static_cast<std::uint32_t>(n) : 0;
-            job.items = At<std::uintptr_t>(state, g.countryPtrs);
-        }
+        count = FindItems(job, state);
         row.items = count;
         if (count < sp::kFewestItems || job.items == 0) return "few items";
         try {
@@ -534,7 +593,7 @@ bool TryLoop(Kind kind, anvil::Cpu& cpu, std::uint32_t& count, Row& row) {
     };
     const auto finish = [&]() -> const char* {
         const std::uintptr_t file = At<std::uintptr_t>(writer, g.writerFile);
-        std::vector<Run>& runs = *g_runs[kind == Kind::Provinces ? 0 : 1];
+        std::vector<Run>& runs = RunsOf(kind);
         if (g_verifyOnly) {
             Pending& p = g_pending[kind == Kind::Provinces ? 0 : 1];
             p.armed = true;
@@ -543,19 +602,7 @@ bool TryLoop(Kind kind, anvil::Cpu& cpu, std::uint32_t& count, Row& row) {
             p.row = row;
             return "verify";
         }
-        if (++g_saves % kCheckEvery == 1) {
-            const Run& sample = runs[(g_saves / kCheckEvery) % runs.size()];
-            row.compared = true;
-            InterlockedIncrement64(&EU4SB_SaveParallelStats.verifications);
-            if (!SameAgain(job, sample)) {
-                row.mismatch = true;
-                InterlockedIncrement64(&EU4SB_SaveParallelStats.mismatches);
-                if (InterlockedExchange(&EU4SB_SaveParallelStats.cacheDisabled, 1) == 0)
-                    sb::Log(ANVIL_LOG_WARNING,
-                            "save_parallel: a %s run differed when written again; back to the game's loops", KindName(kind));
-                return "sampled check differed";
-            }
-        }
+        if (!SampleAgrees(job, runs, row)) return "sampled check differed";
         const LONG64 t0 = sb::Ticks();
         Append(file, runs);
         row.appendTicks = sb::Ticks() - t0;
@@ -563,49 +610,6 @@ bool TryLoop(Kind kind, anvil::Cpu& cpu, std::uint32_t& count, Row& row) {
         return nullptr;
     };
     return sp::TakeLoop(Refusal(writer, job), row.reason, write, finish);
-}
-
-void LoopStart(Kind kind, anvil::Cpu& cpu) {
-    InterlockedIncrement64(&EU4SB_SaveParallelStats.requests);
-    Row row;
-    row.kind = kind;
-    std::uint32_t count = 0;
-    bool done = false;
-    if (InterlockedCompareExchange(&g_busy, 1, 0) == 0) {
-        done = TryLoop(kind, cpu, count, row);
-        if (std::strcmp(row.reason, "verify") != 0) ReleaseRuns(kind);  // "verify" keeps them to the loop's end
-        InterlockedExchange(&g_busy, 0);
-    } else {
-        row.reason = "busy";
-    }
-    if (!done) {
-        // The replaced instructions: mov edi,r13d, then mov rax,[r14+0x1C98] (provinces) or mov rax,[r14].
-        InterlockedIncrement64(&EU4SB_SaveParallelStats.skips);
-        cpu.rdi = static_cast<std::uint32_t>(cpu.r13);
-        cpu.rax = kind == Kind::Provinces ? At<std::uint64_t>(cpu.r14, g.provincePtrsEnd) : At<std::uint64_t>(cpu.r14, 0);
-        // "verify" adds its row at the loop's end, with the comparison.
-        if (std::strcmp(row.reason, "verify") != 0) {
-            if (std::strcmp(row.reason, "few items") != 0 && std::strcmp(row.reason, "multiplayer") != 0)
-                LogReasonOnce(row.reason);
-            AppendRow(row);
-        }
-        return;
-    }
-    InterlockedIncrement64(&EU4SB_SaveParallelStats.hits);
-    AppendRow(row);
-    // The registers the loop leaves (r13 is 0): the index at the count, the last item.
-    cpu.rdi = count;
-    if (kind == Kind::Provinces) {
-        const auto begin = At<std::int64_t>(cpu.r14, g.provincePtrsBegin);
-        const auto end = At<std::int64_t>(cpu.r14, g.provincePtrsEnd);
-        cpu.rax = static_cast<std::uint64_t>((end - begin) >> 3);
-        cpu.rbx = static_cast<std::uint64_t>(count) * g.provinceSize;
-        cpu.rip = reinterpret_cast<std::uintptr_t>(g_provincesExit);
-    } else {
-        cpu.rax = count;
-        cpu.rbx = reinterpret_cast<const std::uint64_t*>(At<std::uintptr_t>(cpu.r14, g.countryPtrs))[count - 1];
-        cpu.rip = reinterpret_cast<std::uintptr_t>(g_countriesExit);
-    }
 }
 
 // The bytes [position, position + size) of the game's memory file: below the capacity in its buffer, above in its blob.
@@ -631,6 +635,322 @@ bool ReadBack(std::uintptr_t file, std::int32_t position, std::size_t size, std:
         std::memcpy(out.data() + done, blobBegin + b, size - done);
     }
     return true;
+}
+
+// --- the loops ahead of the rest (save_parallel_ahead) ------------------------------------------------------------
+
+// One save's state between the provinces loop's start and the end of the game state, both on the main thread.
+struct Ahead {
+    bool active = false;  // the pool writes both loops, the game's writer writes into `stream`
+    // After a join that could not be used (or under the check): Asked sends the game back to the first loop, Running
+    // is that second pass, in which the game writes everything itself.
+    enum class Redo { None, Asked, Running } redo = Redo::None;
+    bool compare = false;  // the check: the pieces are kept for the comparison at the end of the second pass
+    DWORD thread = 0;
+    std::uintptr_t writer = 0, file = 0;
+    std::int32_t position = 0;  // the game's file's, before the first loop
+    Job jobs[2];
+    Row rows[2];
+    std::uint32_t counts[2] = {};
+    std::size_t provinceRuns = 0;
+    Buffer rest;
+    std::size_t restCapacity = kRestCapacity;
+    std::int32_t split = -1, restSize = 0;  // the rest's bytes before the countries, and all of them
+    LONG64 started = 0;
+    volatile LONG otherLocale = 0;
+    alignas(16) unsigned char stream[kStreamSize] = {};
+    std::function<void()> prepare;
+    std::function<void(std::size_t)> task;
+};
+Ahead* g_ahead = nullptr;  // made at install, never destroyed (like the pool that reads it)
+
+// When the module's own countries loop ended (0: none), to time the rest of the game state without "ahead".
+LONG64 g_restFrom = 0;
+
+// Makes the game resume behind the loop it was about to start, with the registers the loop leaves (r13 is 0): the
+// index at the count, the last item.
+void SkipLoop(Kind kind, anvil::Cpu& cpu, std::uint32_t count) {
+    cpu.rdi = count;
+    if (kind == Kind::Provinces) {
+        const auto begin = At<std::int64_t>(cpu.r14, g.provincePtrsBegin);
+        const auto end = At<std::int64_t>(cpu.r14, g.provincePtrsEnd);
+        cpu.rax = static_cast<std::uint64_t>((end - begin) >> 3);
+        cpu.rbx = static_cast<std::uint64_t>(count) * g.provinceSize;
+        cpu.rip = reinterpret_cast<std::uintptr_t>(g_provincesExit);
+    } else {
+        cpu.rax = count;
+        cpu.rbx = reinterpret_cast<const std::uint64_t*>(At<std::uintptr_t>(cpu.r14, g.countryPtrs))[count - 1];
+        cpu.rip = reinterpret_cast<std::uintptr_t>(g_countriesExit);
+    }
+}
+
+// The replaced instructions: mov edi,r13d, then mov rax,[r14+0x1C98] (provinces) or mov rax,[r14].
+void StartGameLoop(Kind kind, anvil::Cpu& cpu) {
+    cpu.rdi = static_cast<std::uint32_t>(cpu.r13);
+    cpu.rax = kind == Kind::Provinces ? At<std::uint64_t>(cpu.r14, g.provincePtrsEnd) : At<std::uint64_t>(cpu.r14, 0);
+}
+
+// At the provinces loop's start: hands both loops to the pool and points the game's writer at the module's file.
+// Null when it did; else why not, with nothing changed.
+const char* StartAhead(const anvil::Cpu& cpu) {
+    Ahead& a = *g_ahead;
+    if (cpu.r13 != 0) return "index register";
+    if (const char* why = Refusal(cpu.rsi, a.jobs[0])) return why;
+    a.jobs[0].kind = Kind::Provinces;
+    a.jobs[1] = a.jobs[0];
+    a.jobs[1].kind = Kind::Countries;
+    for (int k = 0; k < 2; ++k) {
+        a.rows[k] = Row{};
+        a.rows[k].kind = a.jobs[k].kind;
+        a.rows[k].items = a.counts[k] = FindItems(a.jobs[k], cpu.r14);
+        if (a.counts[k] < sp::kFewestItems || a.jobs[k].items == 0) return "few items";
+    }
+    try {
+        EnsurePool();
+        std::vector<Run>& provinces = PrepareRuns(Kind::Provinces, a.counts[0]);
+        std::vector<Run>& countries = PrepareRuns(Kind::Countries, a.counts[1]);
+        a.provinceRuns = provinces.size();
+        if (!a.rest.Reserve(a.restCapacity)) return "out of memory";
+        std::memcpy(a.stream, a.jobs[0].stream, kStreamSize);
+        SetStream(a.stream, a.rest.data(), a.rest.size());
+        a.otherLocale = 0;
+        a.prepare = [&a] {
+            PrepareThread(a.jobs[0]);
+            if (!SameDecimalPoint(a.jobs[0])) InterlockedExchange(&a.otherLocale, 1);
+        };
+        a.task = [&a, &provinces, &countries](std::size_t r) {
+            const bool province = r < a.provinceRuns;
+            Run& run = province ? provinces[r] : countries[r - a.provinceRuns];
+            run.ok = WriteRun(run, a.jobs[province ? 0 : 1]);
+        };
+        a.started = sb::Ticks();
+        g_pool->Begin(a.provinceRuns + countries.size(), a.prepare, a.task);
+    } catch (...) {
+        return "out of memory";  // before the pool got anything
+    }
+    a.thread = GetCurrentThreadId();
+    a.writer = cpu.rsi;
+    a.file = At<std::uintptr_t>(cpu.rsi, g.writerFile);
+    a.position = At<std::int32_t>(a.file, g.filePosition);
+    a.split = -1;
+    a.compare = false;
+    a.active = true;
+    Put<void*>(reinterpret_cast<void*>(cpu.rsi), g.writerFile, a.stream);
+    return nullptr;
+}
+
+void ReleaseAhead() {
+    ReleaseRuns(Kind::Provinces);
+    ReleaseRuns(Kind::Countries);
+    g_ahead->rest.Release();
+}
+
+// A hand-over whose end never came (the game's save ended by an exception): waits for the pool and forgets it.
+void AbandonAhead() {
+    Ahead& a = *g_ahead;
+    if (a.active) {
+        g_pool->Finish();
+        a.active = false;
+        InterlockedExchange(&g_busy, 0);
+    }
+    a.redo = Ahead::Redo::None;
+    a.compare = false;
+    ReleaseAhead();
+}
+
+// After the last section: waits for the pool, points the writer back at the game's file and appends the pieces. Null
+// when the game's file has them all; else why not, with the game's file as it was before the first loop.
+const char* JoinAhead(std::uintptr_t writer) {
+    Ahead& a = *g_ahead;
+    const LONG64 arrived = sb::Ticks();
+    g_pool->Finish();
+    const LONG64 joined = sb::Ticks();
+    Put<void*>(reinterpret_cast<void*>(writer), g.writerFile, reinterpret_cast<void*>(a.file));
+    a.active = false;
+    std::vector<Run>*const runs[2] = {&RunsOf(Kind::Provinces), &RunsOf(Kind::Countries)};
+    const char* why = a.otherLocale != 0 ? "worker locale" : nullptr;
+    for (int k = 0; k < 2; ++k) {
+        a.rows[k].writeTicks = joined - a.started;
+        const char* failed = CollectRuns(*runs[k], a.rows[k]);
+        if (why == nullptr) why = failed;
+    }
+    a.restSize = sb::Read<std::int32_t>(a.stream, g.filePosition);
+    if (a.stream[g.fileBad] != 0) {
+        if (const std::size_t more = sp::GrowCapacity(a.restCapacity)) a.restCapacity = more;
+        if (why == nullptr) why = "rest did not fit";
+    }
+    if (why == nullptr && (a.split < 0 || a.restSize < a.split)) why = "no countries loop";
+    Row rest;
+    rest.kind = Kind::Rest;
+    rest.bytes = static_cast<std::size_t>(a.restSize);
+    rest.writeTicks = arrived - a.started;  // the main thread's own writing
+    rest.appendTicks = joined - arrived;    // its wait for the pool, with the runs it wrote meanwhile
+    if (why == nullptr && !g_verifyOnly) {
+        const int k = static_cast<int>(g_saves / kCheckEvery % 2);
+        if (!SampleAgrees(a.jobs[k], *runs[k], a.rows[k])) why = "sampled check differed";
+    }
+    if (why == nullptr && g_verifyOnly) {
+        a.compare = true;
+        why = "verify";  // the game writes everything again; the rows follow its end
+        a.rows[0].appendTicks = rest.writeTicks;  // kept for the rest's row
+        a.rows[1].appendTicks = rest.appendTicks;
+        return why;
+    }
+    if (why == nullptr) {
+        const LONG64 t0 = sb::Ticks();
+        sp::AppendAhead(*runs[0], *runs[1], a.rest.data(), static_cast<std::size_t>(a.split),
+                        static_cast<std::size_t>(a.restSize), [&](const char* data, std::size_t size) {
+                            g_dataWrite(reinterpret_cast<void*>(a.file), data, size);
+                        });
+        a.rows[0].appendTicks = sb::Ticks() - t0;  // all the pieces
+    }
+    for (Row* row : {&a.rows[0], &a.rows[1], &rest}) {
+        row->path = why == nullptr ? "module" : "game";
+        row->reason = why == nullptr ? "" : why;
+        AppendRow(*row);
+    }
+    InterlockedAdd64(why == nullptr ? &EU4SB_SaveParallelStats.hits : &EU4SB_SaveParallelStats.skips, 2);
+    if (why != nullptr) LogReasonOnce(why);
+    ReleaseAhead();
+    return why;
+}
+
+// The check, at the end of the game's own pass: its bytes from the first loop on against the pieces.
+void CompareAhead() {
+    Ahead& a = *g_ahead;
+    const auto position = At<std::int32_t>(a.file, g.filePosition);
+    Row rest;
+    rest.kind = Kind::Rest;
+    rest.bytes = static_cast<std::size_t>(a.restSize);
+    rest.writeTicks = std::exchange(a.rows[0].appendTicks, 0);
+    rest.appendTicks = std::exchange(a.rows[1].appendTicks, 0);
+    Row* rows[3] = {&a.rows[0], &a.rows[1], &rest};
+    for (Row* row : rows) {
+        row->path = "verify";
+        row->compared = true;
+    }
+    const std::size_t total = a.rows[0].bytes + a.rows[1].bytes + rest.bytes;
+    try {
+        std::vector<char> game;
+        const bool sized = position - a.position == static_cast<std::int64_t>(total) &&
+                           ReadBack(a.file, a.position, total, game);
+        if (!sized)
+            for (Row* row : rows) row->mismatch = true;
+        std::size_t at = 0;
+        sp::AppendAhead(RunsOf(Kind::Provinces), RunsOf(Kind::Countries), a.rest.data(),
+                        static_cast<std::size_t>(a.split), static_cast<std::size_t>(a.restSize),
+                        [&](const char* data, std::size_t size) {
+                            const bool mine = data >= a.rest.data() && data < a.rest.data() + a.restSize;
+                            Row* row = mine ? &rest : at < a.rows[0].bytes ? &a.rows[0] : &a.rows[1];
+                            if (sized && std::memcmp(game.data() + at, data, size) != 0) row->mismatch = true;
+                            at += size;
+                        });
+    } catch (...) {
+        for (Row* row : rows) row->mismatch = true;
+    }
+    for (Row* row : rows) {
+        InterlockedIncrement64(&EU4SB_SaveParallelStats.verifications);
+        if (row->mismatch) {
+            InterlockedIncrement64(&EU4SB_SaveParallelStats.mismatches);
+            sb::Log(ANVIL_LOG_WARNING,
+                    "save_parallel: the %s written ahead differ from the game's (game %d bytes, module %zu)",
+                    KindName(row->kind), position - a.position, total);
+        }
+        AppendRow(*row);
+    }
+    ReleaseAhead();
+}
+
+// The mid hook after the last section of the game state.
+void GameStateEnd(anvil::Cpu& cpu) {
+    const LONG64 from = std::exchange(g_restFrom, 0);
+    if (g_ahead != nullptr && g_ahead->thread == GetCurrentThreadId()) {
+        Ahead& a = *g_ahead;
+        if (a.active && a.writer == cpu.rsi) {
+            if (JoinAhead(cpu.rsi) != nullptr) {
+                // r13 is still 0 and r14, rsi and the frame are the function's: the loop's start needs no other.
+                a.redo = Ahead::Redo::Asked;
+                cpu.rip = reinterpret_cast<std::uintptr_t>(g_provincesStart);
+            }
+            InterlockedExchange(&g_busy, 0);
+            return;
+        }
+        if (a.redo == Ahead::Redo::Running && a.writer == cpu.rsi) {
+            a.redo = Ahead::Redo::None;
+            if (std::exchange(a.compare, false)) CompareAhead();
+            return;
+        }
+    }
+    if (from != 0) {
+        Row row;
+        row.kind = Kind::Rest;
+        row.writeTicks = sb::Ticks() - from;
+        AppendRow(row);
+    }
+}
+
+// --- the loops' starts --------------------------------------------------------------------------------------------
+
+// True when "ahead" has this loop: handed over now or before, or the game's second pass.
+bool AheadLoop(Kind kind, anvil::Cpu& cpu) {
+    Ahead& a = *g_ahead;
+    const bool mine = a.thread == GetCurrentThreadId();
+    if (mine && a.redo == Ahead::Redo::Asked && kind == Kind::Provinces && a.writer == cpu.rsi) {
+        a.redo = Ahead::Redo::Running;
+        StartGameLoop(kind, cpu);
+        return true;
+    }
+    if (mine && a.redo == Ahead::Redo::Running && kind == Kind::Countries && a.writer == cpu.rsi) {
+        StartGameLoop(kind, cpu);
+        return true;
+    }
+    if (mine && a.active && kind == Kind::Countries && a.writer == cpu.rsi &&
+        At<const void*>(cpu.rsi, g.writerFile) == a.stream) {
+        a.split = sb::Read<std::int32_t>(a.stream, g.filePosition);
+        SkipLoop(kind, cpu, a.counts[1]);
+        return true;
+    }
+    if (mine && (a.active || a.redo != Ahead::Redo::None)) AbandonAhead();
+    if (kind != Kind::Provinces || InterlockedCompareExchange(&g_busy, 1, 0) != 0) return false;
+    if (StartAhead(cpu) != nullptr) {  // the loop's own hand-off then says why, if it refuses too
+        InterlockedExchange(&g_busy, 0);
+        return false;
+    }
+    InterlockedAdd64(&EU4SB_SaveParallelStats.requests, 2);
+    SkipLoop(kind, cpu, a.counts[0]);  // g_busy stays taken until the end of the game state
+    return true;
+}
+
+void LoopStart(Kind kind, anvil::Cpu& cpu) {
+    g_restFrom = 0;
+    if (g_aheadOn && AheadLoop(kind, cpu)) return;
+    InterlockedIncrement64(&EU4SB_SaveParallelStats.requests);
+    Row row;
+    row.kind = kind;
+    std::uint32_t count = 0;
+    bool done = false;
+    if (InterlockedCompareExchange(&g_busy, 1, 0) == 0) {
+        done = TryLoop(kind, cpu, count, row);
+        if (std::strcmp(row.reason, "verify") != 0) ReleaseRuns(kind);  // "verify" keeps them to the loop's end
+        InterlockedExchange(&g_busy, 0);
+    } else {
+        row.reason = "busy";
+    }
+    if (!done) {
+        InterlockedIncrement64(&EU4SB_SaveParallelStats.skips);
+        StartGameLoop(kind, cpu);
+        // "verify" adds its row at the loop's end, with the comparison.
+        if (std::strcmp(row.reason, "verify") != 0) {
+            if (std::strcmp(row.reason, "few items") != 0 && std::strcmp(row.reason, "multiplayer") != 0)
+                LogReasonOnce(row.reason);
+            AppendRow(row);
+        }
+        return;
+    }
+    InterlockedIncrement64(&EU4SB_SaveParallelStats.hits);
+    AppendRow(row);
+    SkipLoop(kind, cpu, count);
+    if (kind == Kind::Countries) g_restFrom = sb::Ticks();
 }
 
 // "verify": at the loop's end, the game's bytes against the runs'.
@@ -684,6 +1004,8 @@ void NoteSaveParallelSession(bool active, bool multiplayer) noexcept {
     InterlockedExchange(&g_session, !active ? 0 : (multiplayer ? 2 : 1));
 }
 
+void SetSaveParallelAhead(bool on) { g_aheadOn = on; }
+
 bool InstallSaveParallel(anvil::Host& host, Mode mode) {
     if (mode == Mode::Off) return false;
     g_verifyOnly = mode == Mode::Verify;
@@ -732,6 +1054,7 @@ bool InstallSaveParallel(anvil::Host& host, Mode mode) {
     g_tokenWrite = reinterpret_cast<TokenWriteFn>(const_cast<unsigned char*>(host.data(sym::token_write)));
     g_keyWrite = reinterpret_cast<KeyWriteFn>(const_cast<unsigned char*>(host.data(sym::key_write)));
     g_dataWrite = host.function(sym::variable_write_file_data);
+    g_provincesStart = host.address(sym::save_parallel_provinces);
     g_provincesExit = host.address(sym::save_parallel_provinces_exit);
     g_countriesExit = host.address(sym::save_parallel_countries_exit);
     g_gameDate = host.data(sym::date_holder);
@@ -743,7 +1066,9 @@ bool InstallSaveParallel(anvil::Host& host, Mode mode) {
     g_lexerUsed = host.data(sym::lexer_used);
     g_nullGovernment = host.data(sym::null_government);
     g_nullTimedModifier = host.data(sym::null_timed_modifier);
-    if (g_provincesExit == nullptr || g_countriesExit == nullptr) return false;
+    if (g_provincesStart == nullptr || g_provincesExit == nullptr || g_countriesExit == nullptr) return false;
+    if (g_aheadOn) g_ahead = new (std::nothrow) Ahead;
+    if (g_ahead == nullptr) g_aheadOn = false;
 
     Undo undo;
     host.hook(g_dateHook, sym::save_date_holder, &DateHolderDetour);
@@ -766,6 +1091,8 @@ bool InstallSaveParallel(anvil::Host& host, Mode mode) {
     undo.add(g_provincesBlock);
     g_countriesBlock = host.replace_block(sym::save_parallel_countries, [](anvil::Cpu& cpu) { LoopStart(Kind::Countries, cpu); });
     undo.add(g_countriesBlock);
+    g_join = host.mid_hook(sym::save_parallel_join, [](anvil::Cpu& cpu) { GameStateEnd(cpu); });
+    undo.add(g_join);
     if (g_verifyOnly) {
         g_provincesEnd = host.mid_hook(sym::save_parallel_provinces_exit, [] { LoopEnd(Kind::Provinces); });
         undo.add(g_provincesEnd);
@@ -775,8 +1102,8 @@ bool InstallSaveParallel(anvil::Host& host, Mode mode) {
     undo.keep();
     InterlockedExchange(&EU4SB_SaveParallelStats.mode, g_verifyOnly ? 2 : 1);
     InterlockedExchange(&EU4SB_SaveParallelStats.initialized, 1);
-    Log(ANVIL_LOG_INFO, "save_parallel: %s the province and country blocks of single-player saves on up to %u threads",
-        g_verifyOnly ? "checking" : "writing", g_threads);
+    Log(ANVIL_LOG_INFO, "save_parallel: %s the province and country blocks of single-player saves on up to %u threads%s",
+        g_verifyOnly ? "checking" : "writing", g_threads, g_aheadOn ? ", beside the rest of the save" : "");
     return true;
 }
 

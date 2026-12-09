@@ -110,6 +110,14 @@ description = "Prototype: prepares a save's province script variables on several
 module = "variable_write"
 restart = true
 
+[setting.save_parallel_ahead]
+type = "bool"
+default = false
+label = "Prototype: parallel save, all at once"
+description = "Prototype: writes the rest of a save while other threads write its provinces and countries. Same files."
+module = "save_parallel"
+restart = true
+
 [setting.border_distance_scan]
 type = "bool"
 default = false

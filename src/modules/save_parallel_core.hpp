@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -62,7 +63,8 @@ inline std::size_t GrowCapacity(std::size_t current) {
 
 // Worker threads that run one job at a time together with the calling thread. A job is `tasks` indices, each run
 // once by whichever thread claims it first; `prepare` runs on each worker before it claims any (the caller does its
-// own). Run returns when every task has finished. One caller at a time.
+// own). Run returns when every task has finished; Begin returns at once and Finish runs what is left on the calling
+// thread and waits (both functions must live until then). One caller at a time.
 class Pool {
 public:
     using Start = std::function<void()>;
@@ -70,7 +72,11 @@ public:
     // `start` runs once on each worker thread when it begins (its thread-local state).
     Pool(unsigned workers, Start start) {
         threads_.reserve(workers);
-        for (unsigned i = 0; i < workers; ++i) threads_.emplace_back([this, start] { Loop(start); });
+        try {
+            for (unsigned i = 0; i < workers; ++i) threads_.emplace_back([this, start] { Loop(start); });
+        } catch (const std::system_error&) {
+            // The system has no more threads: the pool works with those it got (none: the caller runs every task).
+        }
     }
     Pool(const Pool&) = delete;
     Pool& operator=(const Pool&) = delete;
@@ -86,6 +92,11 @@ public:
     unsigned workers() const noexcept { return static_cast<unsigned>(threads_.size()); }
 
     void Run(std::size_t tasks, const std::function<void()>& prepare, const std::function<void(std::size_t)>& task) {
+        Begin(tasks, prepare, task);
+        Finish();
+    }
+
+    void Begin(std::size_t tasks, const std::function<void()>& prepare, const std::function<void(std::size_t)>& task) {
         {
             std::lock_guard lock(mutex_);
             prepare_ = &prepare;
@@ -96,7 +107,10 @@ public:
             ++generation_;
         }
         wake_.notify_all();
-        Claim(task, tasks);
+    }
+
+    void Finish() {
+        if (task_ != nullptr) Claim(*task_, tasks_);  // only the calling thread changes these two
         std::unique_lock lock(mutex_);
         done_.wait(lock, [this] { return busy_ == 0; });
         prepare_ = nullptr;
@@ -174,6 +188,20 @@ bool TakeLoop(const char* refusal, const char*& reason, Write&& write, Finish&& 
     if (why == nullptr) return true;
     reason = why;
     return false;
+}
+
+// "Ahead": the pool writes both loops' runs while the game writes the rest of the game state into the module's own
+// file (`rest`, `restSize` bytes, of which the first `split` came between the two loops). Passes the pieces to
+// `append` (pointer, size) in the order the game writes them.
+template <class Runs, class Append>
+void AppendAhead(const Runs& provinces, const Runs& countries, const char* rest, std::size_t split,
+                 std::size_t restSize, Append&& append) {
+    for (const auto& run : provinces)
+        if (run.size != 0) append(run.data(), run.size);
+    if (split != 0) append(rest, split);
+    for (const auto& run : countries)
+        if (run.size != 0) append(run.data(), run.size);
+    if (restSize > split) append(rest + split, restSize - split);
 }
 
 }  // namespace sb::save_parallel

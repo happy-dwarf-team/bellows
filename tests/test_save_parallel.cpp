@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cassert>
 #include <cstdio>
+#include <functional>
 #include <mutex>
 #include <set>
 #include <string>
@@ -200,6 +201,58 @@ int main() {
             for (std::uint32_t i = 0; i < count; ++i) file += Item(i);
             assert(file == serial);
         }
+    }
+    // "Ahead": the pool takes the job while the caller does something else, then helps and waits; and the pieces go
+    // out as the game writes them: the provinces, what came between the loops, the countries, the rest.
+    {
+        struct Text : std::string {
+            using std::string::string;
+            std::size_t size = 0;
+        };
+        sp::Pool pool(3, nullptr);
+        std::string serial;
+        for (std::uint32_t i = 0; i < 200; ++i) serial += Item(i);
+        const std::string between = "}\ncountries={\n", after = "}\nrest={ 1 2 3 }\n";
+        serial += between;
+        for (std::uint32_t i = 200; i < 500; ++i) serial += Item(i);
+        serial += after;
+        for (int save = 0; save < 20; ++save) {
+            const auto a = sp::Split(200, 24), b = sp::Split(300, 24);
+            std::vector<Text> provinces(a.size()), countries(b.size());
+            const std::function<void()> prepare;
+            const std::function<void(std::size_t)> task = [&](std::size_t r) {
+                const bool first = r < a.size();
+                Text& run = first ? provinces[r] : countries[r - a.size()];
+                const sp::Range range = first ? a[r] : b[r - a.size()];
+                for (std::uint32_t i = range.begin; i < range.end; ++i) run += Item(i + (first ? 0 : 200));
+                run.size = run.length();
+            };
+            pool.Begin(a.size() + b.size(), prepare, task);
+            std::string rest = between;  // the caller's own writing
+            const std::size_t split = rest.size();
+            rest += after;
+            pool.Finish();
+            std::string file;
+            sp::AppendAhead(provinces, countries, rest.data(), split, rest.size(),
+                            [&](const char* data, std::size_t size) { file.append(data, size); });
+            assert(file == serial);
+        }
+        // No thread to be had: the caller runs every task.
+        sp::Pool alone(0, nullptr);
+        int tasks = 0;
+        const std::function<void()> prepare;
+        const std::function<void(std::size_t)> task = [&](std::size_t) { ++tasks; };
+        alone.Begin(5, prepare, task);
+        assert(tasks == 0);
+        alone.Finish();
+        assert(tasks == 5);
+        // Nothing between or behind the loops.
+        std::vector<Text> one(1);
+        one[0].assign("x");
+        one[0].size = 1;
+        std::string file;
+        sp::AppendAhead(one, one, nullptr, 0, 0, [&](const char* data, std::size_t size) { file.append(data, size); });
+        assert(file == "xx");
     }
     std::puts("save_parallel: ok");
     return 0;

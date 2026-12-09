@@ -354,6 +354,7 @@ struct Bellows : anvil::Plugin {
         sb::SetProvinceFlagTest(cfg::province_flag_test.get());
         sb::SetBorderScan(cfg::border_distance_scan.get());
         sb::SetVariableWriteThreads(cfg::variable_write_threads.get());
+        sb::SetSaveParallelAhead(cfg::save_parallel_ahead.get());
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
                                     : diagnostics && cfg::save_compress_check.get() ? 2
