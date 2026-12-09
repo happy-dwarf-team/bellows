@@ -426,6 +426,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "unit_name_index"
+name = "Unit name index"
+description = "Prototype: checks a new unit's name against a set of the country's unit names, not every unit. Same names."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."

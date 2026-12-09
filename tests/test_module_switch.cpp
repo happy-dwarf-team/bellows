@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 61 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 62 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -133,7 +133,8 @@ int main() {
     defaultValues.insert("save_compress_threads");
     // Default also runs the parallel loops on Bellows' pool (series on the base game, Ante Bellum and Anbennar);
     // M&T 3.0 leaves it out until a series there. cannon_merge too: its target was not shown faster on M&T.
-    expect("default", nullptr, with({"parfor_pool", "cannon_merge"}), defaultValues);
+    // unit_name_index: Default only (its card proposes no other profile).
+    expect("default", nullptr, with({"parfor_pool", "cannon_merge", "unit_name_index"}), defaultValues);
     // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
     std::set<std::string> mt3Values = defaultValues;
     mt3Values.insert("province_flag_test");
@@ -197,7 +198,8 @@ int main() {
                                           "parfor_pool", "govname_select", "favors_scan", "trade_power_skip", "save_inflate",
                                           "variable_op",
                                           "same_federation", "building_modifier_share",
-                                          "main_affinity", "cannon_merge", "army_power_memo"};
+                                          "main_affinity", "cannon_merge",
+                                          "unit_name_index", "army_power_memo"};
     assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
