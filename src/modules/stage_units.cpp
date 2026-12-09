@@ -95,10 +95,11 @@ const unsigned char* g_base = nullptr;  // the stage's province array
 volatile LONG64 g_stages = 0, g_built = 0, g_buildTicks = 0, g_unitCount = 0;
 
 // Counters of one thread, so that the workers do not share a cache line on every call.
-enum Kind { kStrength, kEnemy, kArrival, kStanding, kKinds };
+enum Kind { kStrength, kEnemy, kArrival, kStanding, kStandingFixed, kKinds };
 struct alignas(64) Counters {
     std::atomic<std::int64_t> calls[kKinds] = {};
     std::atomic<std::int64_t> answered[kKinds] = {};
+    std::atomic<std::int64_t> checked[kKinds] = {};
     std::atomic<std::int64_t> worked{0};  // strengths worked out
     std::uint32_t sinceCheck = 0;
 };
@@ -128,10 +129,11 @@ bool CheckDue(Counters& c) noexcept { return g_verifyOnly || ++c.sinceCheck % kC
 SRWLOCK g_diffLock = SRWLOCK_INIT;
 std::vector<std::string>* g_diffs = nullptr;
 constexpr std::size_t kMaxDiffs = 200;
-constexpr const char* kKindNames[] = {"strength", "enemy", "arrival", "standing"};
+constexpr const char* kKindNames[] = {"strength", "enemy", "arrival", "standing", "standing_fixed"};
 
 void Checked(Kind kind, bool same, const void* unit, std::int64_t province, std::int64_t ours, std::int64_t game) {
     InterlockedIncrement64(&EU4SB_StageUnitsStats.verifications);
+    Bump(Mine().checked[kind]);
     if (same) return;
     InterlockedIncrement64(&EU4SB_StageUnitsStats.mismatches);
     AcquireSRWLockExclusive(&g_diffLock);
@@ -291,7 +293,8 @@ void UnitsDetour(A province, A army, A a3, A a4, A a5, A a6, A a7, A a8, A a9, A
     const UnitsFn next = g_unitsNext[Fixed ? 1 : 0];
     if (Ready()) {
         Counters& c = Mine();
-        Bump(c.calls[kStanding]);
+        constexpr Kind kind = Fixed ? kStandingFixed : kStanding;
+        Bump(c.calls[kind]);
         std::int64_t index = -1;
         const su::Presence* p = PresenceAt(reinterpret_cast<const void*>(province), index);
         if (p != nullptr && su::NoneStanding(*p, reinterpret_cast<const void*>(army))) {
@@ -303,11 +306,10 @@ void UnitsDetour(A province, A army, A a3, A a4, A a5, A a6, A a7, A a8, A a9, A
                 next(province, army, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20,
                      a21, a22, a23);
                 const Outs after = ReadOuts<Fixed>(a4, a5, flags, counts, sums);
-                Checked(kStanding, std::memcmp(&before, &after, sizeof(before)) == 0, reinterpret_cast<const void*>(army),
-                        index, Fixed ? 1 : 0, 0);
+                Checked(kind, std::memcmp(&before, &after, sizeof(before)) == 0, reinterpret_cast<const void*>(army), index, 0, 0);
                 return;
             }
-            Bump(c.answered[kStanding]);
+            Bump(c.answered[kind]);
             return;
         }
     }
@@ -317,11 +319,12 @@ void UnitsDetour(A province, A army, A a3, A a4, A a5, A a6, A a7, A a8, A a9, A
 void WriteFile() {
     sb::Stats& s = EU4SB_StageUnitsStats;
     try {
-        std::int64_t calls[kKinds] = {}, answered[kKinds] = {}, worked = 0;
+        std::int64_t calls[kKinds] = {}, answered[kKinds] = {}, checked[kKinds] = {}, worked = 0;
         const auto add = [&](const Counters& c) {
             for (int k = 0; k < kKinds; ++k) {
                 calls[k] += c.calls[k].load(std::memory_order_relaxed);
                 answered[k] += c.answered[k].load(std::memory_order_relaxed);
+                checked[k] += c.checked[k].load(std::memory_order_relaxed);
             }
             worked += c.worked.load(std::memory_order_relaxed);
         };
@@ -340,11 +343,11 @@ void WriteFile() {
         s.skips = requests - hits - worked;
         std::ostringstream out;
         out << "mode\tstages\tbuilt\tbuild_ms\tunits";
-        for (const char* name : kKindNames) out << "\t" << name << "_calls\t" << name << "_answered";
+        for (const char* name : kKindNames) out << "\t" << name << "_calls\t" << name << "_answered\t" << name << "_checked";
         out << "\tstrengths_worked_out\tchecks\tdifferences\toff\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << g_stages << "\t" << g_built << "\t" << sb::TicksToMs(g_buildTicks)
             << "\t" << g_unitCount;
-        for (int k = 0; k < kKinds; ++k) out << "\t" << calls[k] << "\t" << answered[k];
+        for (int k = 0; k < kKinds; ++k) out << "\t" << calls[k] << "\t" << answered[k] << "\t" << checked[k];
         out << "\t" << worked << "\t" << s.verifications << "\t" << s.mismatches << "\t" << s.cacheDisabled << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\stage_units.tsv", out.str());
         if (s.mismatches == 0) return;
