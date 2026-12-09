@@ -53,6 +53,7 @@ inline constexpr const char* kModeSlots[] = {
     "army_power_memo",
     "trade_access",
     "separatism_end",
+    "stage_units",
     // A new module goes here, at the end.
 };
 
