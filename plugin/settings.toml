@@ -723,6 +723,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.stage_units_check]
+type = "bool"
+default = false
+label = "Check: Army AI unit scans"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.variable_write_check]
 type = "bool"
 default = false

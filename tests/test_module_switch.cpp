@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 66 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 67 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -226,7 +226,7 @@ int main() {
                                           "same_federation", "building_modifier_share",
                                           "main_affinity", "cannon_merge",
                                           "unit_name_index", "rebel_pick_memo", "transfer_read", "variable_index",
-                                          "save_parallel", "threat_table"};
+                                          "save_parallel", "threat_table", "stage_units"};
     assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 

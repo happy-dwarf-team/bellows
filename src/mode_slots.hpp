@@ -47,6 +47,7 @@ inline constexpr const char* kModeSlots[] = {
     "variable_index",
     "save_parallel",
     "threat_table",
+    "stage_units",
     // A new module goes here, at the end.
 };
 
