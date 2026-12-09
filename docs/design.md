@@ -67,6 +67,7 @@ code only.
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
+| `trade_access` | Simulation, prototype, off by default: a country's list of trade nodes, made with one pass over its agreements instead of a search for every country in every node (§6a) | see §6a |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 
@@ -1765,6 +1766,45 @@ Other modules on the same path: `variable_read` replaces reads (`0xD7CE90`'s cal
 `variable_write` touches only the save writer (`0xD7C500`), so both compose with it. A module that replaces the
 variables map or its lookup (an index over the names) changes what `[rsp+0x20]` holds; such a module must either be
 exclusive with `variable_op` or hand its found node to the same frame slot.
+
+### trade_access (simulation, prototype)
+
+**What the game does.** Once a month for each country (and after some commands) `0x38B070` makes the country's list
+of trade nodes (`+0x2368`): the nodes where the country itself, or one it has a certain agreement with, is among the
+node's countries. For every country in every node, some thousands in all, it reads the country's relation row for
+the other one (72 bytes, in an array of one row per tag, so most reads miss the cache), then searches the list of
+agreements of the diplomacy the row belongs to.
+
+**What the module does.** The rows of a country all belong to its own diplomacy (`+0x14F8`), and row i names country
+i: `0x28A670` makes them, the only code that does, and is pinned. So every one of those searches is of the same list.
+The module goes through that list once, then through the nodes with one comparison per country in a node, plus one
+per agreement (none for most countries). It writes into the room the game's vector already has; when that is too
+small, the game's function runs (it starts from an empty list), as it does above 64 agreements.
+
+| Read for the list | Same in the game |
+| --- | --- |
+| the country's tag (`+0x20`) | yes |
+| its agreements (`+0x14F8 + 0xE0`, count `+0xEC`): key, object, the object's tag `+0x18`; only the first one under a key counts | through the row, for each country |
+| the nodes (`[0x233FE78] + 0x21B0`, count `+0x21BC`, 0x138 bytes each; `0xB60B80` in place of node 0) and their countries (`+0x40`..`+0x48`, 12 bytes each) | yes |
+
+Nothing is kept between lists, so nothing can be stale.
+
+**How it is checked.** `trade_access_check` runs the game's function every time, makes the list beside it, compares the
+two node by node and times both (`trade_access.tsv`). `"on"` does that for every 256th list and goes back to the
+game's function for good after a difference. The unit test compares the list with the game's rule written out, rows
+included, for 20,000 random countries, with keys that repeat and objects that name another country. The edge case in a
+save is a country with such an agreement: the check's lists cover every country that has one.
+
+**Where a gain is expected.** The first day of each month, more with more tags.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target | Guard | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game Russia 1719, Anbennar, Ante Bellum | the module's time against the game's for the same lists (the check's `module_us` / `game_us`); the tick of each month's first day in `tick_profile_days.tsv`, normal days apart | the whole tick not slower (at most 2 %) | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 | the same | the same | 4 per arm |
+
+The lab's in-process switch (`lab_ab.cpp`) can turn it off and on: it keeps nothing, so there is nothing to forget.
 
 ### ets_lookup (simulation, prototype)
 

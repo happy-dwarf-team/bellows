@@ -6805,3 +6805,76 @@ size = 1596
 rva = 0x16F4D70
 sha256 = "CCD4C2FCA7475F4F1B4E5DB8904ED5E9C226F3C57E345560CC1D4A67D3E9D341"
 size = 1596
+
+# --- trade_access (prototype, off by default) -------------------------------------------------
+# The list of trade nodes a country has access to (0x38B070), and the code that fills the relation rows it reads.
+
+[symbol.trade_access]
+memory = "code"
+signature = "void (void* country)"
+values.trade_access_state = { at = 13, rip_relative = 17, type = "const unsigned char* const" }
+values.list_offset = { at = 0x14, size = 4, is = 0x2368 }
+values.node_count_offset = { at = 0x27, size = 4, is = 0x21BC }
+values.node_bytes = { at = 0x5f, size = 4, is = 0x138 }
+values.nodes_offset = { at = 0x66, size = 4, is = 0x21B0 }
+values.members_offset = { at = 0x77, size = 1, is = 0x40 }
+values.members_end_offset = { at = 0x7e, size = 1, is = 0x48 }
+values.rows_offset = { at = 0xba, size = 4, is = 0x1510 }
+values.agreements_offset = { at = 0xd2, size = 4, is = 0xE0 }
+values.agreement_count_offset = { at = 0xd9, size = 4, is = 0xEC }
+values.object_tag_offset = { at = 0x10b, size = 1, is = 0x18 }
+note = "makes a country's list of trade nodes (+0x2368): those with the country, or one it has an agreement with, among the node's countries; the whole function, replaced"
+
+[symbol.trade_access.build."eu4-1.37.5-steam-win64"]
+rva = 0x38B070
+sha256 = "2B8EBE5D8E43C0B1678A87A65D3EC4C9F5CFF8B038FC9ED0E0D5C5B3FD7E103E"
+size = 374
+
+[symbol.trade_access.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x38AF40
+sha256 = "02431142094915B966AC495B7233F93BC90C1F3D400CE1968FD8E1D57741E112"
+size = 374
+
+[symbol.trade_access.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x38AF40
+sha256 = "02431142094915B966AC495B7233F93BC90C1F3D400CE1968FD8E1D57741E112"
+size = 374
+
+[symbol.trade_access_first]
+memory = "code"
+signature = "void* ()"
+note = "what 0x38B070 takes for node 0: the game's empty trade node; the whole function, called"
+
+[symbol.trade_access_first.build."eu4-1.37.5-steam-win64"]
+rva = 0xB60B80
+sha256 = "F519553258CBE2D1A73631360553F6DE0FC724869AECEB340933AC83B32A2568"
+size = 145
+
+[symbol.trade_access_first.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB5F360
+sha256 = "A7AEFC45B763A119665CF520B85B2296C0846B996D8DF266CBA73D4DFC98C2B5"
+size = 145
+
+[symbol.trade_access_first.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB5F360
+sha256 = "A7AEFC45B763A119665CF520B85B2296C0846B996D8DF266CBA73D4DFC98C2B5"
+size = 145
+
+[symbol.relation_rows_made]
+memory = "code"
+note = "makes the rows of a diplomacy, the only code that does: row i gets the diplomacy (+0), its country's tag (+8) and the tag of country i of the database (+0x10); the whole function, pinned for trade_access, not hooked"
+
+[symbol.relation_rows_made.build."eu4-1.37.5-steam-win64"]
+rva = 0x28A670
+sha256 = "4243F4A80AE561B559EC18E3141D0B09DE8A655477A1874BD17CCED7C8BC5FF8"
+size = 855
+
+[symbol.relation_rows_made.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x28A620
+sha256 = "D51E5E67791EFDD5850AFCE9905EB0F2D8A3C88420E417136623A397BF1F7971"
+size = 855
+
+[symbol.relation_rows_made.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x28A620
+sha256 = "D51E5E67791EFDD5850AFCE9905EB0F2D8A3C88420E417136623A397BF1F7971"
+size = 855

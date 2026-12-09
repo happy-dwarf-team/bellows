@@ -2,7 +2,7 @@
 # symbols.toml. Commit it with symbols.toml.
 format = 2
 tool = "anvil 1.28.0"
-symbols_sha256 = "B42598CD810326724ED07088E7639CBE71C6E39B4BBF934988F14F3DED79359A"
+symbols_sha256 = "BF7D92CC8C236E921C4CE3A462FC413184A9F4752F60F2900B2B35FD23686D90"
 
 [[check]]
 build = "eu4-1.37.5-steam-win64"
