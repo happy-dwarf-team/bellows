@@ -61,6 +61,22 @@ function(sb_add_zlib target dir)
 endfunction()
 sb_add_zlib(sb_zlib ${zlib_SOURCE_DIR})
 
+# libdeflate for save_inflate's decode of a save's members and their CRC-32. Only the decompression and CRC
+# sources: SOURCE_SUBDIR without a CMakeLists.txt, so libdeflate's own project is not added.
+FetchContent_Declare(libdeflate
+    URL https://github.com/ebiggers/libdeflate/archive/refs/tags/v1.23.tar.gz
+    URL_HASH SHA256=1ab18349b9fb0ce8a0ca4116bded725be7dcbfa709e19f6f983d99df1fb8b25f
+    SOURCE_SUBDIR none)
+FetchContent_MakeAvailable(libdeflate)
+add_library(sb_libdeflate STATIC
+    ${libdeflate_SOURCE_DIR}/lib/deflate_decompress.c ${libdeflate_SOURCE_DIR}/lib/crc32.c
+    ${libdeflate_SOURCE_DIR}/lib/utils.c ${libdeflate_SOURCE_DIR}/lib/x86/cpu_features.c
+    ${libdeflate_SOURCE_DIR}/lib/arm/cpu_features.c)
+target_include_directories(sb_libdeflate PUBLIC ${libdeflate_SOURCE_DIR})
+if(MSVC)
+    target_compile_options(sb_libdeflate PRIVATE /W0)
+endif()
+
 # The Anvil SDK: the AnvilPlugin CMake package (anvil_add_plugin, the headers,
 # anvil.exe for `anvil gen` and `anvil check`).
 #   - By default the SDK archive of the Anvil release SB_ANVIL_VERSION, checked
@@ -118,11 +134,34 @@ set(SB_SOURCES
     src/modules/conquer_scan.cpp
     src/modules/diplo_scan.cpp
     src/modules/relation_month.cpp
+    src/modules/month_loops.cpp
     src/modules/modifier_reset_once.cpp
+    src/modules/modifier_reset_in_place.cpp
+    src/modules/reform_validate.cpp
+    src/modules/govname_select.cpp
+    src/modules/trigger_switch_cache.cpp
     src/modules/province_flag_index.cpp
+    src/modules/is_number.cpp
+    src/modules/save_checksum.cpp
+    src/modules/save_inflate.cpp
+    src/modules/save_wake.cpp
+    src/modules/province_modifier_heap.cpp
     src/modules/variable_read.cpp
     src/modules/variable_index.cpp
     src/modules/ets_lookup.cpp
+    src/modules/country_flag_scan.cpp
+    src/modules/timed_modifier_skip.cpp
+    src/modules/fleet_reach.cpp
+    src/modules/parfor_tasks.cpp
+    src/modules/parfor_pool.cpp
+    src/modules/favors_scan.cpp
+    src/modules/trade_power_skip.cpp
+    src/modules/building_modifier_share.cpp
+    src/modules/unit_name_index.cpp
+    src/modules/variable_op.cpp
+    src/modules/same_federation.cpp
+    src/modules/main_affinity.cpp
+    src/modules/cannon_merge.cpp
     src/modules/knowledge_index.cpp
     src/modules/variable_write.cpp
     src/modules/save_compress.cpp
@@ -140,6 +179,7 @@ set(SB_SOURCES
     src/modules/province_loop_probe.cpp
     src/modules/alloc_probe.cpp
     src/modules/stat_probe.cpp
+    src/modules/parfor_probe.cpp
     src/modules/trigger_intern.cpp
     src/modules/verifypath_listing.cpp)
 # File version shown in the DLL's Properties, from the same version.txt.
@@ -147,7 +187,7 @@ configure_file(src/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/sb_version.rc @ONLY
 anvil_add_plugin(bellows PLUGIN_DIR plugin
     SOURCES src/plugin.cpp ${SB_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/sb_version.rc)
 target_include_directories(bellows PRIVATE src)
-target_link_libraries(bellows PRIVATE tomlplusplus::tomlplusplus mimalloc-static sb_zlib shell32 ole32 uuid)
+target_link_libraries(bellows PRIVATE tomlplusplus::tomlplusplus mimalloc-static sb_zlib sb_libdeflate shell32 ole32 uuid)
 target_compile_definitions(bellows PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 if(MSVC)
     target_compile_options(bellows PRIVATE /EHsc)
@@ -185,7 +225,7 @@ if(SB_BUILD_TESTS)
         # /UNDEBUG: the tests use assert(), which Release would compile out.
         target_compile_options(sb_test_support PUBLIC /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
-    foreach(test file_write module_switch trigger_intern token_dict_cache text_lexer metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile day_kind province_loop army_search score_probe monthly_probe modifier_merge modifier_lookup port_table trade_downstream border_pairs province_modifier_view army_search_memo modifier_reset_once naval_bases serial_loop diplo_scan relation_month knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read variable_index variable_write rough_travel ets_lookup)
+    foreach(test file_write module_switch trigger_intern token_dict_cache text_lexer metascript_subst metascript_blocks settings access_profile path_rules zip_reader range_stats range_witness tick_profile day_kind province_loop army_search score_probe monthly_probe modifier_merge modifier_lookup port_table trade_downstream border_pairs province_modifier_view army_search_memo modifier_reset_once modifier_reset_in_place is_number naval_bases serial_loop diplo_scan relation_month month_loops knowledge_index never_throttle checksum_defer frame_pacing pops_pacing history_add fixed_read loc_index verifypath_listing exists_index open_warmup open_warmup_finish ram_prefetch province_flag_index variable_read variable_write rough_travel reform_validate govname_select trigger_switch_cache ets_lookup country_flag_scan parfor_probe timed_modifier_skip fleet_reach parfor_tasks save_checksum parfor_pool favors_scan trade_power_skip variable_op same_federation main_affinity cannon_merge save_wake unit_name_index variable_index)
         add_executable(test_${test} tests/test_${test}.cpp)
         target_link_libraries(test_${test} PRIVATE sb_test_support)
         add_test(NAME ${test} COMMAND test_${test})
@@ -219,6 +259,14 @@ if(SB_BUILD_TESTS)
         target_compile_options(test_transfer_skip PRIVATE /utf-8 /permissive- /EHsc /UNDEBUG)
     endif()
     add_test(NAME transfer_skip COMMAND test_transfer_skip)
+    # save_inflate: the header checks and libdeflate's decode of members Bellows' zlib wrote.
+    add_executable(test_save_inflate tests/test_save_inflate.cpp)
+    target_include_directories(test_save_inflate PRIVATE src)
+    target_link_libraries(test_save_inflate PRIVATE sb_zlib sb_libdeflate)
+    if(MSVC)
+        target_compile_options(test_save_inflate PRIVATE /utf-8 /permissive- /EHsc /UNDEBUG)
+    endif()
+    add_test(NAME save_inflate COMMAND test_save_inflate)
     # bellows.dll's anvil_plugin_load against a stand-in host (tests/test_plugin_load.cpp).
     add_executable(test_plugin_load tests/test_plugin_load.cpp)
     target_include_directories(test_plugin_load PRIVATE $<TARGET_PROPERTY:bellows,INCLUDE_DIRECTORIES>)

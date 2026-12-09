@@ -234,6 +234,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "month_loops"
+name = "Monthly loops"
+description = "Prototype: skips three monthly loops when they would change nothing. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "modifier_reset_once"
 name = "Single modifier reset"
 description = "Prototype: resets a country's modifier list once per recalculation instead of twice. Same answers."
@@ -242,9 +250,57 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "modifier_reset_in_place"
+name = "Modifier reset in place"
+description = "Prototype: empties a country's modifier list in place instead of freeing and rebuilding it. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "reform_validate"
+name = "Single reform potential check"
+description = "Prototype: checks a reform's potential once, not twice, when the game drops invalid reforms. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "govname_select"
+name = "Government name shortcut"
+description = "Prototype: skips the government names whose simple tests fail, testing each once. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "trigger_switch_cache"
+name = "Trigger switch cache"
+description = "Prototype: a trigger_switch parses its cases once, not on every run. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_flag_index"
 name = "Province flag index"
 description = "Prototype: province walks led by a flag test visit only the provinces that may hold it. Same results."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "is_number"
+name = "Number test"
+description = "Prototype: tells whether an exported value is a number without building a regular expression. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "province_modifier_heap"
+name = "Province modifier memory"
+description = "Prototype: province modifier recalculations take their memory from the faster allocator. Same results."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -269,6 +325,110 @@ default = false
 id = "ets_lookup"
 name = "Per-thread slot lookup"
 description = "Prototype: finds a thread's slot without calling tbb.dll; reads country modifiers without it. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "country_flag_scan"
+name = "Country flag search"
+description = "Prototype: searches a country's flags 8 at a time once it has many (late games, big mods). Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "timed_modifier_skip"
+name = "Modifier expiry skip"
+description = "Prototype: skips a province's daily check for expired modifiers while none can have ended. Same result."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "fleet_reach"
+name = "Fleets in reach"
+description = "Prototype: builds each province's daily list of fleets in reach from one copy of the fleets. Same lists."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "parfor_tasks"
+name = "Parallel loop tasks"
+description = "Prototype: a parallel loop queues no more tasks than it has items to share, and its wait pauses. Same results."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "parfor_pool"
+name = "Parallel loop pool"
+description = "Prototype: the daily tick's parallel loops run on Bellows' own thread pool, in bigger pieces. Same results."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "favors_scan"
+name = "Favor update scan"
+description = "Prototype: the monthly favor update walks a list of the live countries taken once per month. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "variable_op"
+name = "Variable effect store"
+description = "Prototype: the change, subtract, multiply and divide variable effects reuse the entry they found. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "trade_power_skip"
+name = "Trade power reuse"
+description = "Prototype: keeps a province's daily trade power while nothing it is computed from changed. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "same_federation"
+name = "Federation test"
+description = "Prototype: tests whether two countries share a federation without copying shared pointers. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "cannon_merge"
+name = "Fleet cannon count"
+description = "Counts each fleet's cannons for the monthly ranking from the 8 modifiers it reads, not all. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "building_modifier_share"
+name = "Building modifier sharing"
+description = "Prototype: shares one copy of each building's modifier instead of copying it per recalculation. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "main_affinity"
+name = "Main thread core"
+description = "Prototype: puts the game's main thread on a performance core or the larger-cache die, by the game's own rule."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "unit_name_index"
+name = "Unit name index"
+description = "Prototype: checks a new unit's name against a set of the country's unit names, not every unit. Same names."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -310,6 +470,30 @@ name = "Skip transfer compression"
 description = "In single player, skips compressing a save for a multiplayer transfer nobody receives."
 group = "Saving"
 affects_gameplay = false
+
+[[modules]]
+id = "save_checksum"
+name = "Save checksum"
+description = "Prototype: computes a save's checksum on several threads when saving and loading. Same value."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "save_inflate"
+name = "Save decompression"
+description = "Prototype: unpacks a compressed save faster when it loads. Same contents, checked as the game does."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "save_wake"
+name = "Shorter save stops"
+description = "Ends each save and load up to 50 ms sooner: wakes the game's sleeping helper thread. Same files."
+group = "Saving"
+affects_gameplay = false
+default = false
 
 [[modules]]
 id = "diagnostics"

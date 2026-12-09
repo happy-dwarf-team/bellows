@@ -68,9 +68,20 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"army_search_memo report", sb::ReportArmySearchMemo},
         {"save_compress report", sb::ReportSaveCompress},
         {"transfer_skip report", sb::ReportTransferSkip},
+        {"save_wake report", sb::ReportSaveWake},
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
         {"ets_lookup report", sb::ReportEtsLookup},
+        {"country_flag_scan report", sb::ReportCountryFlagScan},
+        {"timed_modifier_skip report", sb::ReportTimedModifierSkip},
+        {"fleet_reach report", sb::ReportFleetReach},
+        {"favors_scan report", sb::ReportFavorsScan},
+        {"trade_power_skip report", sb::ReportTradePowerSkip},
+        {"building_modifier_share report", sb::ReportBuildingModifierShare},
+        {"unit_name_index report", sb::ReportUnitNameIndex},
+        {"variable_op report", sb::ReportVariableOp},
+        {"same_federation report", sb::ReportSameFederation},
+        {"cannon_merge report", sb::ReportCannonMerge},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -174,22 +185,75 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: runs both relation loops of 0x2F36C0 in its own copies
             // (block replacements at 0x2F3F20 and 0x2F40B4).
             Feature("relation_month", sb::InstallRelationMonth, &cfg::relation_month_check),
+            // prototype, off by default: mid hooks at 0x2F73C5, 0x2F60F1, 0x75DD79 and after each loop.
+            Feature("month_loops", sb::InstallMonthLoops, &cfg::month_loops_check),
             // prototype, off by default: redirects the reset calls at 0x327F96, 0x93D150 and 0x93D15B.
             Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
-            // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x7371F0 and 0x737390.
+            // prototype, off by default: redirects the reset calls at 0x327F8A, 0x327F96, 0x93D150 and 0x93D15B;
+            // its [[modules]] entry comes after modifier_reset_once's, so that module's redirects of three of them
+            // stay the outer ones (Anvil chains the redirects of one call in plugin.toml's order).
+            Feature("modifier_reset_in_place", sb::InstallModifierResetInPlace, &cfg::modifier_reset_in_place_check),
+            // prototype, off by default: mid hooks at 0x7B29F4 (in 0x7B2940) and 0x7A5B8E (in 0x7A5AE0).
+            Feature("reform_validate", sb::InstallReformValidate, &cfg::reform_validate_check),
+            // prototype, off by default: mid hooks at 0x3165D0 and 0x316638 (in 0x316430).
+            Feature("govname_select", sb::InstallGovnameSelect, &cfg::govname_select_check),
+            // prototype, off by default: hooks the entries of 0x69EDF0 and 0x69EF60.
+            Feature("trigger_switch_cache", sb::InstallTriggerSwitchCache, &cfg::trigger_switch_cache_check),
+            // prototype, off by default: hooks the entries of 0x6367A0, 0xC1F860, 0x63FBC0, 0x7371F0, 0x737390, 0x76E450
+            // and 0x74E660.
             Feature("province_flag_index", sb::InstallProvinceFlagIndex, &cfg::province_flag_index_check),
+            // prototype, off by default: hooks the entry of 0x6A8C90.
+            Feature("is_number", sb::InstallIsNumber, &cfg::is_number_check),
+            // prototype, off by default; needs mimalloc in "startup" mode: hooks the entry of 0x9F9500.
+            Feature("province_modifier_heap", sb::InstallProvinceModifierHeap, &cfg::province_modifier_heap_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
             // prototype, off by default: redirects eleven calls of 0x1FD1A0 (0xD7C330, 0xD7C3B0, 0xD7C450, 0xD7CE90
             // and seven variable effects) and hooks the entry of 0x417110; variable_read's own lookups go through it.
             Feature("variable_index", sb::InstallVariableIndex, &cfg::variable_index_check),
+            // prototype, off by default: redirects the calls of 0xD7C450 in 0x6636D0, 0x663C40, 0x6641B0 and
+            // 0x664740.
+            Feature("variable_op", sb::InstallVariableOp, &cfg::variable_op_check),
             // prototype, off by default: innermost hooks of 0xDF320 and 0x93D750.
             Feature("ets_lookup", sb::InstallEtsLookup, &cfg::ets_lookup_check),
+            // prototype, off by default: an innermost hook of 0xC49DC0.
+            Feature("country_flag_scan", sb::InstallCountryFlagScan, &cfg::country_flag_scan_check),
+            // prototype, off by default: an innermost hook of 0x9F6FD0, hooks of 0x9F9DE0 and 0x9D8FC0.
+            Feature("timed_modifier_skip", sb::InstallTimedModifierSkip, &cfg::timed_modifier_skip_check),
+            // prototype, off by default: an innermost hook of 0x780770, a hook of 0x7802C0.
+            Feature("fleet_reach", sb::InstallFleetReach, &cfg::fleet_reach_check),
+            // prototype, off by default: hooks the entries of 0x1798A0, 0x17A070 and 0x179E90, and a byte patch
+            // in 0x179E90's padding.
+            Feature("parfor_tasks", sb::InstallParforTasks, &cfg::parfor_tasks_check),
+            // prototype, off by default: hooks the entries of 0x1798A0 and 0x179E90; its own worker threads.
+            Feature("parfor_pool", sb::InstallParforPool, &cfg::parfor_pool_check),
+            // prototype, off by default: an innermost hook of 0x2F99E0 and a hook of its loop 0x77EE90.
+            Feature("favors_scan", sb::InstallFavorsScan, &cfg::favors_scan_check),
+            // prototype, off by default: an innermost hook of 0xA21650, hooks of 0x9F9500, 0x327DC0, 0xA2B850
+            // and 0x329230.
+            Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
+            // prototype, off by default: an innermost hook of 0x373DC0.
+            Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
+            // off by default: the call of 0x8EA420 at 0xD54700 redirected.
+            Feature("cannon_merge", sb::InstallCannonMerge, &cfg::cannon_merge_check),
+            // prototype, off by default: six redirected call sites of 0x95DCC0.
+            Feature("building_modifier_share", sb::InstallBuildingModifierShare, &cfg::building_modifier_share_check),
+            // prototype, off by default: replaces eu4.exe's import of SetThreadAffinityMask (one call, 0x14C2DB4).
+            Feature("main_affinity", sb::InstallMainAffinity, &cfg::main_affinity_check),
+            // prototype, off by default: a hook of 0x2CE9D0 and its two unit walks replaced.
+            Feature("unit_name_index", sb::InstallUnitNameIndex, &cfg::unit_name_index_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
+            // prototype, off by default: hooks the entry of 0x171F3F0.
+            Feature("save_checksum", sb::InstallSaveChecksum, &cfg::save_checksum_check),
+            // prototype, off by default: hooks the entry of 0x153BCE0.
+            Feature("save_inflate", sb::InstallSaveInflate, &cfg::save_inflate_check),
+            // off by default: hooks the entry of 0x5C4460 and replaces the tbb thread join import; no check (it
+            // changes only how long a helper thread sleeps).
+            Feature("save_wake", sb::InstallSaveWake),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -205,10 +269,10 @@ struct Bellows : anvil::Plugin {
             // its heap import links sit inside mimalloc's (Diagnostics comes after mimalloc in plugin.toml).
             Profile("alloc_probe", sb::InstallAllocProbe, cfg::alloc_probe),
             Profile("stat_probe", sb::InstallStatProbe, cfg::stat_probe),
+            // hooks the entries of 0x1798A0 and 0x179E90 (the game's parallel loops) and only calls on.
+            Profile("parfor_probe", sb::InstallParforProbe, cfg::parfor_probe),
         };
-        std::vector<const char*> names;
-        for (const auto& m : modules) names.push_back(m.name);
-        Guarded("benchmark", [&] { sb::bench::Join(host, names); });  // the Benchmark tab, not the modules
+        Guarded("benchmark", [&] { sb::bench::Join(host); });  // the Benchmark tab, not the modules
 
         // What the core turned on (anvil.toml, the modules' `default`), and the values Anvil validated
         // (defaults, the player's file, ANVIL_BELLOWS_* overrides).
@@ -235,6 +299,13 @@ struct Bellows : anvil::Plugin {
             sb::Log(ANVIL_LOG_INFO, "listing_lookup: needs verifypath_listing, which is off; module off");
             lookup.mode = sb::Mode::Off;
         }
+        // province_modifier_heap allocates inside mimalloc's scopes, which exist only in its "startup" mode: with
+        // mimalloc off or covering the whole session it is off, not failed.
+        if (Module& heap = named("province_modifier_heap");
+            heap.mode != sb::Mode::Off && named("mimalloc").mode != sb::Mode::Startup) {
+            sb::Log(ANVIL_LOG_INFO, "province_modifier_heap: needs mimalloc in its \"startup\" scope; module off");
+            heap.mode = sb::Mode::Off;
+        }
         // text_lexer's hook must sit inside other plugins' hooks of the tokenizer: without Anvil's innermost
         // hooks (1.28.0) the module is off, not failed.
         if (Module& lexer = named("text_lexer"); lexer.mode != sb::Mode::Off && !sb::TextLexerAvailable(host)) {
@@ -246,6 +317,9 @@ struct Bellows : anvil::Plugin {
         sb::SetRamPrefetchBudget(static_cast<std::uint64_t>(cfg::ram_prefetch_budget_mb.get()));
         sb::SetFramePacingInterval(cfg::frame_pacing_interval_ms.get(),
                                    cfg::frame_pacing_input.get() == cfg::frame_pacing_input.draw);
+        sb::SetFramePacingOuter(static_cast<double>(cfg::frame_pacing_outer_fps.get()),
+                                diagnostics.has_value() && cfg::frame_pacing_check.get());
+        sb::SetFramePacingHud(static_cast<double>(cfg::frame_pacing_hud_ms.get()));
         // restart = false: a change in the overlay applies at the next check of 0x769EA0.
         Guarded("frame_pacing settings", [&] {
             const auto apply = [] {
@@ -266,14 +340,22 @@ struct Bellows : anvil::Plugin {
         sb::SetModifierLookup(cfg::modifier_value_scan.get());
         sb::SetModifierMergeDense(cfg::modifier_merge_dense.get());
         sb::SetBorderPairs(cfg::border_distance_pairs.get());
+        sb::SetProvinceFlagTest(cfg::province_flag_test.get());
+        sb::SetVariableWriteThreads(cfg::variable_write_threads.get());
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
                                     : diagnostics && cfg::save_compress_check.get() ? 2
                                                                                     : 1);
 
         std::string summary;
+        bool mimallocActive = false;
         for (auto& m : modules) {
             bool active = false;
+            // province_modifier_heap's scopes need mimalloc installed: off, not failed, when it is not.
+            if (m.name == std::string_view("province_modifier_heap") && m.mode != sb::Mode::Off && !mimallocActive) {
+                sb::Log(ANVIL_LOG_INFO, "province_modifier_heap: mimalloc is not installed; module off");
+                m.mode = sb::Mode::Off;
+            }
             try {
                 // A module's changes belong to its handle; a profile's to the Diagnostics module.
                 if (m.mode != sb::Mode::Off) active = m.install(*m.handle, m.mode);
@@ -285,12 +367,15 @@ struct Bellows : anvil::Plugin {
                 // Anything else would leave load() and skip every later module.
                 sb::Log(ANVIL_LOG_WARNING, "%s: failed; module off", m.name);
             }
+            if (&m == &modules[0]) mimallocActive = active;
             const std::string mode = active ? sb::ModeName(m.mode) : (m.mode == sb::Mode::Off ? "off" : "failed");
             summary += std::string(summary.empty() ? "" : ", ") + m.name + "=" + (mode == "failed" ? "FAILED" : mode);
             sb::bench::SetMode(m.name, mode.c_str());
         }
-        // A module without code of its own, so not in the table; it has no benchmark field (the report is full).
+        // A module without code of its own, so not in the table; its slot of the packed modes, as Diagnostics'.
         summary += std::string(", verifypath_session=") + (verifyPathSession ? "on" : "off");
+        sb::bench::SetMode("verifypath_session", verifyPathSession ? "on" : "off");
+        sb::bench::SetMode("diagnostics", diagnostics ? "on" : "off");
         sb::Log(ANVIL_LOG_INFO, "modules: %s", summary.c_str());
 
         // The plugin.toml dependency makes anvil-game load first (both are early).
@@ -303,14 +388,20 @@ struct Bellows : anvil::Plugin {
             sb::CollectMimalloc(ended ? "session end" : "session start");
             sb::NotePopsSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteNeverThrottleSession(session != nullptr && !ended && session->multiplayer != 0);
+            sb::NoteFramePacingSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteRangeWitnessSession();
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
             sb::NoteVariableIndexSession();
+            sb::NoteTriggerSwitchCacheSession();
+            sb::NoteTimedModifierSkipSession();
+            sb::NoteTradePowerSkipSession();
+            sb::NoteBuildingModifierShareSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
             if (!ended) sb::ReportTextLexer();  // its counters so far, a save read
+            if (!ended) sb::LogTokenDictCache();  // the module stays on: its counters so far, a save read
         });
         // A frame also collects once enough was freed (a counter read otherwise), for a load without a session
         // event: anvil-game published none for a save loaded from the in-game menu before Anvil 1.5.2.

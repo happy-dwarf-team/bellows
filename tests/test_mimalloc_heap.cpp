@@ -5,6 +5,7 @@
 #include <mimalloc.h>
 #include <psapi.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cassert>
 #include <cstdio>
@@ -23,6 +24,13 @@ namespace sb {
 void InitMimallocForTest(Mode mode);
 void CollectMimalloc(const char* reason);
 bool CollectMimallocIfDue();
+bool EnableMimallocScopes(bool check) noexcept;
+void EnterMimallocScope() noexcept;
+void LeaveMimallocScope() noexcept;
+struct MimallocScopeCounts {
+    LONG64 allocs, reallocs, frees, mismatches;
+};
+MimallocScopeCounts ReadMimallocScopeCounts() noexcept;
 }
 
 namespace {
@@ -291,6 +299,91 @@ void SlackSizes() {
     assert(EU4SB_MimallocStats.mismatches == mismatches);
 }
 
+// province_modifier_heap's scopes: after the switch, a thread inside a scope keeps taking new blocks from
+// mimalloc; other threads and code outside it get the Windows heap. Runs last: the scopes stay enabled.
+void Scopes() {
+    sb::g_gameReady = 0;
+    sb::InitMimallocForTest(sb::Mode::Startup);
+    assert(sb::EnableMimallocScopes(true));
+    sb::g_gameReady = 1;
+    sb::CollectMimalloc("test start");
+
+    void* outside = SB_HeapAlloc(kHeap, 0, 64);
+    assert(outside != nullptr && !Owned(outside));
+
+    sb::EnterMimallocScope();
+    sb::EnterMimallocScope();  // nested: still inside after one leave
+    sb::LeaveMimallocScope();
+    auto* inside = static_cast<unsigned char*>(SB_HeapAlloc(kHeap, HEAP_ZERO_MEMORY, 100));
+    assert(inside != nullptr && Owned(inside) && All(inside, 0, 100, 0) && SB_HeapSize(kHeap, 0, inside) == 100);
+    for (int i = 0; i < 100; ++i) inside[i] = 0x7E;
+    // A realloc inside the scope stays in mimalloc, keeps the bytes and zeroes the new ones.
+    inside = static_cast<unsigned char*>(SB_HeapReAlloc(kHeap, HEAP_ZERO_MEMORY, inside, 400));
+    assert(inside != nullptr && Owned(inside) && SB_HeapSize(kHeap, 0, inside) == 400);
+    assert(All(inside, 0, 100, 0x7E) && All(inside, 100, 400, 0));
+    // Another thread, outside any scope, still gets the Windows heap.
+    std::thread([] {
+        void* other = SB_HeapAlloc(kHeap, 0, 64);
+        assert(other != nullptr && !Owned(other));
+        assert(SB_HeapFree(kHeap, 0, other));
+    }).join();
+    // Blocks freed inside the scope do not count towards a collect.
+    std::vector<void*> churn;
+    for (int i = 0; i < 1200; ++i) churn.push_back(SB_HeapAlloc(kHeap, 0, 64 * 1024));
+    for (void* p : churn) {
+        assert(Owned(p));
+        assert(SB_HeapFree(kHeap, 0, p));
+    }
+    assert(!sb::CollectMimallocIfDue());
+    // A write past the requested size shows when the block is freed inside the scope.
+    auto* overrun = static_cast<unsigned char*>(SB_HeapAlloc(kHeap, 0, 100));
+    overrun[mi_usable_size(overrun) - 1] = 0;
+    assert(SB_HeapFree(kHeap, 0, overrun));
+    sb::LeaveMimallocScope();
+
+    const sb::MimallocScopeCounts counts = sb::ReadMimallocScopeCounts();
+    assert(counts.allocs == 1 + 1200 + 1 && counts.reallocs == 1 && counts.frees == 1200 + 1);
+    assert(counts.mismatches == 1);
+
+    // Outside the scope again: new blocks from the Windows heap, a realloc moves the scope's block there,
+    // and frees of mimalloc blocks are counted for the collect.
+    void* after = SB_HeapAlloc(kHeap, 0, 64);
+    assert(after != nullptr && !Owned(after));
+    inside = static_cast<unsigned char*>(SB_HeapReAlloc(kHeap, 0, inside, 800));
+    assert(inside != nullptr && !Owned(inside) && SB_HeapSize(kHeap, 0, inside) == 800 && All(inside, 0, 100, 0x7E));
+    for (void* p : {outside, after, static_cast<void*>(inside)}) assert(SB_HeapFree(kHeap, 0, p));
+    assert(sb::ReadMimallocScopeCounts().frees == 1200 + 1);
+
+    // Time per block, the shape of a recalculation: a burst of small blocks of mixed sizes, freed in the order a
+    // destructor frees them, then allocated again. Inside the scope (with its check counters, the slower case)
+    // against the Windows heap outside it. Median of 9 rounds.
+    const auto round = [](bool scoped) {
+        constexpr int kBlocks = 4096, kRepeats = 50;
+        std::vector<void*> blocks(kBlocks);
+        if (scoped) sb::EnterMimallocScope();
+        LARGE_INTEGER t0, t1, f;
+        QueryPerformanceCounter(&t0);
+        for (int r = 0; r < kRepeats; ++r) {
+            for (int i = 0; i < kBlocks; ++i) blocks[i] = SB_HeapAlloc(kHeap, 0, 24 + (i * 37) % 700);
+            for (int i = 0; i < kBlocks; ++i) SB_HeapFree(kHeap, 0, blocks[i]);
+        }
+        QueryPerformanceCounter(&t1);
+        if (scoped) sb::LeaveMimallocScope();
+        QueryPerformanceFrequency(&f);
+        return static_cast<double>(t1.QuadPart - t0.QuadPart) * 1e9 / static_cast<double>(f.QuadPart) /
+               (2.0 * kBlocks * kRepeats);
+    };
+    std::vector<double> windows, scoped;
+    for (int i = 0; i < 9; ++i) {
+        windows.push_back(round(false));
+        scoped.push_back(round(true));
+    }
+    std::sort(windows.begin(), windows.end());
+    std::sort(scoped.begin(), scoped.end());
+    std::printf("mimalloc_heap: ns per allocation or free, Windows heap %.1f, mimalloc scope %.1f\n", windows[4], scoped[4]);
+    assert(scoped[4] < windows[4]);
+}
+
 }  // namespace
 
 int main() {
@@ -300,6 +393,7 @@ int main() {
     StartupMode();
     WholeSessionMode();
     LargeBlocks();
+    Scopes();
     std::puts("mimalloc_heap: ok");
     return 0;
 }

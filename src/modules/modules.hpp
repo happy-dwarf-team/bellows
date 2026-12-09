@@ -57,14 +57,53 @@ extern FindFn g_variableIndexFind;  // variable_index's lookup while it is on, f
 bool InstallVariableIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteVariableIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallMainAffinity(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
+bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
+bool InstallTimedModifierSkip(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportTimedModifierSkip();  // at exit: timed_modifier_skip.tsv once more
+void NoteTimedModifierSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
+bool InstallFleetReach(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportFleetReach();  // at exit: fleet_reach.tsv once more
+bool InstallFavorsScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportFavorsScan();  // at exit: favors_scan.tsv once more
+bool InstallTradePowerSkip(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportTradePowerSkip();  // at exit: trade_power_skip.tsv once more
+bool InstallBuildingModifierShare(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportBuildingModifierShare();  // at exit: building_modifier_share.tsv once more
+void NoteBuildingModifierShareSession() noexcept;  // a save loaded or left: drop the cached copies
+bool InstallUnitNameIndex(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportUnitNameIndex();  // at exit: unit_name_index.tsv once more
+bool InstallVariableOp(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportVariableOp();  // at exit: variable_op.tsv once more
+bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
+void ReportSameFederation();  // at exit: same_federation.tsv once more
+bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
+void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
+void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallModifierResetInPlace(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallGovnameSelect(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallTriggerSwitchCache(anvil::Host& host, Mode mode);  // prototype, off by default
+void NoteTriggerSwitchCacheSession() noexcept;  // from anvil-game's session event: the kept objects are freed
 bool InstallProvinceFlagIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteProvinceFlagIndexSession() noexcept;  // from anvil-game's session event: the index starts over
+void SetProvinceFlagTest(bool on);  // province_flag_test: whether InstallProvinceFlagIndex also hooks the flag test
+bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallSaveChecksum(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallSaveInflate(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallSaveWake(anvil::Host& host, Mode mode);  // off by default, in the Default and M&T 3.0 profiles
+bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
+void SetVariableWriteThreads(bool on);  // the value variable_write_threads, before InstallVariableWrite
 void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: the indexes are rebuilt
 bool InstallPopsPacing(anvil::Host& host, Mode mode);
 void NotePopsSession(bool multiplayer) noexcept;  // from anvil-game's session event
@@ -83,6 +122,7 @@ bool InstallMonthlyProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallProvinceLoopProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallAllocProbe(anvil::Host& host, Mode mode);  // diagnostic
 bool InstallStatProbe(anvil::Host& host, Mode mode);  // diagnostic
+bool InstallParforProbe(anvil::Host& host, Mode mode);  // diagnostic
 // From anvil-game's session event: stat_probe's phase (a save loaded, or left). No-op when off.
 void NoteStatProbeSession(bool ended) noexcept;
 
@@ -101,6 +141,12 @@ std::int64_t DayClockCallbackTicks() noexcept;
 void SetFramePacingInterval(std::int64_t milliseconds, bool draw_on_input);
 // The same while the game runs (the overlay, any thread): the next check uses the values.
 void ChangeFramePacing(std::int64_t milliseconds, bool draw_on_input);
+// Before InstallFramePacing: the outer cadence's frames a second (0 = off, not installed), and count-only
+// (Diagnostics' frame_pacing_check: decide and count, skip nothing).
+void SetFramePacingOuter(double fps, bool count_only);
+// Before InstallFramePacing: the HUD throttle's interval in frames without a new day (0 = off).
+void SetFramePacingHud(double milliseconds);
+void NoteFramePacingSession(bool multiplayer) noexcept;  // from anvil-game's session event
 // Before InstallVerifyPathListing: verifypath_session.
 void SetVerifyPathSession(bool on) noexcept;
 // Before InstallSaveCompress: save_compress_parallel, 0 off, 1 on, 2 verify.
@@ -113,6 +159,17 @@ void CollectMimalloc(const char* reason);
 // The same once 64 MiB of mimalloc blocks were freed since the last collect
 // (on the main thread, at a frame); true when it collected.
 bool CollectMimallocIfDue();
+// mimalloc = "startup": code between EnterMimallocScope and LeaveMimallocScope on a thread keeps taking its new
+// blocks from mimalloc after the switch (province_modifier_heap). EnableMimallocScopes, before the game starts,
+// returns false when mimalloc is not installed in "startup" mode; with `check` the scopes count their
+// allocations, reallocations and frees and check each freed block's slack bytes.
+bool EnableMimallocScopes(bool check) noexcept;
+void EnterMimallocScope() noexcept;
+void LeaveMimallocScope() noexcept;
+struct MimallocScopeCounts {
+    LONG64 allocs, reallocs, frees, mismatches;
+};
+MimallocScopeCounts ReadMimallocScopeCounts() noexcept;
 
 // Stops learning and saves the access profile (after the game-ready event).
 void FinishOpenWarmup();
@@ -136,6 +193,7 @@ void ReportZipProfile();
 void ReportTokenDictProfile();
 void ReportTokenDictCache();
 void ReportTextLexer();  // at ready and after each save read (the module stays on)
+void LogTokenDictCache();  // the log lines only, after a save read (the benchmark report is done by then)
 void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();
@@ -152,6 +210,7 @@ void ReportNeverThrottle();
 void ReportProvinceViewLeak();
 void ReportSaveCompress();
 void ReportTransferSkip();
+void ReportSaveWake();
 void ReportHistoryAdd();
 void ReportFixedRead();
 void ReportFramePacing();

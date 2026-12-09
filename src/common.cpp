@@ -15,10 +15,25 @@ double TicksToMs(LONG64 ticks) {
 
 void Log(AnvilLogLevel level, const char* format, ...) {
     char buffer[1024];
-    va_list args;
+    va_list args, again;
     va_start(args, format);
-    std::vsnprintf(buffer, sizeof(buffer), format, args);
+    va_copy(again, args);
+    const int length = std::vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
+    if (length >= static_cast<int>(sizeof(buffer))) {
+        // A longer line (the modules summary) is written whole, not cut at the buffer's end.
+        try {
+            std::string longer(static_cast<std::size_t>(length) + 1, '\0');
+            std::vsnprintf(longer.data(), longer.size(), format, again);
+            va_end(again);
+            longer.resize(static_cast<std::size_t>(length));
+            anvil::Host{}.log(level, longer.c_str());
+            return;
+        } catch (...) {
+            // No memory: the cut line below.
+        }
+    }
+    va_end(again);
     anvil::Host{}.log(level, buffer);  // nothing before the plugin loads
 }
 

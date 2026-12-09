@@ -318,6 +318,54 @@ rva = 0x16F8628
 sha256 = "F27205695918020AA2CCA2A142B99AC998BF85F50853E54BE627DBF764F78616"
 size = 10
 
+[symbol.token_dict_add]
+memory = "code"
+signature = "int (const void* word, bool flag)"
+note = "adds a word (std::string) to the keyword tree at run time and appends it to the run-time token vector; hooked at its entry"
+sha256 = "894AE38A2D3E4AA0AF258FA5418BD008307C54C40E7BA89AB54F1BF715D010B3"
+size = 16
+build."eu4-1.37.5-steam-win64" = { rva = 0x170D410 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x16F7030 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x16F7030 }
+
+[symbol.token_dict_destroy]
+memory = "code"
+signature = "void ()"
+note = "deletes the run-time tokens and empties the keyword tree (the first start without a language, and at exit); hooked at its entry"
+size = 17
+
+[symbol.token_dict_destroy.build."eu4-1.37.5-steam-win64"]
+rva = 0x170D910
+sha256 = "10CE5BB5C2ED892F80F4CF71D530677CB5BF5000AAB42DE67BEF0B55C693DF39"
+
+[symbol.token_dict_destroy.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F7530
+sha256 = "DD4E4B33A3A005D1010E700ADB5050F54ECD3784688D6A58C370B4D48E167492"
+
+[symbol.token_dict_destroy.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F7530
+sha256 = "DD4E4B33A3A005D1010E700ADB5050F54ECD3784688D6A58C370B4D48E167492"
+
+[symbol.token_initialised_store]
+memory = "code"
+values.token_initialised = { at = 3, rip_relative = 7, type = "const unsigned char" }
+note = "the teardown clears the tokens' initialised flag (the static tokens are inserted again, then it is set)"
+
+[symbol.token_initialised_store.build."eu4-1.37.5-steam-win64"]
+rva = 0x170DA32
+sha256 = "5EC7F063EE723032EF017B2A63A100E5C3561A0545E5DFE100EE5D41A31487BE"
+size = 7  # the store of 0 to the flag at the teardown's end
+
+[symbol.token_initialised_store.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F7652
+sha256 = "2B4EC3A0F3E957E8FA68CF8E2B8B226A248F4579ADB09723ED8F7B7B4868D0D5"
+size = 7
+
+[symbol.token_initialised_store.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F7652
+sha256 = "2B4EC3A0F3E957E8FA68CF8E2B8B226A248F4579ADB09723ED8F7B7B4868D0D5"
+size = 7
+
 [symbol.token_lookup_tokenizer_call]
 memory = "code"
 note = "the script tokenizer's keyword lookup"
@@ -740,6 +788,88 @@ note = "0x769EA0: the branch that draws the frame (0x14C25A0 with outer = 0)"
 build."eu4-1.37.5-steam-win64" = { rva = 0x769F9A }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x76915A }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x76915A }
+
+# frame_pacing's outer cadence (frame_pacing_outer_fps): the main loop's frame, and what it draws and refreshes.
+[symbol.outer_frame]
+sha256 = "50831D485EEFD1C799DE6A49BDF07AFBAEFF3488D281DB0FCA518F7B92AC413C"
+size = 15
+memory = "code"
+signature = "void (void* app, bool outer)"
+note = "one frame of the main loop: outer = 1 from the loop, 0 for a frame drawn from inside the daily tick (0x769EA0)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x14C25A0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x14BC400 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x14BC400 }
+
+[symbol.ingame_render]
+sha256 = "916951EEF3ABE9E644960C6376AC3526909EE0041B8D9A2710E3261BD9C4D410"
+size = 14
+memory = "code"
+signature = "void (void* idler)"
+note = "draws and presents the in-game screen, once per frame, after the frame posted the next day"
+build."eu4-1.37.5-steam-win64" = { rva = 0x8183B0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x817710 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x817710 }
+
+[symbol.idler_autosave]
+memory = "code"
+values.autosave_please_offset = { at = 3, size = 4 }
+values.autosave_text_offset = { at = 15, size = 4 }
+note = "0x826B00 (asks for or drops an autosave, from the monthly update): stores the request at the in-game screen object + autosave_please_offset and, when it drops it, clears the AUTOSAVING text's flag at + autosave_text_offset, which the render 0x8183B0 reads; the offsets differ between Steam and GOG"
+
+[symbol.idler_autosave.build."eu4-1.37.5-steam-win64"]
+rva = 0x826B9D
+sha256 = "7A10B865353D0B65DC23DCF4F9868C9EC8CE228C6F59FE71EE967D36A8A150E9"
+size = 19  # the store of the request, its test, and the store of the text flag
+
+[symbol.idler_autosave.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x825EFD
+sha256 = "E46064F3903DD0CF4EB6577B3E327F826C7E5B79F49893D56BC4369D0B5B7C64"
+size = 19
+
+[symbol.idler_autosave.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x825EFD
+sha256 = "E46064F3903DD0CF4EB6577B3E327F826C7E5B79F49893D56BC4369D0B5B7C64"
+size = 19
+
+[symbol.alerts_update]
+sha256 = "8F9FBB4D333D8E01D7CC229117DDCD94B2DD84360A17FAB2949F8BC4B44FD800"
+size = 15
+memory = "code"
+signature = "void (void* self)"
+note = "refreshes the alert icons of the top of the screen, once per frame"
+build."eu4-1.37.5-steam-win64" = { rva = 0xDF5860 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xDF3FB0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xDF3FB0 }
+
+[symbol.topbar_refresh]
+sha256 = "8E4821D7F79595AACAF2AF0A09A8DE7A8BC82AA079A67DA0A3FED821DCD74547"
+size = 14
+memory = "code"
+signature = "void (void* self)"
+note = "refreshes the top bar (date, treasury, manpower, ...), once per frame"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1435530 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x142F3D0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x142F3D0 }
+
+[symbol.outliner_update]
+sha256 = "8F9FBB4D333D8E01D7CC229117DDCD94B2DD84360A17FAB2949F8BC4B44FD800"
+size = 15
+memory = "code"
+signature = "void (void* self)"
+note = "refreshes the outliner's rows, once per frame, before the frame posts the next day"
+build."eu4-1.37.5-steam-win64" = { rva = 0x128CD30 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1286E90 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1286E90 }
+
+[symbol.membership_update]
+sha256 = "9255A4A0A047AA0B5DF6B856A60F2BFF98A6BB78AE0794E0E2BF84BD24224AD9"
+size = 18
+memory = "code"
+signature = "void (void* idler)"
+note = "refreshes the buttons of the organisations the player belongs to (HRE, papacy, ...), once per frame"
+build."eu4-1.37.5-steam-win64" = { rva = 0x80C9F0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x80BD50 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x80BD50 }
 
 # --- tick_profile ------------------------------------------------------------------
 
@@ -1200,6 +1330,57 @@ note = "called by the daily country update 0x2EE280"
 build."eu4-1.37.5-steam-win64" = { rva = 0x3288B0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x328840 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x328840 }
+
+# monthly_probe's function parts: functions the daily and monthly ticks call many times, timed per call.
+[symbol.reform_attribute_test]
+sha256 = "735CAFA117E936D0024F9077684CB01307A8EC1D866D686F5355D6A4C875453C"
+size = 16
+memory = "code"
+signature = "bool (void* owner, uint64_t attribute, uint64_t a3, uint64_t a4)"
+note = "0x7A6020: whether a country's government reforms have an attribute (the trigger 0xD135C0 and others call it); the attribute and two flags are packed in the second argument"
+build."eu4-1.37.5-steam-win64" = { rva = 0x7A6020 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x7A5390 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x7A5390 }
+
+[symbol.same_federation_test]
+sha256 = "0980DBF5B147262EAED3B57A530B7E53BB52255A7BA5C30BB05744588B7396CB"
+size = 15
+memory = "code"
+signature = "bool (void* country, uint64_t tag, uint64_t a3, uint64_t a4)"
+note = "0x373DC0: whether a country and the country of a tag are in the same federation (copies two shared pointers)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x373DC0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x373C90 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x373C90 }
+
+[symbol.province_modifiers_fill]
+sha256 = "9446E6BC9E0624F00DD9D24C4A65B25ADE46EEB49EB6A523B42E2BC53720D752"
+size = 14
+memory = "code"
+signature = "void (void* modifiers)"
+note = "0x960330: fills a province's modifier object (province + 0x988) through its table of slots; called by 0x9F9500 after the object's reset"
+build."eu4-1.37.5-steam-win64" = { rva = 0x960330 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95F560 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95F560 }
+
+[symbol.province_building_slot]
+sha256 = "94C38A1D378AF24246728ED9C8CF8CB30CB7E59D295FBF08DD32D5B0146971A3"
+size = 16
+memory = "code"
+signature = "void (void* context)"
+note = "0x95DCC0: the buildings slot of 0x960330's table; copies each building's modifier to the heap and adds it to the province's object"
+build."eu4-1.37.5-steam-win64" = { rva = 0x95DCC0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95CEF0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95CEF0 }
+
+[symbol.region_season_test]
+sha256 = "50831D485EEFD1C799DE6A49BDF07AFBAEFF3488D281DB0FCA518F7B92AC413C"
+size = 15
+memory = "code"
+signature = "bool (void* region, const void* date, uint64_t a3, uint64_t a4)"
+note = "0xA5AB80: whether a date falls in one of a region's seasonal intervals (the region's interval vector at +0xD8, its count at +0xE4)"
+build."eu4-1.37.5-steam-win64" = { rva = 0xA5AB80 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA59B40 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA59B40 }
 
 [symbol.country_modifiers]
 sha256 = "C8B38B9201635DE7981835CFC2D591D521CD9D6A2C326BE08F4D735D7BD35896"
@@ -2955,7 +3136,7 @@ values.flags_end_offset = { at = 0x327, size = 4, is = 0x1D0 }
 values.flags_offset = { at = 0x32E, size = 4, is = 0x1C8 }
 values.permanent_flags_end_offset = { at = 0x348, size = 4, is = 0x210 }
 values.permanent_flags_offset = { at = 0x34F, size = 4, is = 0x208 }
-note = "0xC4DB60: the province flag test: a scope without a province (+0x28 == 0) logs an error and answers false; else the flag id from vtable +0x80, then a scan of the province's two int16 vectors (+0x1C8..+0x1D0, then +0x208..+0x210; province = game state + 0x1CA8 base + id * 0x2E10). Not hooked: the module reads its layout; the whole function"
+note = "0xC4DB60: the province flag test: a scope without a province (+0x28 == 0) logs an error and answers false; else the flag id from vtable +0x80, then a scan of the province's two int16 vectors (+0x1C8..+0x1D0, then +0x208..+0x210; province = game state + 0x1CA8 base + id * 0x2E10). Hooked only with province_flag_test (province_flag_index): a clear bit answers false; the whole function"
 
 [symbol.province_flag_test.build."eu4-1.37.5-steam-win64"]
 rva = 0xC4DB60
@@ -2993,6 +3174,36 @@ size = 626
 rva = 0xC47F40
 sha256 = "8580D3BE3298E5D7A2B3390B4C4ABBF269478D627404A6660C2C6AA31E5CA201"
 size = 626
+
+[symbol.country_flag_test]
+memory = "code"
+signature = "bool (void* trigger, void* scope)"
+values.scope_tag_switch_offset = { at = 0x36, size = 1, is = 0x4B }
+values.scope_tag_offset = { at = 0x28, size = 4, is = 0x44 }
+values.scope_tag_alt_offset = { at = 0x30, size = 4, is = 0x2C }
+values.flag_getter_slot = { at = 0x328, size = 4, is = 0x80 }
+values.country_flag_db = { at = 0x347, rip_relative = 0x34B, type = "const unsigned char* const" }
+values.country_list_offset = { at = 0x34E, size = 4, is = 0x118 }
+values.flags_end_offset = { at = 0x359, size = 4, is = 0x288 }
+values.flags_offset = { at = 0x360, size = 4, is = 0x280 }
+values.second_flags_end_offset = { at = 0x382, size = 4, is = 0x308 }
+values.second_flags_offset = { at = 0x389, size = 4, is = 0x300 }
+note = "0xC49DC0: a country flag test. The scope's tag at +0x44 (+0x2C when the byte at +0x4B is 0); a tag with top byte 0 logs a script error and answers false. Otherwise the flag id from the trigger's vtable +0x80 (0xC49790) and a search of the country's 16-bit ids at +0x280..+0x288, then +0x300..+0x308, one at a time; true at the first match. Reads only; the whole function"
+
+[symbol.country_flag_test.build."eu4-1.37.5-steam-win64"]
+rva = 0xC49DC0
+sha256 = "714388F774562F9E2559FA328DECDB10FA884643A1BF610B0C9F719E0DBC381C"
+size = 959
+
+[symbol.country_flag_test.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xC48570
+sha256 = "E0B473B7AA55D30753B47D396BD66C59330A39BC31E69666ABFF354FA8B4BF2E"
+size = 959
+
+[symbol.country_flag_test.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xC48570
+sha256 = "E0B473B7AA55D30753B47D396BD66C59330A39BC31E69666ABFF354FA8B4BF2E"
+size = 959
 
 [symbol.flag_test_make]
 memory = "code"
@@ -3145,6 +3356,50 @@ size = 155
 rva = 0x94820
 sha256 = "732468F0BBC2C8A2A290DAE2AC50FB9F92F4094EA3411139805B20A5C0F57D88"
 size = 155
+
+[symbol.random_province_list]
+memory = "code"
+signature = "void (void* effect, void* scope, void* list)"
+values.scope_stack_offset = { at = 0x2E, size = 1, is = 0x20 }
+values.list_offset = { at = 0x3F, size = 4, is = 0x1CD8 }
+values.list_count_offset = { at = 0x46, size = 4, is = 0x1CE4 }
+values.template_offset = { at = 0x66, size = 1, is = 0x28 }
+values.template_visible_offset = { at = 0x69, size = 4, is = 0x228 }
+values.province_id_offset = { at = 0x76, size = 1, is = 0x20 }
+values.scope_tag_stack_offset = { at = 0x7B, size = 1, is = 0x4C }
+values.scope_province_stack_offset = { at = 0x90, size = 1, is = 0x48 }
+values.children_offset = { at = 0x94, size = 1, is = 0x40 }
+values.child_count_offset = { at = 0x98, size = 1, is = 0x4C }
+values.evaluate_slot = { at = 0xAF, size = 1, is = 0x30 }
+values.array_count_offset = { at = 0xCA, size = 1, is = 0x14 }
+values.array_capacity_offset = { at = 0xD2, size = 1, is = 0x10 }
+values.array_data_offset = { at = 0x10C, size = 1, is = 0x08 }
+note = "0x63FBC0, random_province's list (slot 0x98 of its effect, called by 0x63F6A0): a scope from the caller's (0x6F7140), then for each entry of the province list whose template has bit 3 of +0x228: the scope's province (+0x28) and tag (+0x2C, \"---\"), the limit's children at +0x40 (count +0x4C) through vtable +0x30 until one is false, else the province id appended to the int array (data +8, capacity +0x10, count +0x14; when full, capacity max(2 x capacity, count + 1) from operator new through a thunk and int_array_set_data); the whole function"
+
+[symbol.random_province_list.build."eu4-1.37.5-steam-win64"]
+rva = 0x63FBC0
+sha256 = "E3F6FBA012E8024EEBD98310DC40C72D50E4C41C6CC4D5038BCE6129A2ECC692"
+size = 346
+
+[symbol.random_province_list.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x63F690
+sha256 = "143EA39E4A09D6A289FFB18345794F12337246EBE9468CDF416DF0AFE77C4A90"
+size = 346
+
+[symbol.random_province_list.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x63F690
+sha256 = "143EA39E4A09D6A289FFB18345794F12337246EBE9468CDF416DF0AFE77C4A90"
+size = 346
+
+[symbol.int_array_set_data]
+sha256 = "F607E4032C770A16312970166E8BEE97DC26035B325613F9F8B49CED89F55BB6"
+size = 96
+memory = "code"
+signature = "void (void* array, void* data, int32_t capacity)"
+note = "0xCF9F0: copies an int array's count of entries into new data, frees the old data through the array's vtable +0x10 and sets data (+8) and capacity (+0x10); 0x63FBC0 grows its list with it; the whole function"
+build."eu4-1.37.5-steam-win64" = { rva = 0xCF9F0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xCFA20 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xCFA20 }
 
 # --- variable_read (prototype, off by default) -------------------------------------------
 # A province's (+0x238) and a country's (+0x330) script variables: a 0x50-byte object, its vtable at +0 and an
@@ -4161,3 +4416,1736 @@ note = "0x93D130: the constructor 0x939EF0(object, country) right after modifier
 build."eu4-1.37.5-steam-win64" = { rva = 0x93D15B }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x93C38B }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x93C38B }
+
+# --- modifier_reset_in_place (off by default) -----------------------------------------------
+# Also redirects modifier_first_reset_call, modifier_second_reset_destroy_call and
+# modifier_second_reset_construct_call above.
+
+[symbol.modifier_first_reset_destroy_call]
+memory = "code"
+note = "0x327DC0: the destructor 0x93AE10(object) of the country's modifier object at country + 0x28C8, right before modifier_first_reset_call"
+
+[symbol.modifier_first_reset_destroy_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x327F8A
+sha256 = "07F2484B949CBC87B87BB47D365DE0341F6B4B75A3A222CD834F4923AE434A59"
+size = 5
+
+[symbol.modifier_first_reset_destroy_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x327F1A
+sha256 = "E55111040E7AE23EEB271820330B1B69ABF53D89B2DAA700840E7806BC85A5CD"
+size = 5
+
+[symbol.modifier_first_reset_destroy_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x327F1A
+sha256 = "E55111040E7AE23EEB271820330B1B69ABF53D89B2DAA700840E7806BC85A5CD"
+size = 5
+
+[symbol.modifier_clear]
+sha256 = "5B30804C857E63094677AAD790F88774460FC09ED28542A36A7FC7CC295FF1D0"
+size = 14
+memory = "code"
+signature = "void (void* modifier)"
+note = "0x8E6190: empties a modifier sub-object (entry count 0, the value array sized again when the sub-object is one, its two lists emptied), keeping its heap blocks; the modifier object's constructor 0x939EF0 ends with it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x8E6190 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x8E53C0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x8E53C0 }
+
+[symbol.modifier_assign]
+sha256 = "5C2EC20712204E1AA3591C0DD659530BA26AC93663D1D68731F96619CDDE709B"
+size = 23
+memory = "code"
+signature = "void* (void* to, const void* from)"
+note = "0x8EA2D0: assigns a modifier sub-object (0xC0 bytes): the name, entry count 0, the owned list, and the entries when the destination's first flag is set; the recalculation table that 0x93D130 runs uses it to copy modifiers into the modifier object's sub-objects"
+build."eu4-1.37.5-steam-win64" = { rva = 0x8EA2D0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x8E9500 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x8E9500 }
+
+[symbol.modifier_static_assign]
+sha256 = "796CD937E66FBDE02F42DD18B7CDFE7F98D6A86EDA6A68B97E6372405D2BF022"
+size = 21
+any = [17, 18, 19, 20]
+memory = "code"
+signature = "void* (void* to, const void* from)"
+note = "0x329EE0: assigns a 0x178-byte modifier sub-object: 0x8EA2D0's part, then the descriptive flag, lists and strings and the bytes at 0x150, reusing the destination's heap blocks; the recalculation table copies static modifiers into the modifier object with it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x329EE0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x329E70 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x329E70 }
+
+# --- is_number (prototype, off by default) --------------------------------------------------
+
+[symbol.is_number_match]
+memory = "code"
+signature = "bool (const void* text)"
+values.capacity_offset = { at = 0x160, size = 1, is = 0x18 }
+values.inline_capacity = { at = 0x161, size = 1, is = 0x10 }
+note = "0x6A8C90 (called from 0x6A9230 and 0x6A9810, export_to_variable's country and province values): builds an std::regex of is_number_pattern (ECMAScript, through 0x6DA5B0) and answers regex_match over the text (the inline buffer while the capacity at +0x18 is below 16, else the pointer at +0) up to its first NUL; the whole function"
+
+[symbol.is_number_match.build."eu4-1.37.5-steam-win64"]
+rva = 0x6A8C90
+sha256 = "27D63F3C98E84EBB76DAB2AF25023AF483A87124CD3B7D0A49542F2F00B803C7"
+size = 1436
+
+[symbol.is_number_match.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x6A8760
+sha256 = "718D5CC8AF05F004F3FD137306DD5AFC6D68F24F7CE0A51F9B6E11DD0743FCBE"
+size = 1436
+
+[symbol.is_number_match.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x6A8760
+sha256 = "718D5CC8AF05F004F3FD137306DD5AFC6D68F24F7CE0A51F9B6E11DD0743FCBE"
+size = 1436
+
+[symbol.is_number_pattern]
+sha256 = "D8CD02DA2BEAA16ED4B82AAC9EA1199E61B21681A349758E0E6F5822EAD9FE59"
+size = 20
+memory = "read"
+note = "the 20 characters of 0x6A8C90's pattern, \\-?[0-9]+(\\.[0-9]*)? (0x6A8C90 + 0x14B passes its end, 0x6DA5B0 + 0x2D its start)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1CA8FD0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1C91CC0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1C91CC0 }
+
+# --- parfor_probe (diagnostic) --------------------------------------------------------------
+# The game's parallel loops come from one template: the caller builds a work set on its stack (behaviour 2: the
+# caller takes items itself while it waits), starts it with 0x1798A0 (count items from `start`; the item function
+# and an optional end function are std::function objects) and waits in 0x179E90. The start allocates the shared
+# work data, queues hw - 1 tasks on the short-task pool whatever the count, and each task and the waiting caller
+# claim one index at a time (`lock xadd` on the next index) until the last; the caller's wait ends once the
+# finished count reaches the last index. The loop returns then: nothing waits for the tasks that found no index
+# left (the job list is released without a wait; 0x179DF0 waits only for behaviours 0 and 1).
+
+[symbol.workset_start]
+sha256 = "7EE933E3D8E4A005FB069BCDA983F34E3337B04347E9EB6019D7174208FD31B8"
+size = 116
+any = [66, 67, 68, 69]
+memory = "code"
+signature = "void (void* workset, int32_t unused, int32_t start, int32_t count, const void* item, const void* on_end)"
+values.behaviour_offset = { at = 88, size = 1, is = 0x20 }
+values.work_data_offset = { at = 115, size = 1, is = 0x10 }
+note = "the parallel loop's start: waits for and clears the work set's previous data, locks it, makes the shared work data (the task count is the machine's threads - 1 for behaviour 2, whatever the item count), copies the end and item functions into it and queues that many tasks; the first int argument is not used"
+build."eu4-1.37.5-steam-win64" = { rva = 0x1798A0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1798D0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1798D0 }
+
+[symbol.workset_wait]
+sha256 = "68FBE3E551006ACF7835F5836D3D71319B974477492D2BF8B2A2B68209C514B5"
+size = 479
+any = [26, 27, 28, 29, 468, 469, 470, 471, 474, 475, 476, 477]
+memory = "code"
+signature = "void (void* workset)"
+values.function_impl_offset = { at = 42, size = 1, is = 0x38 }
+values.finished_count_offset = { at = 64, size = 1, is = 0x48 }
+values.last_index_offset = { at = 74, size = 4, is = 0xA8 }
+values.task_count_offset = { at = 310, size = 4, is = 0xB8 }
+values.abort_offset = { at = 196, size = 1, is = 0x60 }
+note = "the waiting caller of a behaviour-2 loop (the whole function): locks the work set; until the finished count (a pointer at work data + 0x48) reaches the last index, claims and runs items as the tasks do, and once every index is claimed spins on that test without a pause; with an end function it also counts itself as a task"
+build."eu4-1.37.5-steam-win64" = { rva = 0x179E90 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x179EC0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x179EC0 }
+
+# --- reform_validate (off by default) -------------------------------------------------------
+
+[symbol.reform_validate_mark]
+sha256 = "3047B53C60E79F3BED7895C0068F3BF4DABCB7B0A96691F9982CA6ACC85A58FA"
+size = 11  # the two argument moves, then the call of 0x7A5AE0
+memory = "code"
+note = "0x7B2940 (takes out the reforms a country no longer qualifies for): after 0x7A5880 answered true for the reform in r12, before it is passed to 0x7A5AE0"
+build."eu4-1.37.5-steam-win64" = { rva = 0x7B29F4 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x7B1D64 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x7B1D64 }
+
+[symbol.reform_validate_potential_walk]
+sha256 = "E076561C8D7A046EEC910DB0E88EC817FC809E5BD1F4C058DB92C2C3F3A48C5D"
+size = 64
+memory = "code"
+note = "0x7A5AE0: the walk over the reform's potential block (+0x1B8, count +0x1C4), each trigger's slot +0x30 with the scope at rbp - 0x79; rcx = rsi = the reform"
+build."eu4-1.37.5-steam-win64" = { rva = 0x7A5B8E }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x7A4EFE }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x7A4EFE }
+
+[symbol.reform_validate_valid_walk]
+sha256 = "644A466ABAA2F9800011D0A3411A06984D70684B199B3A7B3F9C7401F358CCCA"
+size = 14
+memory = "code"
+note = "0x7A5AE0: where the potential walk ends when every trigger held; the valid block (+0x230, count +0x23C), loaded from rsi"
+build."eu4-1.37.5-steam-win64" = { rva = 0x7A5BCE }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x7A4F3E }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x7A4F3E }
+
+# --- trigger_switch_cache (off by default) ---------------------------------------------------
+
+[symbol.trigger_switch_execute]
+memory = "code"
+signature = "void (void* effect, void* scope, int32_t flags)"
+values.cases_end_offset = { at = 0x16, size = 1, is = 0x48 }
+values.cases_begin_offset = { at = 0x24, size = 1, is = 0x40 }
+values.trigger_offset = { at = 0x53, size = 1, is = 0x38 }
+values.case_stride = { at = 0x59, size = 4, is = 0x208 }
+values.assign_slot = { at = 0x66, size = 1, is = 0x38 }
+values.validate_slot = { at = 0x70, size = 1, is = 0x68 }
+values.evaluate_slot = { at = 0x7D, size = 1, is = 0x30 }
+values.effects_offset = { at = 0x8D, size = 1, is = 0x58 }
+values.execute_slot = { at = 0x9D, size = 1, is = 0x78 }
+note = "0x69EF60: a trigger_switch effect's execution: for each case token (+0x40..+0x48, 0x208 bytes each) the trigger object at +0x38 gets slot +0x38 (assign) and +0x68 (validate) and is evaluated (+0x30); the first true case runs its effect (+0x58, slot +0x78); the whole function"
+
+[symbol.trigger_switch_execute.build."eu4-1.37.5-steam-win64"]
+rva = 0x69EF60
+sha256 = "386B434F203E619D21C5440236589307B1AF8452F7B610D881C401470AD9B3F6"
+size = 183
+
+[symbol.trigger_switch_execute.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x69EA30
+sha256 = "386B434F203E619D21C5440236589307B1AF8452F7B610D881C401470AD9B3F6"
+size = 183
+
+[symbol.trigger_switch_execute.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x69EA30
+sha256 = "386B434F203E619D21C5440236589307B1AF8452F7B610D881C401470AD9B3F6"
+size = 183
+
+[symbol.trigger_switch_read]
+memory = "code"
+signature = "void (void* effect, void* reader, int32_t key)"
+values.trigger_key = { at = 0x18, size = 4, is = 0x3325 }
+values.trigger_offset = { at = 0xB2, size = 1, is = 0x38 }
+values.reader_key_offset = { at = 0x12B, size = 4, is = 0x440 }
+note = "0x69EDF0: reads one key of a trigger_switch effect; for the on_trigger key (0x3325) it makes the trigger object with 0xB8BA90 from the reader's current key (+0x440) and stores it at +0x38; any other key is a case, assigned into +0x38, with its effect; the whole function"
+
+[symbol.trigger_switch_read.build."eu4-1.37.5-steam-win64"]
+rva = 0x69EDF0
+sha256 = "D86FEB23E44A3D4B1CF564557860345B219CA3C3FB6773E410DEE1659BA3388C"
+size = 363
+
+[symbol.trigger_switch_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x69E8C0
+sha256 = "69197C55DB00FAE482AC33E1FF2F578E69AE5FBD3A3D484F208D0756AAC92526"
+size = 363
+
+[symbol.trigger_switch_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x69E8C0
+sha256 = "69197C55DB00FAE482AC33E1FF2F578E69AE5FBD3A3D484F208D0756AAC92526"
+size = 363
+
+[symbol.trigger_create]
+memory = "code"
+signature = "void* (void* out, int32_t key)"
+note = "0xB8BA90: the game's trigger factory: writes a new trigger object for a trigger key into *out (an owning pointer, null for an unknown key) and returns out. Not hooked; its first 33 bytes"
+
+[symbol.trigger_create.build."eu4-1.37.5-steam-win64"]
+rva = 0xB8BA90
+sha256 = "BFD4324956A96F0DAF1AE031BCEB79E51241B04DC736CF1F9C026D055637FEE0"
+size = 33
+
+[symbol.trigger_create.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB8A240
+sha256 = "BFD4324956A96F0DAF1AE031BCEB79E51241B04DC736CF1F9C026D055637FEE0"
+size = 33
+
+[symbol.trigger_create.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB8A240
+sha256 = "BFD4324956A96F0DAF1AE031BCEB79E51241B04DC736CF1F9C026D055637FEE0"
+size = 33
+
+
+# --- month_loops: three monthly loops that do nothing on most calls ---------------
+
+[symbol.month_n7_setup]
+memory = "code"
+note = "0x2F36C0, before the n7 loop: begin 0xC9720 and end 0xC3050 of the country vector rsi into [rsp+0x60] and [rsp+0x70] ([rsp+0x68] = rsi), then with bl != 0 the other loop (0x2F9C50 and 0x2C6F10 per element); with bl == 0 it goes to month_n7_site with rax = the end's slot. Pinned, not changed"
+
+[symbol.month_n7_setup.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F6052
+sha256 = "34EAC06AE10FBC85DF6FEDDE84E273893824C9D2B6F691528B1B417B9BCF27BA"
+size = 159
+
+[symbol.month_n7_setup.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F6002
+sha256 = "D353CB9F345566B63DEE11FFEFA1ECAB66065084F5FD581F73CCC53B34E3AEA7"
+size = 159
+
+[symbol.month_n7_setup.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F6002
+sha256 = "D353CB9F345566B63DEE11FFEFA1ECAB66065084F5FD581F73CCC53B34E3AEA7"
+size = 159
+
+[symbol.month_n7_site]
+memory = "code"
+note = "the start of the n7 loop: mov rbx,[rax]; nop. Mid hook: the module answers the loop when the list of the country with the tag [r13] is empty"
+
+[symbol.month_n7_site.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F60F1
+sha256 = "08AF72D656D349DCCD05BEDEFFF4392E848F10B194AEB82FF9C3042C890D5991"
+size = 7
+
+[symbol.month_n7_site.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F60A1
+sha256 = "08AF72D656D349DCCD05BEDEFFF4392E848F10B194AEB82FF9C3042C890D5991"
+size = 7
+
+[symbol.month_n7_site.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F60A1
+sha256 = "08AF72D656D349DCCD05BEDEFFF4392E848F10B194AEB82FF9C3042C890D5991"
+size = 7
+
+[symbol.month_n7_loop]
+memory = "code"
+note = "the n7 loop, pinned whole: per element of rsi 0xC9A20, 0x9A010, then 0x2C6F10([r13], the element's tag +0x20) and 0xC9A30, until the iterator [rsp+0x60] reaches the end [rsp+0x70]"
+
+[symbol.month_n7_loop.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F60F8
+sha256 = "BA980C4FA7143A37DBF6688412FACC512FB1BC6CC2D0A7713B616690B12C374B"
+size = 87
+
+[symbol.month_n7_loop.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F60A8
+sha256 = "AB8453D568240889E29EFA26A1B8961EBE21A9740C030CA25984895047BEF477"
+size = 87
+
+[symbol.month_n7_loop.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F60A8
+sha256 = "AB8453D568240889E29EFA26A1B8961EBE21A9740C030CA25984895047BEF477"
+size = 87
+
+[symbol.month_n7_exit]
+memory = "code"
+note = "after the n7 loop: mov rcx,r12; call 0x2C6580 (lea rax,[rcx+0x98D0]; ret). Where the module resumes, and a mid hook for the check"
+
+[symbol.month_n7_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F614F
+sha256 = "07734D6D0B2CD8FEBC39BF70B54504CAC69362189B2CDB8DE889D00034052E8C"
+size = 8
+
+[symbol.month_n7_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F60FF
+sha256 = "07734D6D0B2CD8FEBC39BF70B54504CAC69362189B2CDB8DE889D00034052E8C"
+size = 8
+
+[symbol.month_n7_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F60FF
+sha256 = "07734D6D0B2CD8FEBC39BF70B54504CAC69362189B2CDB8DE889D00034052E8C"
+size = 8
+
+[symbol.month_n6_site]
+memory = "code"
+note = "the start of the n6 loop: lea rdx,[rbp+0x278]. Mid hook: the module answers the loop when the country r12's list (+0x14F8) is empty"
+
+[symbol.month_n6_site.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F73C5
+sha256 = "6AF67149FCC09A33BDF7AF05975F2BA173950122A948994794BEBEA26866D3F0"
+size = 7
+
+[symbol.month_n6_site.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F7375
+sha256 = "6AF67149FCC09A33BDF7AF05975F2BA173950122A948994794BEBEA26866D3F0"
+size = 7
+
+[symbol.month_n6_site.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F7375
+sha256 = "6AF67149FCC09A33BDF7AF05975F2BA173950122A948994794BEBEA26866D3F0"
+size = 7
+
+[symbol.month_n6_loop]
+memory = "code"
+values.list_offset = { at = 0x88, size = 4, is = 0x14F8 }
+note = "the n6 loop, pinned whole: rsi = [rbp-0x10], begin 0xC9720 into [rbp+0x278] and [rbp+0xB0], end 0xC3050 into [rbp+0x18] and rdi, then per element 0xC9A20, 0x9A010, the element's tag +0x20 into [rbp+0x18] and 0x289A10(r12+0x14F8, tag) into [rbp-0x70]; the body runs only when the find returns an item"
+
+[symbol.month_n6_loop.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F73CC
+sha256 = "9C30501A99DEC8417D8E1B60164906C599DF3859EBD3685198CD7F74707B86C7"
+size = 508
+
+[symbol.month_n6_loop.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F737C
+sha256 = "EE7A2EB7B0929DFB8B144FEEA4E1C49A7C2FFA183935CB4FD95E3D44967208D5"
+size = 508
+
+[symbol.month_n6_loop.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F737C
+sha256 = "EE7A2EB7B0929DFB8B144FEEA4E1C49A7C2FFA183935CB4FD95E3D44967208D5"
+size = 508
+
+[symbol.month_n6_exit]
+memory = "code"
+note = "after the n6 loop: mov rcx,r12; call 0x36CBD0 (a method of one argument). Where the module resumes, and a mid hook for the check"
+
+[symbol.month_n6_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F75C8
+sha256 = "6102EE9CA55E2862D3FC7CE91F4AB49553D13ED8B2E951BF20C48BB5125E605A"
+size = 8
+
+[symbol.month_n6_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F7578
+sha256 = "D85F8FD16BA41A4865555028F38A23700A8591A4C569B7646B89DA99128A60FA"
+size = 8
+
+[symbol.month_n6_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F7578
+sha256 = "D85F8FD16BA41A4865555028F38A23700A8591A4C569B7646B89DA99128A60FA"
+size = 8
+
+[symbol.month_post_site]
+memory = "code"
+note = "0x75D690, before the loop over every pair of countries: mov r14,[r15+0x1CF0]; mov rbx,[r15+0x1CE8]. Mid hook: the module makes the loop's copies and resumes at month_post_exit"
+
+[symbol.month_post_site.build."eu4-1.37.5-steam-win64"]
+rva = 0x75DD79
+sha256 = "75DF646ECE73966B69945EDB271B76BF31B9E5384BB1377C4DF7F815D32EC97F"
+size = 14
+
+[symbol.month_post_site.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x75CF39
+sha256 = "75DF646ECE73966B69945EDB271B76BF31B9E5384BB1377C4DF7F815D32EC97F"
+size = 14
+
+[symbol.month_post_site.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x75CF39
+sha256 = "75DF646ECE73966B69945EDB271B76BF31B9E5384BB1377C4DF7F815D32EC97F"
+size = 14
+
+[symbol.month_post_loop]
+memory = "code"
+values.month_game_state = { at = 0x3, rip_relative = 0x7, type = "const unsigned char* const" }
+note = "the loop, pinned whole: rdi = the game state; for every country [rbx] of r15's vector (+0x1CE8..+0x1CF0) and every country of the state's vector, the second's tag index (+0x20, shr 0x20, 16 bits); when 0 <= index < +0x180C of the first, the 24-byte entry +0x1800[index] lists +0x14 objects at +8, and each gets [+0x25] = [+0x24]"
+
+[symbol.month_post_loop.build."eu4-1.37.5-steam-win64"]
+rva = 0x75DD87
+sha256 = "9412C98FE3E93A0D759E6E8DC77E23F3D3B0A418B393214C2CCB1DEC4814E853"
+size = 136
+
+[symbol.month_post_loop.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x75CF47
+sha256 = "711AE11D07F760659DC71A241F96CA4D18C628940316A1C6C1F9226ABD390175"
+size = 136
+
+[symbol.month_post_loop.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x75CF47
+sha256 = "711AE11D07F760659DC71A241F96CA4D18C628940316A1C6C1F9226ABD390175"
+size = 136
+
+[symbol.month_post_exit]
+memory = "code"
+note = "after the loop: movsxd rbx,[r15+0x1D14]; then calls of methods of one argument. Where the module resumes, and a mid hook for the check"
+
+[symbol.month_post_exit.build."eu4-1.37.5-steam-win64"]
+rva = 0x75DE0F
+sha256 = "D1BB4AF44A6ED9A36DAC6D9CCD01462B17E8F80C9E9DE713D915AB59628DC159"
+size = 7
+
+[symbol.month_post_exit.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x75CFCF
+sha256 = "D1BB4AF44A6ED9A36DAC6D9CCD01462B17E8F80C9E9DE713D915AB59628DC159"
+size = 7
+
+[symbol.month_post_exit.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x75CFCF
+sha256 = "D1BB4AF44A6ED9A36DAC6D9CCD01462B17E8F80C9E9DE713D915AB59628DC159"
+size = 7
+
+[symbol.month_n7_lookup]
+memory = "code"
+values.month_country_db = { at = 0x3, rip_relative = 0x7, type = "const unsigned char* const" }
+values.country_list_offset = { at = 0x16, size = 4, is = 0x118 }
+values.items_offset = { at = 0x24, size = 4, is = 0x17A0 }
+values.count_offset = { at = 0x2B, size = 4, is = 0x17AC }
+note = "the call of the n7 loop, whole function (rcx, rdx = two tags): the country of the first tag's index, then a scan of its 16-byte list (+0x17A0, count +0x17AC) for the second tag; with a count of 0 it returns at once and writes nothing"
+
+[symbol.month_n7_lookup.build."eu4-1.37.5-steam-win64"]
+rva = 0x2C6F10
+sha256 = "78689FC6A1C9C47D304680815E62E42B0E061BA56B916D695D896F76EAFAE8D6"
+size = 118
+
+[symbol.month_n7_lookup.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2C6EC0
+sha256 = "DF555A60A938503AD6F1FEF8029106BD7A859AE8EAD3EC1428EBDCF9445517AF"
+size = 118
+
+[symbol.month_n7_lookup.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2C6EC0
+sha256 = "DF555A60A938503AD6F1FEF8029106BD7A859AE8EAD3EC1428EBDCF9445517AF"
+size = 118
+
+[symbol.month_n6_find]
+memory = "code"
+values.count_offset = { at = 0x3, size = 4, is = 0xA4 }
+values.items_offset = { at = 0x15, size = 4, is = 0x98 }
+note = "the find of the n6 loop, whole function (rcx = the list, rdx = a tag): a scan of 16-byte items (+0x98, count +0xA4) for the tag's index; null when none matches, so at once with a count of 0"
+
+[symbol.month_n6_find.build."eu4-1.37.5-steam-win64"]
+rva = 0x289A10
+sha256 = "62371D8B9BA1C37F9DD1681FEB032220CB6AB904DD04EF93BC4FBA5757289DEC"
+size = 54
+
+[symbol.month_n6_find.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2899C0
+sha256 = "62371D8B9BA1C37F9DD1681FEB032220CB6AB904DD04EF93BC4FBA5757289DEC"
+size = 54
+
+[symbol.month_n6_find.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2899C0
+sha256 = "62371D8B9BA1C37F9DD1681FEB032220CB6AB904DD04EF93BC4FBA5757289DEC"
+size = 54
+
+# --- province_modifier_heap (prototype, off by default; needs mimalloc in "startup" mode) ------------
+# A province's modifier recalculation: it builds a 0x2468-byte modifier object on the stack, moves it into the
+# province (+0x988), which frees the province's old arrays, then refills them (and copies every building's
+# modifier to the heap). The module runs the whole function as the game does, inside a mimalloc scope: its new
+# blocks come from mimalloc rather than the Windows heap.
+
+[symbol.province_calculate_modifier]
+memory = "code"
+signature = "void (void* province)"
+values.province_id_offset = { at = 0x39, size = 1, is = 0x20 }
+note = "0x9F9500: a province's modifier recalculation, whole: the random log line, the stack object's constructor 0x95C560, the move into province + 0x988 (0x9F95D0) and the destructor 0x9D58C0, then 0x960330 when the game state is ready"
+
+[symbol.province_calculate_modifier.build."eu4-1.37.5-steam-win64"]
+rva = 0x9F9500
+sha256 = "74476BB21BC036DC38B21CFFB2E423D9170ED20EE7370A25A55959FA043E03DC"
+size = 194
+
+[symbol.province_calculate_modifier.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F84E0
+sha256 = "8C9E0B111AF16E9DDA4058ABCFBFAE46A6411492CA3A8AC4B2F7FBA8195DB216"
+size = 194
+
+[symbol.province_calculate_modifier.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F84E0
+sha256 = "8C9E0B111AF16E9DDA4058ABCFBFAE46A6411492CA3A8AC4B2F7FBA8195DB216"
+size = 194
+
+[symbol.timed_modifier_prune]
+memory = "code"
+signature = "void (void* province)"
+values.prune_game_state = { at = 0x22, rip_relative = 0x26, type = "const unsigned char* const" }
+values.date_offset = { at = 0x29, size = 4, is = 0x1DD0 }
+values.modifiers_end_offset = { at = 0x36, size = 4, is = 0x2F8 }
+values.modifiers_offset = { at = 0x3D, size = 4, is = 0x2F0 }
+values.end_date_offset = { at = 0x6E, size = 1, is = 0x44 }
+values.year_base = { at = 0x7B, size = 4, is = 0xFD63AA40 }
+values.year_check = { at = 0x107, size = 1, is = 1 }
+note = "0x9F6FD0 (one caller: a province's daily update 0x9F52E0, main thread): walks the province's timed modifiers (+0x2F0..+0x2F8) from the back and removes an entry iff today (game state +0x1DD0) is after its end date (+0x44) and the end date's year, floor(floor((end + 0xFD63AA40) / 24) / 365) in 32 bits, is above 1 (+0x78..+0x105); nothing else when nothing is removed. The whole function"
+
+[symbol.timed_modifier_prune.build."eu4-1.37.5-steam-win64"]
+rva = 0x9F6FD0
+sha256 = "13A245D77183E7382E5C4BDB68DD693D68957E42CC23720771870F2E9283A91D"
+size = 1852
+
+[symbol.timed_modifier_prune.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F5FB0
+sha256 = "D6E11884D3B0C25EF593B788C098AE23E25F7721C495C8FD1B3923A865AABC94"
+size = 1852
+
+[symbol.timed_modifier_prune.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F5FB0
+sha256 = "D6E11884D3B0C25EF593B788C098AE23E25F7721C495C8FD1B3923A865AABC94"
+size = 1852
+
+[symbol.timed_modifier_add]
+memory = "code"
+signature = "void (void* province, const void* modifier, int32_t days, uint8_t a4, uint8_t a5)"
+values.province_id_offset = { at = 0x57, size = 1, is = 0x20 }
+values.modifiers_offset = { at = 0x140, size = 4, is = 0x2F0 }
+note = "0x9F9DE0: adds a timed modifier to a province (+0x20 its id): a new entry with its end date, then the sorted insert 0xA31DA0 (whose only caller this is) or a push_back into +0x2F0; the only in-game insert into that vector. The whole function"
+
+[symbol.timed_modifier_add.build."eu4-1.37.5-steam-win64"]
+rva = 0x9F9DE0
+sha256 = "9E48201436BBE871F738E66FA75E08810D397E0E6EC32836B0FDFC1580BC7531"
+size = 402
+
+[symbol.timed_modifier_add.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F8DC0
+sha256 = "1376EF22722A1941F455D0F4DE979D712D547DC0FFC429B35F72F7F14C91DAE0"
+size = 402
+
+[symbol.timed_modifier_add.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F8DC0
+sha256 = "1376EF22722A1941F455D0F4DE979D712D547DC0FFC429B35F72F7F14C91DAE0"
+size = 402
+
+[symbol.province_read_member]
+memory = "code"
+signature = "void (void* province, void* reader, int32_t a3)"
+note = "0x9D8FC0: reads one member of a province from a save or a history file; its timed-modifier member pushes entries into +0x2F0 (+0x1189), the one insert into that vector outside 0x9F9DE0. Its prologue through the first token compare (a jump table follows inside the function)"
+
+[symbol.province_read_member.build."eu4-1.37.5-steam-win64"]
+rva = 0x9D8FC0
+sha256 = "BF772C64FD4B05DBDF37A88ED5A5E3EF31A43D818AE175D6CC35FE5DE4E8CDB1"
+size = 44
+
+[symbol.province_read_member.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9D7FA0
+sha256 = "BF772C64FD4B05DBDF37A88ED5A5E3EF31A43D818AE175D6CC35FE5DE4E8CDB1"
+size = 44
+
+[symbol.province_read_member.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9D7FA0
+sha256 = "BF772C64FD4B05DBDF37A88ED5A5E3EF31A43D818AE175D6CC35FE5DE4E8CDB1"
+size = 44
+
+[symbol.fleet_reach_body]
+memory = "code"
+signature = "void (void* self, int32_t index, void** province)"
+values.fleet_reach_map = { at = 0x2E, rip_relative = 0x32, type = "const unsigned char* const" }
+values.fleet_reach_cache = { at = 0x3C, rip_relative = 0x40, type = "const unsigned char* const" }
+values.template_offset = { at = 0xC, size = 1, is = 0x28 }
+values.template_flags_offset = { at = 0xF, size = 4, is = 0x228 }
+values.template_flag = { at = 0x13, size = 1, is = 8 }
+values.reach_offset = { at = 0x1D, size = 4, is = 0x118 }
+values.reach_end_offset = { at = 0x35, size = 4, is = 0x120 }
+values.records_offset = { at = 0x5F, size = 4, is = 0x6C0 }
+values.record_size = { at = 0x66, size = 4, is = 0x230 }
+values.sea_index_offset = { at = 0x6E, size = 4, is = 0x1B0 }
+values.province_id_offset = { at = 0x79, size = 1, is = 0x20 }
+values.width_offset = { at = 0x8F, size = 4, is = 0x17C0 }
+values.distances_offset = { at = 0x9C, size = 4, is = 0x17C8 }
+values.range_offset = { at = 0xA9, size = 1, is = 4 }
+values.tag_offset = { at = 0xB6, size = 1, is = 8 }
+values.reach_capacity_offset = { at = 0xBA, size = 4, is = 0x128 }
+values.entry_size = { at = 0xD1, size = 1, is = 0x10 }
+note = "0x780770 (the body of the parallel loop 0x7802C0 for one province, on the workers): unless the province's template (+0x28) has flag 8 at +0x228, clears the province's vector of tags (+0x118..+0x120, capacity +0x128) and pushes the tag (+8) of every fleet cache entry (16 bytes; the global vector at fleet_reach_cache, rebuilt by 0x9F3210 before the loop) whose distance is below its range (+4): distances (map +0x17C8) at province sea * width (+0x17C0) + fleet sea, the sea indices at +0x1B0 of the map's records (+0x6C0, 0x230 bytes), 0 when either is below 0. The whole function"
+
+[symbol.fleet_reach_body.build."eu4-1.37.5-steam-win64"]
+rva = 0x780770
+sha256 = "42E5E7428EBC424171C88013AA899B598C80E74F3C3B286D3669933D8009F88C"
+size = 262
+
+[symbol.fleet_reach_body.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x77F9B0
+sha256 = "CBBB488E5F057309A56DFD81A697AD7D0AC00E8E72CA90FC09CE1DA526AF3D0B"
+size = 262
+
+[symbol.fleet_reach_body.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x77F9B0
+sha256 = "CBBB488E5F057309A56DFD81A697AD7D0AC00E8E72CA90FC09CE1DA526AF3D0B"
+size = 262
+
+[symbol.fleet_reach_parallel_for]
+memory = "code"
+signature = "void (const void* provinces, const void* body)"
+values.count_offset = { at = 0x26, size = 1, is = 0x14 }
+note = "0x7802C0: runs 0x780770 for every province of the array (+0x14 its count) on the workers; one caller, the provinces' daily update 0x75B2D0 on the main thread, right after the fleet cache is rebuilt (0x9F3210). The whole function"
+
+[symbol.fleet_reach_parallel_for.build."eu4-1.37.5-steam-win64"]
+rva = 0x7802C0
+sha256 = "42D712E5AECCB8948DD962397C7B2C292278863EDFCDE179F8C3DAD9D39C5D34"
+size = 1196
+
+[symbol.fleet_reach_parallel_for.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x77F500
+sha256 = "2C99589C0F4C4D63022F5CD890711799521B852C65BFD2823B81A00560550CC9"
+size = 1196
+
+[symbol.fleet_reach_parallel_for.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x77F500
+sha256 = "2C99589C0F4C4D63022F5CD890711799521B852C65BFD2823B81A00560550CC9"
+size = 1196
+# --- parfor_tasks ---------------------------------------------------------------------------------------------------
+# The start's work data comes from 0x17A070, which only the start calls: it sets the task count the start then
+# queues (the int it points to; 0 on entry: the machine's threads - 1, +1 for behaviour 1) and stores it in the work
+# data at +0xB8. A behaviour 2 loop needs no more tasks than items - 1 (the caller claims items too); fewer tasks
+# is a schedule the pool already produces when its workers wake late, and the work data's count is read only by a
+# loop with an end function.
+
+[symbol.workset_init]
+sha256 = "19CEDBED0B132AF427A0946CC13549548D219860654D0833B8C91841222B7B95"
+size = 393
+any = [46, 47, 48, 49, 93, 94, 95, 96, 101, 102, 103, 104, 120, 121, 122, 123, 145, 146, 147, 148, 165, 166, 167, 168, 199, 200, 201, 202, 239, 240, 241, 242]
+memory = "code"
+signature = "void* (void* out, int32_t behaviour, int32_t* tasks, int32_t start, int32_t count)"
+values.task_count_offset = { at = 345, size = 4, is = 0xB8 }
+note = "the start's work data: allocates it (the pointer in out[0], its control block in out[1]), sets *tasks to the machine's threads - 1 when it is 0 (+1 for behaviour 1) and stores it at task_count_offset; only the start calls it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x17A070 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x17A0A0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x17A0A0 }
+
+# In the wait 0x179E90, once every index is claimed (`cmp al, 1; jne <claim>` just before): `jmp <release the work
+# data copy and loop>`, then 13 bytes of alignment padding up to the claim loop's head. The loop spins without a pause.
+[symbol.workset_wait_spin]
+sha256 = "34F1474E34AF7A208C77C2EF4E3A081D60D1149047DB52CE4433BA1294B08E08"
+size = 18
+memory = "code"
+values.release_jump = { at = 1, size = 4, is = 0xE4 }
+note = "0x179E90 after the all-claimed test: jmp release_jump to the copy's release and the next round; the bytes after the jmp are padding no branch reaches"
+build."eu4-1.37.5-steam-win64" = { rva = 0x179F1E }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x179F4E }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x179F4E }
+
+# --- save_checksum (prototype, off by default) ------------------------------------------------
+
+[symbol.save_checksum]
+sha256 = "176D175FDE7FF4E6C11B3522ACC7F73F284AB1A4E63B1515B97E2F044332D9ED"
+size = 309
+memory = "code"
+signature = "uint32_t (void* file, int32_t count)"
+values.vector_offset = { at = 0x30, size = 1, is = 0x38 }
+values.vector_end_offset = { at = 0xC3, size = 1, is = 0x08 }
+values.inline_length_offset = { at = 0x42, size = 1, is = 0x48 }
+values.inline_data_offset = { at = 0x58, size = 1, is = 0x40 }
+values.position_offset = { at = 0xB1, size = 1, is = 0x4C }
+values.rewind_slot = { at = 0x4D, size = 1, is = 0x70 }
+note = "a memory file's 32-bit save checksum (slot +0x98 of its vtable): count -1 = inline length (+0x48) + the vector's (+0x38, end at +8); rewinds through slot +0x70, sums the inline buffer (+0x40) then the vector, two 16-bit sums that drop to 1 on overflow, and adds the bytes summed to the position (+0x4C); the whole function"
+build."eu4-1.37.5-steam-win64" = { rva = 0x171F3F0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1709070 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1709070 }
+
+# --- govname_select (off by default): the government name walk of 0x316430 ---------------------
+
+[symbol.govname_tag_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_tag_vtable = { at = 0x5A, rip_relative = 0x5E, type = "const unsigned char" }
+note = "0xBACA40: makes the trigger of `tag = X` (0x88 bytes) and stores its vtable at +0, read at +0x57; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_tag_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBACA40
+sha256 = "3D483CAAC6937595F6E94CE647D5D23FFFCE5BE798FF476F896C26008A9F0F0C"
+size = 149
+
+[symbol.govname_tag_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBAB1F0
+sha256 = "FDA6E0B5B65EDE5D1B1F3BBAFE1AE936B1F65A0074F2FB5841BD7855A1D58A64"
+size = 149
+
+[symbol.govname_tag_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBAB1F0
+sha256 = "FDA6E0B5B65EDE5D1B1F3BBAFE1AE936B1F65A0074F2FB5841BD7855A1D58A64"
+size = 149
+
+[symbol.govname_government_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_government_vtable = { at = 0x61, rip_relative = 0x65, type = "const unsigned char" }
+note = "0xBA5410: makes the trigger of `government = X` (0x98 bytes) and stores its vtable at +0, read at +0x5E; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_government_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA5410
+sha256 = "B6E6CB39F8BB5D39A93114EDDA8B69912C686D0605CA0A87D5E4AB271B8B80A9"
+size = 159
+
+[symbol.govname_government_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA3BC0
+sha256 = "6964C6B45F13DBA60DEA16ACEF18C443274BC12305876D4602127854B9EB7BDA"
+size = 159
+
+[symbol.govname_government_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA3BC0
+sha256 = "6964C6B45F13DBA60DEA16ACEF18C443274BC12305876D4602127854B9EB7BDA"
+size = 159
+
+[symbol.govname_primary_culture_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_primary_culture_vtable = { at = 0x5F, rip_relative = 0x63, type = "const unsigned char" }
+note = "0xBA48A0: makes the trigger of `primary_culture = X` (0xD0 bytes) and stores its vtable at +0, read at +0x5C; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_primary_culture_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA48A0
+sha256 = "B40CD742A885DDB86449AA6AEBB1D1C79E68F3E8114300F1F0BF960F75D70694"
+size = 130
+
+[symbol.govname_primary_culture_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA3050
+sha256 = "2F3CDF43C41D7CA0BE0099A5DDE95278809428AB165B31D2607EAA8739D62FAA"
+size = 130
+
+[symbol.govname_primary_culture_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA3050
+sha256 = "2F3CDF43C41D7CA0BE0099A5DDE95278809428AB165B31D2607EAA8739D62FAA"
+size = 130
+
+[symbol.govname_culture_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_culture_vtable = { at = 0x30, rip_relative = 0x34, type = "const unsigned char" }
+note = "0xBA4840: makes the trigger of `culture = X` (0xD0 bytes) and stores its vtable at +0, read at +0x2D; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_culture_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA4840
+sha256 = "8092E1A032631A3DA157E79C556DEF1F65035F1719A3F5FF33E3608797F8524B"
+size = 93
+
+[symbol.govname_culture_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA2FF0
+sha256 = "59657D186430780B864C25C8E0581C890858D3810825BF829C49600157E44B22"
+size = 93
+
+[symbol.govname_culture_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA2FF0
+sha256 = "59657D186430780B864C25C8E0581C890858D3810825BF829C49600157E44B22"
+size = 93
+
+[symbol.govname_culture_group_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_culture_group_vtable = { at = 0x40, rip_relative = 0x44, type = "const unsigned char" }
+note = "0xBA47D0: makes the trigger of `culture_group = X` (0xD0 bytes) and stores its vtable at +0, read at +0x3D; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_culture_group_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA47D0
+sha256 = "2040C1B2D5DFA4215BA1FFF393A8ABE90E838E09FF710B00397B4403B011A27C"
+size = 109
+
+[symbol.govname_culture_group_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA2F80
+sha256 = "6B1DFAB40F9E59C523B317F7674929497E2AD525F6BB9AEC49A214007A4FC496"
+size = 109
+
+[symbol.govname_culture_group_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA2F80
+sha256 = "6B1DFAB40F9E59C523B317F7674929497E2AD525F6BB9AEC49A214007A4FC496"
+size = 109
+
+[symbol.govname_religion_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_religion_vtable = { at = 0x3A, rip_relative = 0x3E, type = "const unsigned char" }
+note = "0xBA4BB0: makes the trigger of `religion = X` and its variants by category (0xE0 bytes) and stores its vtable at +0, read at +0x37; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_religion_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA4BB0
+sha256 = "346A431989A51CD7321C564384939508A5F72E174B0431E493F03452010FAD0B"
+size = 117
+
+[symbol.govname_religion_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA3360
+sha256 = "4AFB0B676958E0F3EBBD13F2BAC97D71E93B60FDBB788F693911EC935CF55DF0"
+size = 117
+
+[symbol.govname_religion_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA3360
+sha256 = "4AFB0B676958E0F3EBBD13F2BAC97D71E93B60FDBB788F693911EC935CF55DF0"
+size = 117
+
+[symbol.govname_religion_group_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_religion_group_vtable = { at = 0x30, rip_relative = 0x34, type = "const unsigned char" }
+note = "0xBA4C30: makes the trigger of `religion_group = X` (0xD0 bytes) and stores its vtable at +0, read at +0x2D; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_religion_group_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA4C30
+sha256 = "57101EBE4E9F4A6C727C6239C716291DB94B7F9D7A26114B8A39EAED4E58AB3D"
+size = 93
+
+[symbol.govname_religion_group_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA33E0
+sha256 = "7CFE9BB20C05A82398CA5C40B2922EB6EB50761E591EBDBC6B704B2A29941953"
+size = 93
+
+[symbol.govname_religion_group_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA33E0
+sha256 = "7CFE9BB20C05A82398CA5C40B2922EB6EB50761E591EBDBC6B704B2A29941953"
+size = 93
+
+[symbol.govname_reform_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_reform_vtable = { at = 0x58, rip_relative = 0x5C, type = "const unsigned char" }
+note = "0xBB9110: makes the trigger of `has_reform = X` (0x90 bytes) and stores its vtable at +0, read at +0x55; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_reform_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBB9110
+sha256 = "9343920515971CFC511956A046061B3615EC1546BDAF5342944DCE12B8C358E1"
+size = 154
+
+[symbol.govname_reform_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBB78C0
+sha256 = "5D26A6B3E20313871FBD1615BDAC3951C716A68A027A88AFA7E3A7B84FD4921E"
+size = 154
+
+[symbol.govname_reform_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBB78C0
+sha256 = "5D26A6B3E20313871FBD1615BDAC3951C716A68A027A88AFA7E3A7B84FD4921E"
+size = 154
+
+[symbol.govname_country_flag_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_country_flag_vtable = { at = 0x7C, rip_relative = 0x80, type = "const unsigned char" }
+note = "0xBA8570: makes the trigger of `has_country_flag = X` (0x90 bytes) and stores its vtable at +0, read at +0x79; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_country_flag_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA8570
+sha256 = "A302D587EE07134224B385A5A68D873B81923659FF1B36575CECF5C79FD05DB5"
+size = 159
+
+[symbol.govname_country_flag_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA6D20
+sha256 = "CF8B3DD47BAF64F905951457CA057F4F1E6048FF0EC85210D0A50598C17EBA0E"
+size = 159
+
+[symbol.govname_country_flag_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA6D20
+sha256 = "CF8B3DD47BAF64F905951457CA057F4F1E6048FF0EC85210D0A50598C17EBA0E"
+size = 159
+
+[symbol.govname_country_modifier_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_country_modifier_vtable = { at = 0x2F, rip_relative = 0x33, type = "const unsigned char" }
+note = "0xBA8C90: makes the trigger of `has_country_modifier = X` (0x90 bytes) and stores its vtable at +0, read at +0x2C; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_country_modifier_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xBA8C90
+sha256 = "78107FDBF425B40CFE090A0428F38E403F0E0871D528C27200B8045047D53A49"
+size = 120
+
+[symbol.govname_country_modifier_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xBA7440
+sha256 = "8043E304E25DDA8B486FDB8DE109F77102D74B840870110BE0CDCDD2B803F4B9"
+size = 120
+
+[symbol.govname_country_modifier_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xBA7440
+sha256 = "8043E304E25DDA8B486FDB8DE109F77102D74B840870110BE0CDCDD2B803F4B9"
+size = 120
+
+[symbol.govname_and_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_and_vtable = { at = 0x4F, rip_relative = 0x53, type = "const unsigned char" }
+note = "0xB9DF50: makes the trigger of an AND block (0x68 bytes) and stores its vtable at +0, read at +0x4C; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_and_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xB9DF50
+sha256 = "7EB832EA82ACCD680A2508A510F5176BFC247ECF377E6AA54EB1767E2A7E3863"
+size = 114
+
+[symbol.govname_and_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB9C700
+sha256 = "FA003289B5BD91638210691691541FD316BB776147B3816B03DB22F1E70B95DB"
+size = 114
+
+[symbol.govname_and_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB9C700
+sha256 = "FA003289B5BD91638210691691541FD316BB776147B3816B03DB22F1E70B95DB"
+size = 114
+
+[symbol.govname_or_make]
+memory = "code"
+signature = "void* (void* out)"
+values.govname_or_vtable = { at = 0x4F, rip_relative = 0x53, type = "const unsigned char" }
+note = "0xB9DFD0: makes the trigger of an OR block (0x68 bytes) and stores its vtable at +0, read at +0x4C; govname_select compares a trigger's vtable with it. Not hooked; the whole function"
+
+[symbol.govname_or_make.build."eu4-1.37.5-steam-win64"]
+rva = 0xB9DFD0
+sha256 = "F717173CB66E97E6E39C1A75E91F83E3BCE6A272D4D67EAC16A4C94C03C49BDB"
+size = 114
+
+[symbol.govname_or_make.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xB9C780
+sha256 = "506AF4A825F7477F1473A5419F5B0255D90518BEA8D9C9BD6A9E946EBFCBE655"
+size = 114
+
+[symbol.govname_or_make.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xB9C780
+sha256 = "506AF4A825F7477F1473A5419F5B0255D90518BEA8D9C9BD6A9E946EBFCBE655"
+size = 114
+
+[symbol.govname_entries]
+memory = "code"
+signature = "void* ()"
+note = "0x79B620: returns the government name entry database (made on first use); its entry vector is at +0x10 (begin) and +0x18 (end). Called by govname_select; not hooked"
+
+[symbol.govname_entries.build."eu4-1.37.5-steam-win64"]
+rva = 0x79B620
+sha256 = "3ECD885612809072886FB76740B0CB0C02E80AE04DFF1F9A7A41B4E303D79FDF"
+size = 162
+
+[symbol.govname_entries.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x79A990
+sha256 = "41233BEC327F1CAB00D77D714054534858991F0B8014ACFDBC27872A29B56F34"
+size = 162
+
+[symbol.govname_entries.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x79A990
+sha256 = "41233BEC327F1CAB00D77D714054534858991F0B8014ACFDBC27872A29B56F34"
+size = 162
+
+[symbol.govname_walk]
+memory = "code"
+note = "0x316430 (a country's government name): the walk over the entries, from the call of 0x79B620 to its end; scope at rsp + 0x30, country in r13, entry triggers at +0xE0 (count +0xEC), the pick stored at r13 + 0x2720. Mid hook at its start"
+
+[symbol.govname_walk.build."eu4-1.37.5-steam-win64"]
+rva = 0x3165D0
+sha256 = "CEB18AC49C5EF81B135F2318E5D6E5515CC0CD4874D1D8E6507D2199FF0E75BC"
+size = 104
+
+[symbol.govname_walk.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x316560
+sha256 = "630C6BB7B96FBE7DA143534B606B1C81CE407FADB37F54BFD7E7709FA34EDC1D"
+size = 104
+
+[symbol.govname_walk.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x316560
+sha256 = "630C6BB7B96FBE7DA143534B606B1C81CE407FADB37F54BFD7E7709FA34EDC1D"
+size = 104
+
+[symbol.govname_walk_done]
+sha256 = "8CDD79263A0FCF977C0B2D0D4F85896EAA3423305955AF8CD5F69BFF4A175B14"
+size = 7
+memory = "code"
+note = "0x316430: the first instructions after the walk (the scope's clean-up), where every exit of the walk lands; mid hook and the module's resume"
+build."eu4-1.37.5-steam-win64" = { rva = 0x316638 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x3165C8 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x3165C8 }
+
+# --- favors_scan --------------------------------------------------------------------------------
+
+[symbol.favors_update]
+memory = "code"
+signature = "void (void* country)"
+values.favors_available = { at = 0xA, rip_relative = 0xE, type = "const unsigned char" }
+values.valid_offset = { at = 0x18, size = 1, is = 0x27 }
+values.type_offset = { at = 0x22, size = 1, is = 0x26 }
+values.type_skipped = { at = 0x23, size = 1, is = 7 }
+values.id_offset = { at = 0x2D, size = 1, is = 0x24 }
+values.favors_rebels_index = { at = 0x31, rip_relative = 0x35, type = "const int" }
+values.favors_pirates_index = { at = 0x41, rip_relative = 0x45, type = "const int" }
+values.favors_natives_index = { at = 0x51, rip_relative = 0x55, type = "const int" }
+values.owned_count_offset = { at = 0x60, size = 4, is = 0x1344 }
+values.favors_game_state = { at = 0x6E, rip_relative = 0x72, type = "const unsigned char* const" }
+values.countries_offset = { at = 0x7F, size = 4, is = 0x1D08 }
+values.countries_count_offset = { at = 0x86, size = 4, is = 0x1D14 }
+values.tag_offset = { at = 0xB6, size = 1, is = 0x20 }
+values.wars_offset = { at = 0x131, size = 4, is = 0x1548 }
+values.wars_count_offset = { at = 0x13B, size = 4, is = 0x1554 }
+values.war_entry_shift = { at = 0x142, size = 1, is = 4 }
+values.rivals_offset = { at = 0x1A0, size = 4, is = 0x2248 }
+values.rival_tag_offset = { at = 0x1B3, size = 1, is = 0x10 }
+values.rival_next_offset = { at = 0x1C1, size = 1, is = 0x28 }
+values.statuses_offset = { at = 0x1D1, size = 4, is = 0x1510 }
+values.gains_offset = { at = 0x1DC, size = 4, is = 0x9980 }
+values.favor_offset = { at = 0x1EE, size = 1, is = 0x20 }
+values.favor_cap = { at = 0x1FD, size = 4, is = 100000 }
+note = "0x2F99E0: a country's monthly favor update, from the parallel loop 0x77EE90 only. When favors are available (0x975110) and the country is live (tag valid byte +0x27, type +0x26 not 7, id +0x24 not the rebels', pirates' or natives', owned provinces +0x1344 not 0), walks the game state's countries (+0x1D08, count +0x1D14) and for each live one writes favors (+0x20) of its status row (+0x1510, 0x48 bytes per id) toward this country: 0 for itself, for an id in this country's wars (+0x1548, 16-byte entries, count +0x1554) or rivals (+0x2248, tag +0x10, next +0x28), else the row plus this country's gain (+0x9980) clamped to 0..100000. The whole function"
+
+[symbol.favors_update.build."eu4-1.37.5-steam-win64"]
+rva = 0x2F99E0
+sha256 = "96D8EAD8361CE2A99BB5F0BB8D4D4BF8F19A6EE592125E64C752412E4E86AE37"
+size = 619
+
+[symbol.favors_update.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2F9990
+sha256 = "51979B25E1AFBAE6D0B3544ED311EDEA1A5A5234E40F6A01BA53A6E0B51454BD"
+size = 619
+
+[symbol.favors_update.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2F9990
+sha256 = "51979B25E1AFBAE6D0B3544ED311EDEA1A5A5234E40F6A01BA53A6E0B51454BD"
+size = 619
+
+[symbol.favors_parallel_for]
+memory = "code"
+signature = "void (const void* countries, const void* body)"
+note = "0x77EE90 (one caller: the monthly update 0x75D690): the parallel loop over the countries whose body (0x789180, 0x7891D0) only calls 0x2F99E0 for each. The whole function"
+
+[symbol.favors_parallel_for.build."eu4-1.37.5-steam-win64"]
+rva = 0x77EE90
+sha256 = "DF7C3F14608AA9343A8E62FED7917BD5CF0CC3078018A33C52F44FAD6BB82DBF"
+size = 1196
+
+[symbol.favors_parallel_for.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x77E0D0
+sha256 = "339F175ED0797BB88F8995FB36117532DF9D13B463DB82814886330478611C3C"
+size = 1196
+
+[symbol.favors_parallel_for.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x77E0D0
+sha256 = "339F175ED0797BB88F8995FB36117532DF9D13B463DB82814886330478611C3C"
+size = 1196
+
+# --- trade_power_skip --------------------------------------------------------------------------
+
+[symbol.trade_power_recalc]
+memory = "code"
+signature = "void (void* province)"
+values.power_offset = { at = 0x41, size = 4, is = 0x890 }
+note = "0xA21650 (one caller: a province's daily update 0x9F52E0, main thread): stores 0xA20CA0(province, out, no description, three zero extras) into province + 0x890. The whole function"
+
+[symbol.trade_power_recalc.build."eu4-1.37.5-steam-win64"]
+rva = 0xA21650
+sha256 = "B4A8FE3C54DE8E4269D99E6B43E80652EEDDE24E5DB1BBE178D719422DC98DE9"
+size = 75
+
+[symbol.trade_power_recalc.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA20630
+sha256 = "B4A8FE3C54DE8E4269D99E6B43E80652EEDDE24E5DB1BBE178D719422DC98DE9"
+size = 75
+
+[symbol.trade_power_recalc.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA20630
+sha256 = "B4A8FE3C54DE8E4269D99E6B43E80652EEDDE24E5DB1BBE178D719422DC98DE9"
+size = 75
+
+[symbol.trade_power_calc]
+memory = "code"
+values.node_offset = { at = 0x42, size = 4, is = 0xE8 }
+values.node_check_slot = { at = 0x54, size = 1, is = 0x40 }
+values.trade_power_country_db = { at = 0x60, rip_relative = 0x64, type = "const unsigned char* const" }
+values.controller_offset = { at = 0x67, size = 4, is = 0x470 }
+values.countries_offset = { at = 0x76, size = 4, is = 0x118 }
+values.technology_offset = { at = 0x81, size = 4, is = 0x2440 }
+values.technology_flag_offset = { at = 0x88, size = 1, is = 0x79 }
+values.company_flags_offset = { at = 0x9A, size = 4, is = 0x958 }
+values.company_bit = { at = 0x9E, size = 1, is = 4 }
+values.owner_offset = { at = 0xA4, size = 4, is = 0x468 }
+values.region_offset = { at = 0xAB, size = 4, is = 0x8A8 }
+values.trade_power_company_lookup = { at = 0xB0, rip_relative = 0xB4, type = "const unsigned char" }
+values.company_flag_offset = { at = 0xBC, size = 1, is = 0x40 }
+note = "0xA20CA0: a province's trade power. Returns 0 when the trade node (+0xE8) is null or its virtual +0x40 is false, or the controller's (+0x470, through the country table +0x118 of the country database) technology byte (+0x2440, +0x79) is 0; else the trade company byte (+0x40 of the entry 0xB3BE30(region +0x8A8, owner +0x468) finds when +0x958 bit 2 is set), province modifier keys 0xF and 0x10 (+0x998), the controller's country modifier key 0x11 (country + 0x28C0), autonomy key 0x10 (+0x2438), the static modifier transformers and a define. Not hooked: its bytes and offsets only. The whole function"
+
+[symbol.trade_power_calc.build."eu4-1.37.5-steam-win64"]
+rva = 0xA20CA0
+sha256 = "2BDD687386B4C1A4AC39041D8CF51A67B477DA546DF9C0FF816FAFB2F5BB24B6"
+size = 2466
+
+[symbol.trade_power_calc.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA1FC80
+sha256 = "9F16096DD7A6FED813B9F2C00CAC5971F4F8AE6A2E57745A15FDC575FCF8487D"
+size = 2466
+
+[symbol.trade_power_calc.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA1FC80
+sha256 = "9F16096DD7A6FED813B9F2C00CAC5971F4F8AE6A2E57745A15FDC575FCF8487D"
+size = 2466
+
+[symbol.country_modifier_tag_read]
+memory = "code"
+values.tag_offset = { at = 3, size = 1, is = 0x20 }
+note = "0x327DC0 (a country's modifier recalculation, the country in rsi) +0x6F: reads the country's tag (+0x20) for its random log line"
+
+[symbol.country_modifier_tag_read.build."eu4-1.37.5-steam-win64"]
+rva = 0x327E2F
+sha256 = "BE3700B0B3D05174EABACE0FB9547C3F83F36E4A4270AF448D7B24B23E881069"
+size = 4
+
+[symbol.country_modifier_tag_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x327DBF
+sha256 = "BE3700B0B3D05174EABACE0FB9547C3F83F36E4A4270AF448D7B24B23E881069"
+size = 4
+
+[symbol.country_modifier_tag_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x327DBF
+sha256 = "BE3700B0B3D05174EABACE0FB9547C3F83F36E4A4270AF448D7B24B23E881069"
+size = 4
+
+[symbol.province_clear_cached]
+memory = "code"
+signature = "void (void* province)"
+note = "0xA2B850: a province's cache reset (callers: 0x9DCC10 and the load's 0x7760B0): a fresh modifier block moved into province + 0x988 (0x9F95D0), the other write of it besides 0x9F9500. The whole function"
+
+[symbol.province_clear_cached.build."eu4-1.37.5-steam-win64"]
+rva = 0xA2B850
+sha256 = "A358711C1132C1E864D1F03DF64A5B1CC3BA50FAAB42DDE2A591082BACABE02C"
+size = 340
+
+[symbol.province_clear_cached.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA2A810
+sha256 = "5DEBD44BA1EDAF523E0A1B855E9577C21636ABFF2D25CA98E704385AD0E5E4FF"
+size = 340
+
+[symbol.province_clear_cached.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA2A810
+sha256 = "5DEBD44BA1EDAF523E0A1B855E9577C21636ABFF2D25CA98E704385AD0E5E4FF"
+size = 340
+
+[symbol.country_clear_cached]
+memory = "code"
+signature = "void (void* country)"
+note = "0x329230: a country's cache reset (callers: 0x2E1A30 and the load's 0x7760B0): a fresh cached-data block, modifiers included, moved into country + 0x28C0. The whole function"
+
+[symbol.country_clear_cached.build."eu4-1.37.5-steam-win64"]
+rva = 0x329230
+sha256 = "1C13B1B39E45B9E241D064E60C1B2D2CDFD6204057D5E2A8CD9F177C3A5A16A0"
+size = 223
+
+[symbol.country_clear_cached.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x3291C0
+sha256 = "F9C90EF24A5072D6060780E2E607713B95209B784612F4B68A67E1AD237A2B74"
+size = 223
+
+[symbol.country_clear_cached.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x3291C0
+sha256 = "F9C90EF24A5072D6060780E2E607713B95209B784612F4B68A67E1AD237A2B74"
+size = 223
+
+# --- save_inflate (prototype, off by default) -------------------------------------------------
+
+[symbol.save_extract_member]
+memory = "code"
+signature = "bool (void* archive, void* out, const void* name)"
+values.entry_count_offset = { at = 0x38, size = 1, is = 0x32 }
+values.entries_offset = { at = 0x46, size = 1, is = 0x10 }
+values.entry_name_offset = { at = 0x4E, size = 1, is = 0x30 }
+values.name_capacity_offset = { at = 0x57, size = 1, is = 0x18 }
+values.name_inline_capacity = { at = 0x58, size = 1, is = 0x10 }
+values.seek_slot = { at = 0xC5, size = 1, is = 0x60 }
+values.read_slot = { at = 0x106, size = 1, is = 0x20 }
+values.write_slot = { at = 0x380, size = 1, is = 0x50 }
+note = "extracts one member of a save's ZIP archive into a file object: finds the entry by name (entries +0x10, count +0x32, name pointer +0x30; the name an std::string, inline while the capacity +0x18 is below 16), seeks the archive's stream (+0) to the local header (entry +0x2A) through slot +0x60, reads through slot +0x20, compares the local header with the entry, inflates method 8 with zlib 1.2.8 through the work buffer (+0x50, size +0x58), writes through the file's slot +0x50 and checks a byte-at-a-time CRC-32 (table 0x1D91CD0) with the entry's (+0x10); the whole function"
+
+[symbol.save_extract_member.build."eu4-1.37.5-steam-win64"]
+rva = 0x153BCE0
+sha256 = "116BC16DE22BFF55103D5C5050317EA82C50E0FBD85152BC214DBD6649AF77C8"
+size = 1247
+
+[symbol.save_extract_member.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1532BE0
+sha256 = "F97FEBD63A28878501F3C4C275747F3B7F5FCE624BD4708A78A73F75EDA52B66"
+size = 1247
+
+[symbol.save_extract_member.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1532BE0
+sha256 = "F97FEBD63A28878501F3C4C275747F3B7F5FCE624BD4708A78A73F75EDA52B66"
+size = 1247
+
+# --- variable_op (prototype, off by default) -------------------------------------------
+# Four variable effects look their target up (the game's hash and bucket walk 0x1FD1A0, the result pair in
+# their frame) and store the new value with 0xD7C450, which looks it up again. Each function is declared up
+# to its store call (so nothing between the walk and the store differs from the bytes read in the lab), and
+# the call is a site of its own. `find_out`: the result pair's offset from rsp; `found_node`: the node's
+# offset in the pair.
+
+[symbol.variable_op_change]
+memory = "code"
+values.find_out = { at = 0x108, size = 1, is = 0x20 }
+values.found_node = { at = 0x111, size = 1, is = 8 }
+note = "0x6636D0 (change_variable): from its entry to its call of the store 0xD7C450; the walk 0x1FD1A0 writes its result pair to [rsp+0x20], the node at +8 of it, and only reads run before the store"
+
+[symbol.variable_op_change.build."eu4-1.37.5-steam-win64"]
+rva = 0x6636D0
+sha256 = "5EF60CAC3ED14CEDA3369EE6E68C38DE7356FEB45C75AD0921F238897B1FC02F"
+size = 376
+
+[symbol.variable_op_change.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x6631A0
+sha256 = "811F0727F73D752EF980D986535B3878C5B15BC1AC9A32C4391B53B44A8C8174"
+size = 376
+
+[symbol.variable_op_change.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x6631A0
+sha256 = "811F0727F73D752EF980D986535B3878C5B15BC1AC9A32C4391B53B44A8C8174"
+size = 376
+
+[symbol.variable_op_change_call]
+memory = "code"
+note = "0x6636D0 (change_variable): its call of the store 0xD7C450"
+
+[symbol.variable_op_change_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x663848
+sha256 = "3C7A14217EF1C3B7A2BFAF00CF177AFE866A40247319E9A08533907C52E9ADA7"
+size = 5
+
+[symbol.variable_op_change_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663318
+sha256 = "D75C6EB2580250A49168B06933DA9E8C0DF0F716ABB82AB610C4420F8BB181DC"
+size = 5
+
+[symbol.variable_op_change_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663318
+sha256 = "D75C6EB2580250A49168B06933DA9E8C0DF0F716ABB82AB610C4420F8BB181DC"
+size = 5
+
+[symbol.variable_op_subtract]
+memory = "code"
+values.find_out = { at = 0x108, size = 1, is = 0x20 }
+values.found_node = { at = 0x111, size = 1, is = 8 }
+note = "0x663C40 (subtract_variable): from its entry to its call of the store 0xD7C450; the walk 0x1FD1A0 writes its result pair to [rsp+0x20], the node at +8 of it, and only reads run before the store"
+
+[symbol.variable_op_subtract.build."eu4-1.37.5-steam-win64"]
+rva = 0x663C40
+sha256 = "31356BEFD6CAB28A941FD28BE93F842DB2BA1E138999367E0B255A76111DAF4D"
+size = 377
+
+[symbol.variable_op_subtract.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663710
+sha256 = "8098CF483CE0A2B5D3E5680EC4838ADBD16CE2D8B9BC6A6B9B6D7B8B297F2575"
+size = 377
+
+[symbol.variable_op_subtract.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663710
+sha256 = "8098CF483CE0A2B5D3E5680EC4838ADBD16CE2D8B9BC6A6B9B6D7B8B297F2575"
+size = 377
+
+[symbol.variable_op_subtract_call]
+memory = "code"
+note = "0x663C40 (subtract_variable): its call of the store 0xD7C450"
+
+[symbol.variable_op_subtract_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x663DB9
+sha256 = "E201BE23D6CB28DCBC2B2E6154146FC3A58233FD2DCAE24ECFCEC9D3C0E7AA12"
+size = 5
+
+[symbol.variable_op_subtract_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663889
+sha256 = "5DEC282352E624F65AEEDB7C4BD8CD9E3D9B0822EFC622BD0F90A9C97E9FF7EB"
+size = 5
+
+[symbol.variable_op_subtract_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663889
+sha256 = "5DEC282352E624F65AEEDB7C4BD8CD9E3D9B0822EFC622BD0F90A9C97E9FF7EB"
+size = 5
+
+[symbol.variable_op_multiply]
+memory = "code"
+values.find_out = { at = 0x108, size = 1, is = 0x20 }
+values.found_node = { at = 0x111, size = 1, is = 8 }
+note = "0x6641B0 (multiply_variable): from its entry to its call of the store 0xD7C450; the walk 0x1FD1A0 writes its result pair to [rsp+0x20], the node at +8 of it, and only reads run before the store"
+
+[symbol.variable_op_multiply.build."eu4-1.37.5-steam-win64"]
+rva = 0x6641B0
+sha256 = "9E260327F4598A6A6273400002A182A8950FAAC83AD0E2CF704604C42EA49168"
+size = 416
+
+[symbol.variable_op_multiply.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663C80
+sha256 = "236DBD1CCFB57D2874E43A2624979316E073246B834662D04A851428431B8DEE"
+size = 416
+
+[symbol.variable_op_multiply.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663C80
+sha256 = "236DBD1CCFB57D2874E43A2624979316E073246B834662D04A851428431B8DEE"
+size = 416
+
+[symbol.variable_op_multiply_call]
+memory = "code"
+note = "0x6641B0 (multiply_variable): its call of the store 0xD7C450"
+
+[symbol.variable_op_multiply_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x664350
+sha256 = "A054FA6B9A222359B348EA11D69EE519D93F80DEC908E43E78DD63DBC55133B4"
+size = 5
+
+[symbol.variable_op_multiply_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x663E20
+sha256 = "609FFD40627DE23B79004600AA9D9037829FE225B20E1CD92774DB0C99F3A091"
+size = 5
+
+[symbol.variable_op_multiply_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x663E20
+sha256 = "609FFD40627DE23B79004600AA9D9037829FE225B20E1CD92774DB0C99F3A091"
+size = 5
+
+[symbol.variable_op_divide]
+memory = "code"
+values.find_out = { at = 0x155, size = 1, is = 0x20 }
+values.found_node = { at = 0x15e, size = 1, is = 8 }
+note = "0x664740 (divide_variable): from its entry to its call of the store 0xD7C450; the walk 0x1FD1A0 writes its result pair to [rsp+0x20], the node at +8 of it, and only reads run before the store"
+
+[symbol.variable_op_divide.build."eu4-1.37.5-steam-win64"]
+rva = 0x664740
+sha256 = "3B268BD2C14EC849353B4DAD654CC688EC94A3CE849D88CA2EE4BA44C6E3BEA8"
+size = 512
+
+[symbol.variable_op_divide.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x664210
+sha256 = "4B50E9CAD61A9CF69B66CB2B86FF1E2F6E9E6B5293C9D0158E27B3434B68372D"
+size = 512
+
+[symbol.variable_op_divide.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x664210
+sha256 = "4B50E9CAD61A9CF69B66CB2B86FF1E2F6E9E6B5293C9D0158E27B3434B68372D"
+size = 512
+
+[symbol.variable_op_divide_call]
+memory = "code"
+note = "0x664740 (divide_variable): its call of the store 0xD7C450"
+
+[symbol.variable_op_divide_call.build."eu4-1.37.5-steam-win64"]
+rva = 0x664940
+sha256 = "0C2B7A6DFDBC5A9B5375C5758C9405EA215BF6676260793462C62BFCC9ED2EA8"
+size = 5
+
+[symbol.variable_op_divide_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x664410
+sha256 = "86A84A94B741CDB36960A26E830D9C01A8867577C000384E21F34AF5F7965C3F"
+size = 5
+
+[symbol.variable_op_divide_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x664410
+sha256 = "86A84A94B741CDB36960A26E830D9C01A8867577C000384E21F34AF5F7965C3F"
+size = 5
+# same_federation: 0x373DC0, whether a country and the country of a tag are in the same federation. It copies two
+# shared pointers (the federation object of each country) with their reference-count updates and compares them.
+[symbol.same_federation]
+memory = "code"
+signature = "bool (void* country, uint64_t tag)"
+values.federation_offset = { at = 0x22, size = 4, is = 0x9A78 }
+values.federation_key_offset = { at = 0x51, size = 1, is = 0x48 }
+values.federation_country_db = { at = 0x183, rip_relative = 0x187, type = "const unsigned char* const" }
+values.federation_country_list_offset = { at = 0x192, size = 4, is = 0x118 }
+values.other_federation_offset = { at = 0x19D, size = 4, is = 0x9A78 }
+values.other_federation_key_offset = { at = 0x1BA, size = 1, is = 0x48 }
+note = "0x373DC0: whole function; the country's federation object (+0x9A78) and its +0x48, then the same for the tag's country (country database +0x118, indexed by the tag's bits 32-47), compared"
+
+[symbol.same_federation.build."eu4-1.37.5-steam-win64"]
+rva = 0x373DC0
+sha256 = "1DBD44F79AB1B5019A41459B9D2CF53F96448C585E9BD7B8CB6BE88562C2406B"
+size = 744
+
+[symbol.same_federation.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x373C90
+sha256 = "1208D7B536D142C04DCD359B2235D028760E163038637F82F9187F926B7B3D35"
+size = 744
+
+[symbol.same_federation.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x373C90
+sha256 = "1208D7B536D142C04DCD359B2235D028760E163038637F82F9187F926B7B3D35"
+size = 744
+
+# --- building_modifier_share -------------------------------------------------------
+
+[symbol.building_modifier_new_a]
+memory = "code"
+note = "0x95DCC0: the allocation of a building's modifier copy (0x150 bytes, the default modifier)"
+
+[symbol.building_modifier_new_a.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DDFE
+sha256 = "5BBA64308EFB859A3A0E892B91C43908ED230146D93443805867DB2CBE45D4F2"
+size = 10
+
+[symbol.building_modifier_new_a.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D02E
+sha256 = "2408EAA785BBF4A483C14A917AE8AE818C83CC1563ADBF0E92AC3CB02E832B73"
+size = 10
+
+[symbol.building_modifier_new_a.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D02E
+sha256 = "2408EAA785BBF4A483C14A917AE8AE818C83CC1563ADBF0E92AC3CB02E832B73"
+size = 10
+
+[symbol.building_modifier_copy_a]
+memory = "code"
+note = "0x95DCC0: the 0x150-byte modifier copy constructor 0x1EE0F0 on that block, from the building's default modifier (+0x70)"
+
+[symbol.building_modifier_copy_a.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DE0F
+sha256 = "9744E51098E8C219FAF455D2D45CA928AF1CE512B9528AF67B62BA13AF3E1653"
+size = 8
+
+[symbol.building_modifier_copy_a.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D03F
+sha256 = "FFAA39E7DEC79BFD26AA3904C263838002386C51BD791280228FC5748B2CDBAD"
+size = 8
+
+[symbol.building_modifier_copy_a.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D03F
+sha256 = "FFAA39E7DEC79BFD26AA3904C263838002386C51BD791280228FC5748B2CDBAD"
+size = 8
+
+[symbol.building_modifier_new_b]
+memory = "code"
+note = "0x95DCC0: the allocation of a building's modifier copy (the variant modifier)"
+
+[symbol.building_modifier_new_b.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DE66
+sha256 = "758DCFD69903C39076CB091A2AD3A9D289FB0765737313C315DB60236AB2810A"
+size = 10
+
+[symbol.building_modifier_new_b.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D096
+sha256 = "0A98FEAD6C8DD67BCAC2413A3DE842A31A5BF3ECBC51DEF4C3AA19D824AD8E8E"
+size = 10
+
+[symbol.building_modifier_new_b.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D096
+sha256 = "0A98FEAD6C8DD67BCAC2413A3DE842A31A5BF3ECBC51DEF4C3AA19D824AD8E8E"
+size = 10
+
+[symbol.building_modifier_copy_b]
+memory = "code"
+note = "0x95DCC0: the copy constructor 0x1EE0F0 from the building's variant modifier (+0x1E0)"
+
+[symbol.building_modifier_copy_b.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DE7A
+sha256 = "B980E4D647BA5B32410DE11392F1802B103C869291096EDB8733928B7BCCFADF"
+size = 8
+
+[symbol.building_modifier_copy_b.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D0AA
+sha256 = "77BE6859A158045F6DB9B42336C89D9EF9151487A9B9F61893DFAF993008B335"
+size = 8
+
+[symbol.building_modifier_copy_b.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D0AA
+sha256 = "77BE6859A158045F6DB9B42336C89D9EF9151487A9B9F61893DFAF993008B335"
+size = 8
+
+[symbol.building_modifier_merge]
+memory = "code"
+note = "0x95DCC0: the merge 0x8EA1E0 of the building's extra modifier (+0x350) into the copy, scale 1000"
+
+[symbol.building_modifier_merge.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DEA6
+sha256 = "55B1F17014E6B5B89D841F9B794E34DC59C758DE57EB6F8F6E7AF866CE08ED34"
+size = 13
+
+[symbol.building_modifier_merge.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D0D6
+sha256 = "55B1F17014E6B5B89D841F9B794E34DC59C758DE57EB6F8F6E7AF866CE08ED34"
+size = 13
+
+[symbol.building_modifier_merge.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D0D6
+sha256 = "55B1F17014E6B5B89D841F9B794E34DC59C758DE57EB6F8F6E7AF866CE08ED34"
+size = 13
+
+[symbol.building_modifier_add]
+memory = "code"
+note = "0x95DCC0: 0x8EA610 adds the copy to the province's sum: it takes the copy into a shared_ptr in the sum's owned list (+0xA8) and adds its entries (0x8EA420)"
+
+[symbol.building_modifier_add.build."eu4-1.37.5-steam-win64"]
+rva = 0x95DECA
+sha256 = "940D8B603C7FD1EEF3F13A96E01E5794F0F5FC4D8B2B45B815181860BB2870C1"
+size = 6
+
+[symbol.building_modifier_add.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x95D0FA
+sha256 = "940D8B603C7FD1EEF3F13A96E01E5794F0F5FC4D8B2B45B815181860BB2870C1"
+size = 6
+
+[symbol.building_modifier_add.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x95D0FA
+sha256 = "940D8B603C7FD1EEF3F13A96E01E5794F0F5FC4D8B2B45B815181860BB2870C1"
+size = 6
+
+[symbol.owned_modifier_add]
+memory = "code"
+signature = "void* (void* sum, void** owned)"
+values.owned_ref_count_vtable = { at = 79, rip_relative = 83, type = "const unsigned char* const" }
+note = "adds an owned modifier (unique_ptr) to a modifier: a shared_ptr control block (0x18 bytes, vtable below, counts 1/1), pushed into the owned list (+0xA8), then 0x8EA420"
+
+[symbol.owned_modifier_add.build."eu4-1.37.5-steam-win64"]
+rva = 0x8EA610
+sha256 = "D1FE7E1D590A000B3CD48E4904C9A2D7353A2F80F9180BBEFE8ACF534C45AF8E"
+size = 90
+
+[symbol.owned_modifier_add.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8E9840
+sha256 = "703F2B3E2DE8DDB4F5BB3A3A9B71637D2CE635924667F5DB143BF51207E4BEDD"
+size = 90
+
+[symbol.owned_modifier_add.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8E9840
+sha256 = "703F2B3E2DE8DDB4F5BB3A3A9B71637D2CE635924667F5DB143BF51207E4BEDD"
+size = 90
+
+[symbol.owned_modifier_emplace]
+memory = "code"
+signature = "void* (void* vector, void* where, void* value)"
+note = "the owned list's reallocating insert of one shared_ptr, moving from value; 0x8EA610 calls it when the list is full"
+
+[symbol.owned_modifier_emplace.build."eu4-1.37.5-steam-win64"]
+rva = 0x8F50E0
+sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
+size = 25
+
+[symbol.owned_modifier_emplace.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8F4310
+sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
+size = 25
+
+[symbol.owned_modifier_emplace.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8F4310
+sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
+size = 25
+
+# --- cannon_merge: the country modifiers of a fleet's cannon count ----------------------------
+
+[symbol.cannon_count]
+memory = "code"
+note = "0xD54600: a fleet's cannons, ship by ship: the ship's modifier list from the drill modifier (0xAE7230, not dense, 8 entries inline), the mercenary and admiral modifiers, the country's cached modifiers (the merge at 0xD54700) and the flagship's, then the ship's cannon read 0xAEBEB0 with no description (r8 = 0) and the list freed. From its entry to the return of that read; pinned, not hooked"
+
+[symbol.cannon_count.build."eu4-1.37.5-steam-win64"]
+rva = 0xD54600
+sha256 = "EE95B1A1ACB10AD9BEF1A2748DC811658FC291FC66E2B5827CD46E8B5A0D05D8"
+size = 348
+
+[symbol.cannon_count.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD52DB0
+sha256 = "14A66D0B294ABFAE2C8C9C511733D9B30F2890B634052563BC12C2AE0BFD4439"
+size = 348
+
+[symbol.cannon_count.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD52DB0
+sha256 = "14A66D0B294ABFAE2C8C9C511733D9B30F2890B634052563BC12C2AE0BFD4439"
+size = 348
+
+[symbol.cannon_ship_read]
+memory = "code"
+note = "0xAEBEB0: one ship's cannons from its modifier list: reads ids 0x15B, 0x15C, 0x1FA, 0x201-0x204 and 0x23F (dense slot, else the first entry with the id) and hands an id with a value object (definitions table + id * 0x60 + 0x40) the whole list; with a description pointer it also writes texts. The whole function; pinned, not hooked"
+
+[symbol.cannon_ship_read.build."eu4-1.37.5-steam-win64"]
+rva = 0xAEBEB0
+sha256 = "305E85F9C3152A24D7BA734C1CF1297F22CCE7A5023F18F575F2ABFCB4B6335E"
+size = 3266
+
+[symbol.cannon_ship_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xAEA8D0
+sha256 = "A4308D27EDBA4819007E33D9CB9125675C4E236FACBEAC5CA6AB2C304E3E28DA"
+size = 3266
+
+[symbol.cannon_ship_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xAEA8D0
+sha256 = "A4308D27EDBA4819007E33D9CB9125675C4E236FACBEAC5CA6AB2C304E3E28DA"
+size = 3266
+
+[symbol.cannon_country_merge_call]
+memory = "code"
+note = "0xD54600: its call of the merge 0x8EA420 that adds the country's cached modifiers to the ship's list"
+
+[symbol.cannon_country_merge_call.build."eu4-1.37.5-steam-win64"]
+rva = 0xD54700
+sha256 = "96C687183F80EAB8E102A7F31FBC35A82088C326F80C4624592D90E9C96988B8"
+size = 5
+
+[symbol.cannon_country_merge_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD52EB0
+sha256 = "DA1507EC7635EFA383EC2E14C0BD16F0BDBED8E6EA03419599C6F2D62E0713B1"
+size = 5
+
+[symbol.cannon_country_merge_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD52EB0
+sha256 = "DA1507EC7635EFA383EC2E14C0BD16F0BDBED8E6EA03419599C6F2D62E0713B1"
+size = 5
+
+# --- save_wake (save, load and rebuild helper thread) -----------------------------------------
+
+[symbol.save_update_func]
+memory = "code"
+signature = "bool (void* functor)"
+values.target_offset = { at = 0xC, size = 1, is = 0x58 }
+values.update_slot = { at = 0x12, size = 1, is = 0x40 }
+values.sleep_ms = { at = 0x14, size = 4, is = 0x32 }
+note = "the update of the helper thread that keeps the loading screen alive while the main thread saves, loads or rebuilds its cached data: calls slot 0x40 of [[functor] + 0x58] with 0, then Sleep(50), returns true; the helper's loop calls it until the main thread sets its stop byte and joins it. The whole function; the Sleep import's displacement differs between the builds"
+
+[symbol.save_update_func.build."eu4-1.37.5-steam-win64"]
+rva = 0x5C4460
+sha256 = "C5636DB8916EE7CE46D77762BDB2EF10AE5E2BEF2C5EE04A517D2BB691448A57"
+size = 37
+
+[symbol.save_update_func.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x5C3EF0
+sha256 = "E3F0EA78A9D29E47F2A07C3FD0EA5381189CE4BB6D90D017FD5024F9BD90A226"
+size = 37
+
+[symbol.save_update_func.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x5C3EF0
+sha256 = "E3F0EA78A9D29E47F2A07C3FD0EA5381189CE4BB6D90D017FD5024F9BD90A226"
+size = 37
+
+# --- unit_name_index (prototype, off by default) ---------------------------------------
+
+[symbol.unit_name_generate]
+memory = "code"
+signature = "void* (void* country, void* result, bool navy, const void* province)"
+note = "makes the name of a new army (navy false) or navy unit of a country into result: a name of its list, else a numbered name; hooked (its prologue here)"
+
+[symbol.unit_name_generate.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CE9D0
+sha256 = "B08D3AAD6CC99F8AE195C5CDA48C8D8026761DA7E318783564A5D513F58BAB8D"
+size = 37
+
+[symbol.unit_name_generate.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CE980
+sha256 = "B08D3AAD6CC99F8AE195C5CDA48C8D8026761DA7E318783564A5D513F58BAB8D"
+size = 37
+
+[symbol.unit_name_generate.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CE980
+sha256 = "B08D3AAD6CC99F8AE195C5CDA48C8D8026761DA7E318783564A5D513F58BAB8D"
+size = 37
+
+[symbol.unit_name_walk1]
+memory = "code"
+note = "0x2CE9D0: the walk over the country unit list (+0xD18; node +0x0 unit, +0x10 next) comparing each unit name (virtual +0x40) with the list-name candidate at [rbp-0x71]; found ends at the block end. Replaced"
+
+[symbol.unit_name_walk1.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CEB63
+sha256 = "9FF020CE98A982979331E2D08C4E7065C301939063C41334A5B8D3AF0E63C5BF"
+size = 79
+
+[symbol.unit_name_walk1.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CEB13
+sha256 = "99DD2858C8D4D6852D813882CB746B14891B16C9D765EA034697014AE9C8012D"
+size = 79
+
+[symbol.unit_name_walk1.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CEB13
+sha256 = "99DD2858C8D4D6852D813882CB746B14891B16C9D765EA034697014AE9C8012D"
+size = 79
+
+[symbol.unit_name_walk1_none]
+memory = "code"
+note = "0x2CE9D0: no unit has the list-name candidate: it becomes the result (mov rax,[rbp+0x6f])"
+
+[symbol.unit_name_walk1_none.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CEBBF
+sha256 = "5E1E84E88F10142B15CBA959B497E3225B4074AE2DFA3E831DF82BE5560E2993"
+size = 4
+
+[symbol.unit_name_walk1_none.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CEB6F
+sha256 = "5E1E84E88F10142B15CBA959B497E3225B4074AE2DFA3E831DF82BE5560E2993"
+size = 4
+
+[symbol.unit_name_walk1_none.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CEB6F
+sha256 = "5E1E84E88F10142B15CBA959B497E3225B4074AE2DFA3E831DF82BE5560E2993"
+size = 4
+
+[symbol.unit_name_walk2]
+memory = "code"
+note = "0x2CE9D0: the same walk for a numbered candidate at [rbp-0x71], loading r13 = [rbp-0x39], rsi = [rbp-0x51] first and r14 = [rbp-0x71], r15 = [rbp-0x59], rdi = [rbp-0x61] in every step; not found ends at the block end. Replaced"
+
+[symbol.unit_name_walk2.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CED71
+sha256 = "E654B5FA28E1CBC375F678C6B29450D526E0BF5FD68807ED10BFAE052BBAF1E8"
+size = 100
+
+[symbol.unit_name_walk2.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CED21
+sha256 = "69806484FA8973164DBC833CFE52D7F81178B6F235C643E1285FD026016ADE07"
+size = 100
+
+[symbol.unit_name_walk2.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CED21
+sha256 = "69806484FA8973164DBC833CFE52D7F81178B6F235C643E1285FD026016ADE07"
+size = 100
+
+[symbol.unit_name_walk2_found]
+memory = "code"
+note = "0x2CE9D0: a unit has the numbered candidate: on to the next ordinal (lea rdx,[rbp-0x51])"
+
+[symbol.unit_name_walk2_found.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CEE87
+sha256 = "ED038CCAB6A1832231FC93D87AF7BC6BBEFECD3AD290B61C5235826FE4DF56E9"
+size = 4
+
+[symbol.unit_name_walk2_found.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CEE37
+sha256 = "ED038CCAB6A1832231FC93D87AF7BC6BBEFECD3AD290B61C5235826FE4DF56E9"
+size = 4
+
+[symbol.unit_name_walk2_found.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CEE37
+sha256 = "ED038CCAB6A1832231FC93D87AF7BC6BBEFECD3AD290B61C5235826FE4DF56E9"
+size = 4
+
+[symbol.unit_name_walk2_empty]
+memory = "code"
+note = "0x2CE9D0: the country has no unit: the numbered candidate becomes the result (mov r15,[rbp+0x6f])"
+
+[symbol.unit_name_walk2_empty.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CEDDB
+sha256 = "5D434CDE1A4BB15930F22131EB496A6269A9921070607DC8695112BBC936CBA9"
+size = 4
+
+[symbol.unit_name_walk2_empty.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CED8B
+sha256 = "5D434CDE1A4BB15930F22131EB496A6269A9921070607DC8695112BBC936CBA9"
+size = 4
+
+[symbol.unit_name_walk2_empty.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CED8B
+sha256 = "5D434CDE1A4BB15930F22131EB496A6269A9921070607DC8695112BBC936CBA9"
+size = 4

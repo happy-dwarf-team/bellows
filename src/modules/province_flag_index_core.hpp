@@ -1,9 +1,9 @@
 // province_flag_index, the part without the game: per flag id a bitset over the positions of the game's province
 // list, a superset of the provinces whose flag vectors hold the id, and the walk that visits only set positions.
 //
-// The game's every_province effect (0x6367A0) and any_province trigger (0xC1F860) go through the whole province
-// list (game state + 0x1CD8) in order; for each province they set the scope and evaluate the limit's children in
-// order until one is false. When the first child is a static flag test, a province without the flag stops there,
+// The game's every_province effect (0x6367A0), any_province trigger (0xC1F860) and random_province's list builder
+// (0x63FBC0) go through the whole province list (game state + 0x1CD8) in order; for each province they set the
+// scope and evaluate the limit's children in order until one is false. When the first child is a static flag test, a province without the flag stops there,
 // and the game does nothing else for it: no other child runs, no effect, no lasting state. So a walk may skip such
 // provinces, provided it visits every province that holds the flag at the moment the game would test it.
 //
@@ -194,6 +194,22 @@ private:
     std::vector<std::unique_ptr<Layout>> retired_;  // every layout ever made; see Layout
 };
 
+// The province flag test (0xC4DB60, has_province_flag) through a bitset: a clear bit means the province holds no
+// such flag (the bits are a superset), so the test is false without a look at its vectors; a set bit leaves the
+// answer to the game. When the game then answers false, Settle clears the bit, with a second look in case a writer on
+// another thread added the flag meanwhile, so a flag that was cleared costs one more scan, not one per test.
+enum class TestAnswer { kAbsent, kAsk };
+
+inline TestAnswer Answer(const Bits& bits, std::size_t pos) noexcept {
+    return bits.Test(pos) ? TestAnswer::kAsk : TestAnswer::kAbsent;
+}
+
+template <class Has>
+void Settle(Bits& bits, std::size_t pos, Has&& has) {
+    bits.Reset(pos);
+    if (has(pos)) bits.Set(pos);
+}
+
 // What one walk did.
 struct WalkCount {
     std::uint64_t positions = 0;  // positions of the list
@@ -227,7 +243,7 @@ void WalkChecked(const Layout& layout, Bits& bits, Has&& has, Visit&& visit, Wal
     }
 }
 
-// The game's per-province code of the two walks, written after 0x6367A0 and 0xC1F860 over a game adapter G:
+// The game's per-province code of the walks, written after 0x6367A0, 0xC1F860 and 0x63FBC0 over a game adapter G:
 //   G::Element(pos) the list's entry, G::Visible(elem, any) the template test (+0x228 bit 3; any_province also
 //   needs +0x229 bit 3 clear), G::Enter(elem) the scope's province and tag, G::Children() / G::Evaluate(i) the
 //   limit (every) or the trigger's children (any) in order, G::Effects() / G::Execute(i) the body.
@@ -254,6 +270,21 @@ bool VisitAny(G& g, std::size_t pos) {
     for (std::int32_t i = 0; i < children; ++i)
         if (!g.Evaluate(i)) return true;
     return false;
+}
+
+// random_province's list (0x63FBC0): the template test and the scope as every_province, the limit's children in
+// order, and for a province where all are true G::Append(elem), the province id at the end of the game's list.
+// The effect then picks from that list, so the list (its ids and their order) is all the walk leaves.
+template <class G>
+bool VisitList(G& g, std::size_t pos) {
+    auto elem = g.Element(pos);
+    if (!g.Visible(elem, false)) return true;
+    g.Enter(elem);
+    const std::int32_t children = g.Children();
+    for (std::int32_t i = 0; i < children; ++i)
+        if (!g.Evaluate(i)) return true;
+    g.Append(elem);
+    return true;
 }
 
 }  // namespace sb::pfi

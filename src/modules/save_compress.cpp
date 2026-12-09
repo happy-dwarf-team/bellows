@@ -13,9 +13,12 @@
 //   - save_compress_parallel = "on": members of at least four 1 MiB chunks are read whole and compressed
 //     in chunks on several threads (save_compress_parallel.hpp, Bellows' zlib): a valid ZIP member with the
 //     same name, method, CRC and sizes, but other DEFLATE bytes than the game's. "verify" also decodes the
-//     result and compares it with the input before it is written. When anything fails before the first byte
-//     is written, the member goes the "on" way; an exception from the game's writer after that goes on to
-//     the game, as from the game's own loop.
+//     result and compares it with the input, and computes the input's CRC-32 again in one pass (zlib's own
+//     crc32, not the chunks' combined CRC), before it is written. The member is read whole into a copy; the
+//     pieces take its compressed size. When the free physical memory would not hold the copy and the pieces
+//     with room to spare (kMemoryReserve), the member goes the "on" way. When anything fails before the
+//     first byte is written, the member goes the "on" way; an exception from the game's writer after that
+//     goes on to the game, as from the game's own loop.
 // The callers write the local header, the sizes and the CRC as before. Every call appends a row to
 // save_compress.tsv in the data directory.
 #include "modules.hpp"
@@ -194,11 +197,30 @@ int VerifyEntry(const sb::savez::EntryIo& io, void* input, std::uint8_t* buffer,
     return gameWritten;
 }
 
+// Free physical memory the parallel way leaves to the rest of the process: below it, the game's way.
+constexpr std::uint64_t kMemoryReserve = 1ull << 30;
+volatile LONG g_loggedMemory = 0;
+
+// Whether the copy of a member of size bytes and its pieces (at most half its size for a save's text; a
+// member that compresses worse is still bounded by the reserve) fit in the free physical memory.
+bool MemoryAllows(std::uint64_t size) {
+    MEMORYSTATUSEX status{};
+    status.dwLength = sizeof status;
+    if (!GlobalMemoryStatusEx(&status)) return false;
+    return status.ullAvailPhys >= size + size / 2 + kMemoryReserve;
+}
+
 // The parallel way; false (nothing written) when the member goes the game's way instead.
 bool CompressInParallel(const sb::savez::EntryIo& io, std::uint32_t* crc, int level, Row& row, int& written) {
     const int size = io.size(io.input);
     if (size <= 0 || static_cast<std::size_t>(size) < sb::savez::kParallelMinChunks * sb::savez::kParallelChunk) {
         InterlockedIncrement64(&EU4SB_SaveCompressStats.skips);
+        return false;
+    }
+    if (!MemoryAllows(static_cast<std::uint64_t>(size))) {
+        InterlockedIncrement64(&EU4SB_SaveCompressStats.skips);
+        if (InterlockedExchange(&g_loggedMemory, 1) == 0)
+            sb::Log(ANVIL_LOG_INFO, "save_compress: little free memory; a %d-byte member compressed the game's way", size);
         return false;
     }
     row.tried = true;
@@ -218,12 +240,15 @@ bool CompressInParallel(const sb::savez::EntryIo& io, std::uint32_t* crc, int le
     if (g_parallel == 2) {
         const std::int64_t start = Now();
         const bool same = sb::savez::InflateMatches(result, data.get(), static_cast<std::size_t>(size));
+        // The CRC the caller writes into the headers: the chunks' CRCs combined must equal one pass over the input.
+        const bool sameCrc = sb::savez::ZlibCrc32(~*crc, data.get(), static_cast<std::size_t>(size)) == result.crc;
         row.checkTicks = Now() - start;
         InterlockedIncrement64(&EU4SB_SaveCompressStats.verifications);
-        if (!same) {
+        if (!same || !sameCrc) {
             InterlockedIncrement64(&EU4SB_SaveCompressStats.mismatches);
             row.mismatch = true;
-            sb::Log(ANVIL_LOG_WARNING, "save_compress: a parallel member did not decode to its input; the game's way instead");
+            sb::Log(ANVIL_LOG_WARNING, "save_compress: a parallel member %s; the game's way instead",
+                    !same ? "did not decode to its input" : "had another CRC than its input");
             return false;
         }
     }
@@ -310,7 +335,7 @@ bool InstallSaveCompress(anvil::Host& host, Mode mode) {
 }
 
 void ReportSaveCompress() {
-    // No benchmark counters: the report is at its limit of 128 fields; the mode is there, the counters in the log.
+    // No benchmark counters: the mode is in the packed modes.<n>, the counters in the log.
     LogStats("save_compress", EU4SB_SaveCompressStats);
 }
 

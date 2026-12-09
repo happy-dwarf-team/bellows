@@ -27,7 +27,14 @@ struct Job {
     std::atomic<bool> failed{false};
 };
 
-bool CompressChunk(const Job& job, std::size_t index) {
+// A thread's output buffer: a chunk is compressed into it (deflateBound's worst case), then copied into a piece
+// of its real size, so the pieces together take the compressed size, not the input's.
+struct Scratch {
+    std::unique_ptr<std::uint8_t[]> bytes;
+    std::size_t size = 0;
+};
+
+bool CompressChunk(const Job& job, std::size_t index, Scratch& scratch) {
     const std::size_t start = index * job.chunkSize;
     const std::size_t length = std::min(job.chunkSize, job.size - start);
     const bool last = index + 1 == job.chunks;
@@ -40,22 +47,28 @@ bool CompressChunk(const Job& job, std::size_t index) {
     }
     // deflateBound covers Z_FINISH; a Z_SYNC_FLUSH adds at most an empty stored block (5 bytes) to it.
     const std::size_t capacity = deflateBound(&s, static_cast<uLong>(length)) + 16;
-    Piece& piece = (*job.pieces)[index];
-    if (ok) {
-        piece.bytes.reset(new (std::nothrow) std::uint8_t[capacity]);
-        ok = piece.bytes != nullptr;
+    if (ok && scratch.size < capacity) {
+        scratch.bytes.reset(new (std::nothrow) std::uint8_t[capacity]);
+        scratch.size = scratch.bytes != nullptr ? capacity : 0;
+        ok = scratch.bytes != nullptr;
     }
+    std::size_t produced = 0;
     if (ok) {
         s.next_in = const_cast<Bytef*>(job.data + start);
         s.avail_in = static_cast<uInt>(length);
-        s.next_out = piece.bytes.get();
+        s.next_out = scratch.bytes.get();
         s.avail_out = static_cast<uInt>(capacity);
         const int result = deflate(&s, last ? Z_FINISH : Z_SYNC_FLUSH);
         ok = last ? result == Z_STREAM_END : result == Z_OK && s.avail_in == 0 && s.avail_out != 0;
-        piece.size = capacity - s.avail_out;
+        produced = capacity - s.avail_out;
     }
     deflateEnd(&s);
     if (!ok) return false;
+    Piece& piece = (*job.pieces)[index];
+    piece.bytes.reset(new (std::nothrow) std::uint8_t[produced == 0 ? 1 : produced]);
+    if (piece.bytes == nullptr) return false;
+    std::memcpy(piece.bytes.get(), scratch.bytes.get(), produced);
+    piece.size = produced;
     // The game's register update, then zlib's convention (crc32(crc, data) = ~update(~crc, data)).
     const std::uint32_t from = index == 0 ? job.initialCrc : 0;
     (*job.crcs)[index] = ~CrcUpdate(~from, job.data + start, length);
@@ -63,10 +76,11 @@ bool CompressChunk(const Job& job, std::size_t index) {
 }
 
 void Work(Job& job) {
+    Scratch scratch;
     for (;;) {
         const std::size_t index = job.next.fetch_add(1);
         if (index >= job.chunks || job.failed.load(std::memory_order_relaxed)) return;
-        if (!CompressChunk(job, index)) job.failed.store(true);
+        if (!CompressChunk(job, index, scratch)) job.failed.store(true);
     }
 }
 

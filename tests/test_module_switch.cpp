@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 39 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 62 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -120,15 +120,34 @@ int main() {
     };
     const std::set<std::string> base = {"text_lexer", "fixed_read", "conquer_scan", "diplo_scan", "relation_month",
                                         "knowledge_index", "loc_index", "variable_write", "province_view_leak",
-                                        "modifier_reset_once"};
+                                        "modifier_reset_once", "checksum_defer", "timed_modifier_skip",
+                                        "trade_power_skip", "ets_lookup", "month_loops", "is_number",
+                                        "country_flag_scan", "never_throttle"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
         extra.insert(base.begin(), base.end());
         return extra;
     };
-    expect("default", nullptr, base, baseValues);
-    // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags.
-    expect("mt3", "2630437525", with({"province_flag_index", "variable_read", "ets_lookup"}), baseValues);
+    // Default and mt3 also compress saves on several threads (checked on each one's compressed autosaves).
+    std::set<std::string> defaultValues = baseValues;
+    defaultValues.insert("save_compress_threads");
+    // Default also runs the parallel loops on Bellows' pool (series on the base game, Ante Bellum and Anbennar);
+    // M&T 3.0 leaves it out until a series there. cannon_merge too: its target was not shown faster on M&T.
+    // unit_name_index: Default only (its card proposes no other profile).
+    expect("default", nullptr, with({"parfor_pool", "cannon_merge", "unit_name_index"}), defaultValues);
+    // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
+    std::set<std::string> mt3Values = defaultValues;
+    mt3Values.insert("province_flag_test");
+    // ...and builds its saves' province variable blocks on worker threads (autosave series on M&T 1512).
+    mt3Values.insert("variable_write_threads");
+    // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
+    // trigger_switch pulse, its province modifier recalculations, its government names and its country modifier
+    // resets (modifier_reset_in_place: series on M&T 1512; on Anbennar it stayed inconclusive, so not in Default).
+    // save_wake likewise: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only.
+    expect("mt3", "2630437525",
+           with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
+                 "govname_select", "building_modifier_share", "modifier_reset_in_place", "save_wake"}),
+           mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
         const toml::table& p = *node.as_table();
@@ -172,15 +191,25 @@ int main() {
     const std::set<std::string> since2 = {"conquer_scan",   "diplo_scan",          "loc_index",
                                           "fixed_read",     "relation_month",      "province_flag_index",
                                           "variable_read",  "knowledge_index", "text_lexer",
-                                          "variable_write", "ets_lookup", "province_view_leak", "variable_index",
-                                          "modifier_reset_once"};
-    assert(checks.size() == 19 + since2.size());
+                                          "variable_write", "ets_lookup", "province_view_leak",
+                                          "modifier_reset_once", "modifier_reset_in_place", "reform_validate", "trigger_switch_cache", "is_number",
+                                          "country_flag_scan", "month_loops", "province_modifier_heap",
+                                          "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum",
+                                          "parfor_pool", "govname_select", "favors_scan", "trade_power_skip", "save_inflate",
+                                          "variable_op",
+                                          "same_federation", "building_modifier_share",
+                                          "main_affinity", "cannon_merge",
+                                          "unit_name_index", "variable_index"};
+    assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
     // Each module but Diagnostics and the modules new since 2.0 was a mode setting of 1.x (verifypath_session
     // an on / off one): its "off" turns the module off, and for a module off by default its "on" turns it on.
+    // New since 3.0 without a check: save_wake only shortens a helper thread's sleep (CONTRIBUTING.md).
+    const std::set<std::string> since3Unchecked = {"save_wake"};
+    for (const std::string& id : since3Unchecked) assert(!checks.contains(id) && declared.at(id) == false);
     for (const auto& [id, on] : declared) {
-        if (id == "diagnostics" || since2.contains(id)) {
+        if (id == "diagnostics" || since2.contains(id) || since3Unchecked.contains(id)) {
             assert(!retired.contains(id));
             continue;
         }
