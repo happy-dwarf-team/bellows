@@ -348,6 +348,9 @@ runs are off / on.
 | `unit_name_index` | 90 days from the save: the whole tick per day | Ante Bellum, 1710 save, as above: not slower (at most +1.73 %) | 40.07 ms | 39.70 ms | 4 / 4 | 6 Dec 2026 | [design](design.md#unit_name_index-simulation-prototype) |
 | `unit_name_index` | 62 days from the save, serial AI with a fixed `-seed` and the AI tie-break, `tick_profile` on: the tick's work | Anbennar, 1700 save, as above (Bellows 2d64682 of the PR), the same random-draw count in every run: not slower (at most +0.13 %) | 8,828 ms | 8,577 ms | 6 / 6 | 7 Dec 2026 | [design](design.md#unit_name_index-simulation-prototype) |
 | `unit_name_index` | As above | Base game, 1720 save, as above: not slower (at most +1.87 %) | 4,677 ms | 4,700 ms | 22 / 22 | 7 Dec 2026 | [design](design.md#unit_name_index-simulation-prototype) |
+| `border_distance_scan` (setting of `port_table`) | 15 days from the save: the load's two all-country passes (`pass_ms` of `border_pairs.tsv`) / the time from the process start to the loaded game / the tick's work | Anbennar, 1444 save, Default's modules against Default's plus the setting, `lab-tiebreak` (both arms play the same days), interleaved; the lab's series rule: faster (at most −17.76 %) / not slower (at most +0.59 %) / inconclusive (−0.80..+4.04 %) | 566.6 ms / 28.97 s / 911 ms | **462.4 ms** / 28.90 s / 929 ms | 8 / 8 | 9 Dec 2026 | [design](design.md#port_table-simulation) |
+| `border_distance_scan` | As above | Ante Bellum, 1444 save, as above: faster (at most −22.24 %) / not slower (at most +0.58 %) / inconclusive (−2.37..+2.60 %) | 398.6 ms / 19.91 s / 502 ms | **307.2 ms** / 19.86 s / 500 ms | 8 / 8 | 9 Dec 2026 | [design](design.md#port_table-simulation) |
+| `border_distance_scan` | As above | Base game, 1470 save, as above: faster (at most −13.80 %) / not slower (at most +1.31 %) / inconclusive (−6.74..+2.71 %); the setting's calls are nearly all in the load's passes (3,741 / 4,353 / 2,760 a run against the passes' 3,743 / 4,355 / 2,762), so the 15 days hold almost none of them; the tick's work is inconclusive on all three, so the setting stays out of Default | 269.5 ms / 16.31 s / 433 ms | **229.2 ms** / 16.20 s / 426 ms | 8 / 8 | 9 Dec 2026 | [design](design.md#port_table-simulation) |
 
 The rows of 5 December 2026 put these modules in the profiles: `timed_modifier_skip`, `trade_power_skip`, `ets_lookup`,
 `month_loops`, `is_number`, `country_flag_scan` and `never_throttle` in Default and `mt3`, `trigger_switch_cache` and `province_modifier_heap` in `mt3`,
@@ -438,6 +441,7 @@ Each check runs the game's own function on the same input and compares the answe
 | `parfor_pool` (each index of a loop run exactly once) | A year of the base game 1719, Meiou and Taxes 1360, Anbennar 1444 and Ante Bellum 1444 (4 Dec 2026); 60 days of the base game 1470 and Ante Bellum 1597 (5 Dec 2026) | 8,430 / 23,468 / 36,284 / 22,949 loops; 5,281–5,408 / 4,534–5,893 loops a run |
 | `province_flag_index` with `random_province` lists ([#314](https://github.com/happy-dwarf-team/bellows/pull/314)) | Meiou and Taxes 3.0, 1 January 1512 to 3 February 1513 | 47,341 walks, 13,373 of them lists |
 | `save_compress` | Autosaves of the 1719 save | 10 members |
+| `border_distance_scan` (four cells per country of each call) | A year of the base game 1719, Meiou and Taxes 1360, Anbennar 1444 and Ante Bellum 1444 (6 Dec 2026); 15 days of Anbennar 1444, Ante Bellum 1444 and the base game 1470 (9 Dec 2026) | 7.65 M / 7.80 M / 14.72 M / 19.22 M cells; 14.00 M / 18.96 M / 7.62 M cells |
 
 ## AI ties and multiplayer
 
