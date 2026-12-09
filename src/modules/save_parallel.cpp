@@ -93,6 +93,7 @@ struct Layout {
 TokenWriteFn g_tokenWrite = nullptr;
 KeyWriteFn g_keyWrite = nullptr;
 DataWriteFn g_dataWrite = nullptr;
+bool g_layoutFits = false;           // the pinned offsets fit the module's copies of the token, file and writer
 const void* g_dataWriteAt = nullptr;  // the data write's address, which slot 3 must hold
 const void* const* g_fileVtable = nullptr;  // the memory file's vtable, from its string-write slot
 std::size_t g_fileSlots[4] = {};            // the file's write slots: string, 32-bit, byte, data
@@ -400,6 +401,7 @@ const char* Refusal(std::uintptr_t writer, Job& job) {
     if (EU4SB_SaveParallelStats.cacheDisabled != 0) return "disabled";
     if (g_session != 1) return g_session == 2 ? "multiplayer" : "session unknown";
     if (g_threads < 2) return "one thread";
+    if (!g_layoutFits) return "layout";
     if (At<unsigned char>(writer, g.writerBinary) != 0) return "binary writer";
     const auto file = At<std::uintptr_t>(writer, g.writerFile);
     if (file == 0) return "no file";
@@ -524,7 +526,11 @@ bool TryLoop(Kind kind, anvil::Cpu& cpu, std::uint32_t& count, Row& row) {
         }
         row.items = count;
         if (count < sp::kFewestItems || job.items == 0) return "few items";
-        return WriteAll(job, count, row);
+        try {
+            return WriteAll(job, count, row);  // allocates on the main thread: the runs, the pool's threads
+        } catch (...) {
+            return "out of memory";
+        }
     };
     const auto finish = [&]() -> const char* {
         const std::uintptr_t file = At<std::uintptr_t>(writer, g.writerFile);
@@ -713,7 +719,9 @@ bool InstallSaveParallel(anvil::Host& host, Mode mode) {
     g.fileCapacity = value(sym::variable_write_file_data, "file_capacity_offset");
     g.fileBad = value(sym::variable_write_file_data, "file_bad_offset");
     g.lookupEntry = value(sym::variable_write_members, "lookup_entry_size");
-    if (g.tokenFlag + 1 > kTokenSize || g.fileBad + 3 > kStreamSize || g.writerFile + 8 > kWriterSize) return false;
+    // Offsets that would reach past the copies the module makes: every loop is left to the game (checked at the loop,
+    // like the file's slots, so a host with other layouts only loses the module's loops).
+    g_layoutFits = g.tokenFlag + 1 <= kTokenSize && g.fileBad + 3 <= kStreamSize && g.writerFile + 8 <= kWriterSize;
     const std::size_t textSlot = value(sym::variable_write_text, "file_text_slot");
     g_fileVtable = reinterpret_cast<const void* const*>(
         static_cast<const unsigned char*>(host.address(sym::variable_write_string_slot)) - textSlot);
