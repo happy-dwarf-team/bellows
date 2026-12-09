@@ -434,6 +434,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "rebel_pick_memo"
+name = "Rebel type memo"
+description = "Prototype: keeps a province's most likely rebel type through a script loop that changes nothing it reads."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
@@ -491,6 +499,14 @@ default = false
 id = "save_wake"
 name = "Shorter save stops"
 description = "Ends each save and load up to 50 ms sooner: wakes the game's sleeping helper thread. Same files."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "transfer_read"
+name = "Transfer chunk read"
+description = "Prototype: a joining player reads each chunk of the received save without copying it over and over. Same data."
 group = "Saving"
 affects_gameplay = false
 default = false
