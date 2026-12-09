@@ -325,11 +325,8 @@ bool InstallArmyPowerMemo(anvil::Host& host, Mode mode) {
     g_cached = value(sym::country_army_power_call, "cached_offset");
     L.modifierState = g_cached + value(sym::country_modifiers_read, "modifiers_offset");
     L.modifiers = L.modifierState + 8;  // the list follows the state word
-    if (static_cast<std::int32_t>(value(sym::country_modifiers_read, "calculating_state")) != ap::kCalculating ||
-        value(sym::army_tech_read, "tactics_offset") != L.techFirst + 4 * (L.techWords - 1) ||
-        value(sym::army_power, "self_slot") != 0x60 || value(sym::army_power, "rented_slot") != 0x90) {
-        return false;
-    }
+    // calculating_state (1), tactics_offset (techFirst + 4 * 8), self_slot (0x60) and rented_slot (0x90) are pinned
+    // with `is` in symbols.toml: a build where they differ does not load the module.
     g_armySlot = value(sym::army_power, "army_slot");
     g_date = value(sym::army_power, "date_offset");
     g_tlsGuard = value(sym::army_power, "tls_guard_offset");

@@ -6293,8 +6293,8 @@ size = 14
 
 [symbol.army_category_power]
 memory = "code"
-sha256 = "9CAF1AE165BC611E0D60F9E055204FEAEF9E33679B78634B093B5D83AFAA3729"
-size = 144
+sha256 = "1E1C63136496A3F70E251AD188C69625BEE98D88BF16D0378A65DCA986593DFA"
+size = 148
 any = [37, 38, 39, 114, 115, 116]
 values.country_tag_offset = { at = 0x8E, size = 1, is = 0x20 }
 note = "0xAE1330: a regiment category's power; the start, up to the read of the country's tag (+0x20) whose country's special units 0xAE7600 adds; pinned for army_power_memo, not hooked"
