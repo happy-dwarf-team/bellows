@@ -67,6 +67,7 @@ code only.
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
+| `separatism_end` | Simulation, prototype, off by default: the day a province's separatism ends, without the search of its owner's history that cannot change it (§6a) | see §6a |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 
@@ -1765,6 +1766,57 @@ Other modules on the same path: `variable_read` replaces reads (`0xD7CE90`'s cal
 `variable_write` touches only the save writer (`0xD7C500`), so both compose with it. A module that replaces the
 variables map or its lookup (an index over the names) changes what `[rsp+0x20]` holds; such a module must either be
 exclusive with `variable_op` or hand its found node to the same frame slot.
+
+### separatism_end (simulation, prototype)
+
+**What the game does.** `0xA08C10` answers when a province's separatism ends: the day its owner got it plus a number of
+years, or a date that means "no end" (`0x29C77F8`). The game asks for every province whenever it computes the
+province's modifiers, and every January for the provinces that have or lose separatism. A province with a core of
+its owner may have no end, and to decide that the game looks up when the core was added (`0x9FA1A0`), then walks
+the owner's whole history, entry by entry with a virtual call each, for a change of tag on or after the day the
+province changed hands. Only then does it look whether the owner's tag is among the province's cores. Histories grow
+with every ruler, heir, idea and decision, so a late save pays the most.
+
+**What the module does.** It hooks the place before that lookup (`0xA08E58`) and takes the cheap question first
+(`separatism_end_core.hpp`):
+
+| What holds | What the game would do | The module |
+| --- | --- | --- |
+| the owner's tag is not among the cores (`+0x490`..`+0x498`) | compute the end, whatever the walk found | goes to the end's computation (`0xA08F49`) |
+| it is, and the core is not newer than the ownership | no end, whatever the walk found | goes to "no end" (`0xA08FD8`) |
+| it is, the core is newer, and the owner's history has no change of tag | compute the end: the walk finds the owner's own tag | goes to the end's computation |
+| otherwise | depends on the walk | leaves it to the game |
+
+**What it remembers, and why that cannot be stale.** For each country, the history it walked (its first node) and
+whether a change of tag (kind `0x2D1F`) is in it. The answer it uses is "there is none", and only a new entry of that
+kind can end that: one that leaves a history, or any other entry that joins it, changes nothing. The kind has one
+vtable, and two places in the game store it: `0x766169` (a country changes its tag) and `0x298A35` (a save or a
+history file is read). The module hooks both and forgets every country there, before the entry goes into a history.
+
+| Read for the answer | Where it is in the module |
+| --- | --- |
+| owner (`+0x468`), cores (`+0x490`), the day of the core (`0x9FA1A0`), the day of the ownership (`edi`) | read every time |
+| the owner's history (`+0x11C8`) | remembered: its first node is compared every time, the two hooks forget it |
+| everything the game's computation goes on to read (years, separatism, today) | the game's own code reads it |
+
+**How it is checked.** `separatism_end_check` lets the game's code run every time and compares its answer (an end, or
+none) with the module's choice; it times the module's choice, the game's code after that place and the whole calls
+(`separatism_end.tsv`). `"on"` does that for every 256th choice and goes back to the game's code for good after a
+difference. The unit test compares the choice with the game's rule written out for 48,000 random provinces, with
+changes of tag appearing in between. The edge case in a save is a country that has changed its tag (Great Britain, Spain,
+Russia in a 1719 save): its cored provinces must be left to the game.
+
+**Where a gain is expected.** The first day of each month, when provinces compute their modifiers.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target | Guard | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game Russia 1719, Anbennar, Ante Bellum | the module's time against the game's code for the same provinces (the check's `module_us` / `game_us`); the tick of each month's first day in `tick_profile_days.tsv`, normal days apart | the whole tick not slower (at most 2 %) | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 | the same | the same | 4 per arm |
+
+The lab's in-process switch (`lab_ab.cpp`) can turn it off and on: while off the module misses new entries, so it
+forgets everything when it goes on again.
 
 ### ets_lookup (simulation, prototype)
 

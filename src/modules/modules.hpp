@@ -92,6 +92,7 @@ void ReportRebelPickMemo();  // at exit: rebel_pick_memo.tsv once more
 void NoteRebelPickMemoSession() noexcept;  // from anvil-game's session event: spans and kept answers start again
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
+bool InstallSeparatismEnd(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -229,6 +230,7 @@ void ReportFramePacing();
 // state asked for, an anvil::Error when Anvil refused a change.
 bool SwitchParforPool(anvil::Host& host, bool on);
 bool SwitchEtsLookup(anvil::Host& host, bool on);
+bool SwitchSeparatismEnd(anvil::Host& host, bool on);
 // One installed module, as plugin.cpp's table knows it.
 struct LabAbModule {
     std::optional<anvil::Host> handle;
