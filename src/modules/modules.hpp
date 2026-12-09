@@ -229,6 +229,7 @@ void ReportFramePacing();
 // state asked for, an anvil::Error when Anvil refused a change.
 bool SwitchParforPool(anvil::Host& host, bool on);
 bool SwitchEtsLookup(anvil::Host& host, bool on);
+bool SwitchRelationMonth(anvil::Host& host, bool on);
 // One installed module, as plugin.cpp's table knows it.
 struct LabAbModule {
     std::optional<anvil::Host> handle;

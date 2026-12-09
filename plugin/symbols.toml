@@ -6805,3 +6805,43 @@ size = 1596
 rva = 0x16F4D70
 sha256 = "CCD4C2FCA7475F4F1B4E5DB8904ED5E9C226F3C57E345560CC1D4A67D3E9D341"
 size = 1596
+
+# relation_month's third loop: the relations' monthly progress.
+
+[symbol.relation_progress]
+sha256 = "4E8E1D7FF30CFEC8C22BE9108809BDFC9DFDB80FCC8A1C47592D0D40155B834C"
+size = 206
+memory = "code"
+signature = "void (void* diplomacy)"
+values.rows_end_offset = { at = 0xb, size = 1, is = 0x20 }
+values.rows_offset = { at = 0x12, size = 1, is = 0x18 }
+values.target_offset = { at = 0x58, size = 1, is = 0x10 }
+values.lists_offset = { at = 0x6c, size = 1, is = 0x38 }
+values.data_offset = { at = 0x71, size = 1, is = 0x8 }
+values.count_offset = { at = 0x76, size = 1, is = 0x14 }
+values.relation_target_offset = { at = 0x8f, size = 1, is = 0x18 }
+values.advance_slot = { at = 0x9e, size = 1, is = 0x70 }
+values.row_size = { at = 0xab, size = 1, is = 0x48 }
+note = "for every row of a diplomacy (+0x18, +0x20): the list of relations of the row's diplomacy (+0x38, 24 bytes per country) with the row's target, and the vtable slot +0x70 of each that names the target; the whole function"
+build."eu4-1.37.5-steam-win64" = { rva = 0x28AB40 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x28AAF0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x28AAF0 }
+
+[symbol.relation_rows_made]
+memory = "code"
+note = "makes the rows of a diplomacy, the only code that does: row i gets the diplomacy (+0), its country's tag (+8) and the tag of country i of the database (+0x10); the whole function, pinned for relation_month's Progress, not hooked"
+
+[symbol.relation_rows_made.build."eu4-1.37.5-steam-win64"]
+rva = 0x28A670
+sha256 = "4243F4A80AE561B559EC18E3141D0B09DE8A655477A1874BD17CCED7C8BC5FF8"
+size = 855
+
+[symbol.relation_rows_made.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x28A620
+sha256 = "D51E5E67791EFDD5850AFCE9905EB0F2D8A3C88420E417136623A397BF1F7971"
+size = 855
+
+[symbol.relation_rows_made.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x28A620
+sha256 = "D51E5E67791EFDD5850AFCE9905EB0F2D8A3C88420E417136623A397BF1F7971"
+size = 855

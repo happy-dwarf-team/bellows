@@ -21,6 +21,11 @@
 // the timed-opinion loop and its removals run as in the game. plugin/symbols.toml pins both loops whole, every
 // helper the copy inlines, the first tests of each callee and the returns they reach.
 //
+// A third loop, before those two: 0x28AB40 asks, for each row, the list of relations between the two countries to
+// advance, and nearly every list is empty. The module's hook reads the lists in order and a row only for a list that
+// is not empty (Progress), which rests on one fact, checked by "verify" at every call: row i is its diplomacy's and
+// names country i.
+//
 // "verify" makes every call the game makes (a call the copy would leave out too, in the same place), and checks
 // it: the game must write nothing the module can see (the row's 72 bytes, both countries' "diplomacy changed"
 // bytes, the reparations list and the casus belli map of the row's diplomacy), and the marks must give the game's
@@ -57,12 +62,18 @@ struct Counters {
 };
 Counters g_sites[kSites];
 LONG64 g_made[3] = {};       // calls made that are never left out: expirations with alive, timed removals, rows
-LONG64 g_entries[2] = {};    // block entries: loop 1, loop 2
-LONG64 g_loopTicks[2] = {};  // time in the copies, calls of the game included
+LONG64 g_entries[3] = {};    // block entries: loop 1, loop 2, calls of 0x28AB40
+LONG64 g_loopTicks[3] = {};  // time in the copies, calls of the game included ("verify": the game's 0x28AB40)
 LONG64 g_flow = 0;           // "verify": helper or mark answers that differed from the game's
 LONG64 g_fallbacks = 0;      // marks that could not be built (the call was made)
+LONG64 g_progressChecks = 0, g_progressWrong = 0;  // 0x28AB40: calls whose rows were checked, and not in place
+volatile LONG64 g_filled = 0;  // so that the pass is not optimised away
+LONG64 g_progressScan = 0;   // "verify": the time of the module's pass over the lists alone
 
 anvil::Change g_block1, g_block2;
+anvil::HookOf<sym::relation_progress> g_progress;
+decltype(g_progress.next_pointer()) g_progressNext = nullptr;
+std::size_t g_advanceSlot = 0x70;  // in a relation's vtable
 void* g_exit1 = nullptr;
 void* g_exit2 = nullptr;
 void* g_empty2 = nullptr;
@@ -482,6 +493,40 @@ void Loop2(anvil::Cpu& cpu) {
     cpu.rip = reinterpret_cast<std::uintptr_t>(out.any ? g_exit2 : g_empty2);
 }
 
+struct Advancer {
+    void Advance(unsigned char* relation) {
+        const auto* vtable = rm::At<const unsigned char*>(relation, 0);
+        rm::At<void (*)(void*)>(vtable, g_advanceSlot)(relation);
+    }
+};
+
+// 0x28AB40, the relations' monthly progress of one country.
+void SB_RelationProgress(void* diplomacy) {
+    auto* dip = static_cast<unsigned char*>(diplomacy);
+    const LONG64 call = ++g_entries[2];
+    if (g_verifyOnly || (g_disabled == 0 && call % kCheckEvery == 0)) {
+        ++g_progressChecks;
+        if (!rm::RowsInPlace(dip)) {
+            ++g_progressWrong;
+            Flow("a relation row's place");
+        }
+        if (g_verifyOnly) {
+            sb::ScopedTicks t(&g_progressScan);
+            g_filled = g_filled + rm::FilledLists(dip);
+        }
+        sb::ScopedTicks t(&g_loopTicks[2]);
+        g_progressNext(diplomacy);
+        return;
+    }
+    Advancer a;
+    if (g_disabled != 0) {
+        g_progressNext(diplomacy);
+        return;
+    }
+    sb::ScopedTicks t(&g_loopTicks[2]);
+    if (!rm::Progress(a, dip)) g_progressNext(diplomacy);
+}
+
 void WriteFile() {
     try {
         const double ms = sb::TicksToMs(1);
@@ -501,15 +546,25 @@ void WriteFile() {
             << "\t0\n";
         out << mode << "\tloop1\t" << g_entries[0] << "\t0\t0\t0\t" << g_disabled << "\t" << g_loopTicks[0] * ms << "\n";
         out << mode << "\tloop2\t" << g_entries[1] << "\t0\t0\t0\t" << g_disabled << "\t" << g_loopTicks[1] * ms << "\n";
+        out << mode << "\tprogress\t" << g_entries[2] << "\t0\t" << g_progressChecks << "\t" << g_progressWrong << "\t"
+            << g_disabled << "\t" << g_loopTicks[2] * ms << "\n";
+        out << mode << "\tprogress_scan\t0\t0\t0\t0\t" << g_disabled << "\t" << g_progressScan * ms << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\relation_month.tsv", out.str());
     } catch (...) {
     }
 }
 
 LONG64 TotalCalls() noexcept {
-    LONG64 n = g_entries[0] + g_entries[1];
+    LONG64 n = g_entries[0] + g_entries[1] + g_entries[2];
     for (const Counters& c : g_sites) n += c.calls;
     return n;
+}
+
+void Request(anvil::Host& host) {
+    g_block1 = host.replace_block(sym::relation_loop1_block, [](anvil::Cpu& cpu) { Loop1(cpu); });
+    g_block2 = host.replace_block(sym::relation_loop2_block, [](anvil::Cpu& cpu) { Loop2(cpu); });
+    host.hook(g_progress, sym::relation_progress, &SB_RelationProgress);
+    g_progressNext = g_progress.next_pointer();
 }
 
 DWORD WINAPI WriterThread(void*) {
@@ -605,11 +660,13 @@ bool InstallRelationMonth(anvil::Host& host, Mode mode) {
     g_exit2 = host.address(sym::relation_loop2_exit);
     g_empty2 = host.address(sym::relation_loop2_empty);
     if (g_exit1 == nullptr || g_exit2 == nullptr || g_empty2 == nullptr) return false;
+    if (host.address(sym::relation_rows_made) == nullptr) return false;
+    g_advanceSlot = value(sym::relation_progress, "advance_slot");
     Undo undo;
-    g_block1 = host.replace_block(sym::relation_loop1_block, [](anvil::Cpu& cpu) { Loop1(cpu); });
     undo.add(g_block1);
-    g_block2 = host.replace_block(sym::relation_loop2_block, [](anvil::Cpu& cpu) { Loop2(cpu); });
     undo.add(g_block2);
+    undo.add(g_progress);
+    Request(host);
     undo.keep();
     InterlockedExchange(&EU4SB_RelationMonthStats.mode, g_verifyOnly ? 2 : 1);
     InterlockedExchange(&EU4SB_RelationMonthStats.initialized, 1);
@@ -620,6 +677,19 @@ bool InstallRelationMonth(anvil::Host& host, Mode mode) {
     }
     Log(ANVIL_LOG_INFO, "relation_month: %s the monthly relation loops' calls that write nothing",
         g_verifyOnly ? "checking" : "leaving out");
+    return true;
+}
+
+// The lab's in-process switch (lab_ab.cpp), "on" only. The marks are forgotten at every entry of loop 1 and nothing
+// else outlives a loop, so there is nothing to forget.
+bool SwitchRelationMonth(anvil::Host& host, bool on) {
+    if (!on) {
+        g_block1.reset();
+        g_block2.reset();
+        g_progress.remove();
+        return true;
+    }
+    Request(host);
     return true;
 }
 

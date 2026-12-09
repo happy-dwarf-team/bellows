@@ -1229,6 +1229,31 @@ reparations search). It also calls every helper the copy inlines and goes on wit
 difference. `"on"` checks every 256th left-out call of each kind the same way and, after a difference, makes every
 call from then on and leaves both loops to the game from the next country. `relation_month.tsv` every 5 s.
 
+**The relations' monthly progress.** Before those two loops the same update calls `0x28AB40` for every country, also
+one that no longer exists. For each of its relation rows (72 bytes, one per tag) it goes through the row's
+diplomacy (`+0`) to that diplomacy's lists of relations (`+0x38`, 24 bytes per tag), takes the list of the row's
+target (`+0x10`) and calls slot `+0x70` of each relation in it. Nearly every list is empty. The module's hook of
+`0x28AB40` reads the count of each list in order and a row only for a list that is not empty (`Progress`). What it
+relies on, and what it reads:
+
+| Field | Use |
+| --- | --- |
+| the rows `+0x18`, `+0x20` | how many there are, read once as in the game |
+| the lists `+0x38`, their number `+0x44` | read again for every row, since a relation's call may change anything; fewer lists than rows leaves the call to the game |
+| a list's count `+0x14` | 0: nothing to call, in the game as well |
+| a row's diplomacy `+0` and target `+0x10` | not read for an empty list: row i is its diplomacy's and names country i |
+
+The last line is the one assumption. Rows are made in one place (`0x28A670`, pinned whole), which writes the diplomacy
+and the tag of country i into row i; the diplomacy's field has no writer after that and the target has no setter.
+`"verify"` checks it for every row of every call, and `"on"` at every 256th call, where the game's function then runs; a
+row out of place gives the loops back to the game for good. `relation_month.tsv` has the calls, the checks and the
+time of `0x28AB40` (in `"verify"` the game's, with the module's pass over the lists next to it as `progress_scan`).
+The unit test compares the calls and their order with the game's loop written out on 4,000 random diplomacies, with
+lists that move or change during a call.
+
+The lab's in-process switch (`lab_ab.cpp`) can turn the module off and on: the marks are forgotten at every entry, so
+there is nothing to forget.
+
 Offline, `tests/test_relation_month.cpp` reads a corpus made by running the game's own code under an emulator (the
 lab's `relation_month_corpus.py`, outside this repository): the game's loop 1 and loop 2 on synthetic countries,
 rows and timed-opinion lists, with stubs for the five callees that record each call and make writes of their own

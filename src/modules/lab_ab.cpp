@@ -39,6 +39,7 @@ constexpr Target kTargets[] = {
     {"none", &SwitchNone, {}},
     {"ets_lookup", &sb::SwitchEtsLookup, {}},
     {"parfor_pool", &sb::SwitchParforPool, {"parfor_tasks", "parfor_probe"}},
+    {"relation_month", &sb::SwitchRelationMonth, {}},
 };
 
 const Target* g_target = nullptr;
@@ -115,7 +116,7 @@ void InstallLabAb(anvil::Host& diagnostics, const std::function<LabAbModule(cons
         if (spec.module == t.name) g_target = &t;
     }
     if (g_target == nullptr) {
-        Log(ANVIL_LOG_WARNING, "lab_ab: %s cannot be switched in a running game (none, ets_lookup, parfor_pool can); "
+        Log(ANVIL_LOG_WARNING, "lab_ab: %s cannot be switched in a running game (none, ets_lookup, parfor_pool, relation_month can); "
             "no switch", spec.module.c_str());
         return;
     }
