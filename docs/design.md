@@ -728,6 +728,33 @@ and runs later passes whole after a difference. `border_pairs.tsv` has the
 counters. `test_border_pairs` checks the order rule on a model of the pass with
 stale borders, repeated tags and countries that do not count.
 
+**Border distance scan** (`border_distance_scan`, a prototype under this module,
+off by default). Every call of `0x2D0B30`, the daily ones after a border change
+too, walks for each other country every pair (p, q) of its own province list (its
+border list, its extra list and its flagged subjects' provinces, built before the
+loop) and the other's: per pair a probe of q's neighbour set (template `+0x180`)
+for p, the overseas test `0x9FABE0` of q from the other's capital and of p from
+its own, and the map distance `0x88A1A0` (a square root) unless the pair is
+neighbours or the same id. The value of a pair is distance / 1000; the first cell
+is the least over pairs where neither province is overseas, the second the least
+over all pairs, each from 64000. The overseas tests read only the province, the
+capital and the map, so the scan runs them once per province; a probe finds only
+keys of the set, so only the ids of q's set that are in the own list can be
+neighbours (the scan confirms each with the game's probe, and leaves a full set
+whose probe would not end to the game); and the conversion of the quick distance
+(`0x88A230`, kind 0: `int(float(sqrt(q)) * 1000 + 0.5)`) never falls as q grows,
+so the least value is the conversion of the least quick distance, one call per
+cell. The same mid hook at `0x2D1188` works out the cells of [1, r15) (after
+`border_distance_pairs` lowered it), writes them through `0x2D2120` in the loop's
+order and sets r15 to 1. A province id out of range or not its province's own id,
+another distance kind, a repeated tag or a probe that would not end leaves the
+call to the game. `"verify"` works the cells out for every call, lets the game's
+loop run and compares the four cells per country it wrote; `"on"` does that for
+every 64th call and leaves every later call to the game after a difference.
+`border_scan.tsv` has the counters. `test_border_scan` compares the scan with the
+loop written out as decompiled on random maps: wrapped x, neighbour sets with holes
+and none, duplicate and shared ids, overseas provinces on both sides, empty lists.
+
 ### modifier_merge (simulation)
 
 On by default. `0x8EA420` adds the (id, value) entries of one modifier list
