@@ -68,6 +68,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"army_search_memo report", sb::ReportArmySearchMemo},
         {"save_compress report", sb::ReportSaveCompress},
         {"transfer_skip report", sb::ReportTransferSkip},
+        {"save_wake report", sb::ReportSaveWake},
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
         {"ets_lookup report", sb::ReportEtsLookup},
@@ -79,6 +80,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
+        {"cannon_merge report", sb::ReportCannonMerge},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -186,6 +188,10 @@ struct Bellows : anvil::Plugin {
             Feature("month_loops", sb::InstallMonthLoops, &cfg::month_loops_check),
             // prototype, off by default: redirects the reset calls at 0x327F96, 0x93D150 and 0x93D15B.
             Feature("modifier_reset_once", sb::InstallModifierResetOnce, &cfg::modifier_reset_once_check),
+            // prototype, off by default: redirects the reset calls at 0x327F8A, 0x327F96, 0x93D150 and 0x93D15B;
+            // its [[modules]] entry comes after modifier_reset_once's, so that module's redirects of three of them
+            // stay the outer ones (Anvil chains the redirects of one call in plugin.toml's order).
+            Feature("modifier_reset_in_place", sb::InstallModifierResetInPlace, &cfg::modifier_reset_in_place_check),
             // prototype, off by default: mid hooks at 0x7B29F4 (in 0x7B2940) and 0x7A5B8E (in 0x7A5AE0).
             Feature("reform_validate", sb::InstallReformValidate, &cfg::reform_validate_check),
             // prototype, off by default: mid hooks at 0x3165D0 and 0x316638 (in 0x316430).
@@ -224,8 +230,12 @@ struct Bellows : anvil::Plugin {
             Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
             // prototype, off by default: an innermost hook of 0x373DC0.
             Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
+            // off by default: the call of 0x8EA420 at 0xD54700 redirected.
+            Feature("cannon_merge", sb::InstallCannonMerge, &cfg::cannon_merge_check),
             // prototype, off by default: six redirected call sites of 0x95DCC0.
             Feature("building_modifier_share", sb::InstallBuildingModifierShare, &cfg::building_modifier_share_check),
+            // prototype, off by default: replaces eu4.exe's import of SetThreadAffinityMask (one call, 0x14C2DB4).
+            Feature("main_affinity", sb::InstallMainAffinity, &cfg::main_affinity_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
@@ -235,6 +245,9 @@ struct Bellows : anvil::Plugin {
             Feature("save_checksum", sb::InstallSaveChecksum, &cfg::save_checksum_check),
             // prototype, off by default: hooks the entry of 0x153BCE0.
             Feature("save_inflate", sb::InstallSaveInflate, &cfg::save_inflate_check),
+            // off by default: hooks the entry of 0x5C4460 and replaces the tbb thread join import; no check (it
+            // changes only how long a helper thread sleeps).
+            Feature("save_wake", sb::InstallSaveWake),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -322,6 +335,7 @@ struct Bellows : anvil::Plugin {
         sb::SetModifierMergeDense(cfg::modifier_merge_dense.get());
         sb::SetBorderPairs(cfg::border_distance_pairs.get());
         sb::SetProvinceFlagTest(cfg::province_flag_test.get());
+        sb::SetVariableWriteThreads(cfg::variable_write_threads.get());
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
                                     : diagnostics && cfg::save_compress_check.get() ? 2
