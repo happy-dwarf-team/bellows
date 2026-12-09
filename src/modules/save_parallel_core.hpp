@@ -9,8 +9,9 @@
 // (each item through the same calls the loop makes), and appends the runs to the game's file in list order with
 // that same data write. Each item's bytes depend only on the item, the writer's level and form (text or binary),
 // which the copy shares, and the few statics the item writers store to (the value holders, made per thread by the
-// module; docs/design.md lists the census). A run that does not fit its buffer (the copy has no overflow blob, so
-// the data write drops the write and marks the file bad) is written again into a buffer twice as large.
+// module; docs/design.md lists the census). When an item does not fit a run's buffer (the copy has no overflow blob,
+// so the data write drops the write and marks the file bad), the items before it move into a buffer twice as large
+// and that item is written again behind them.
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
@@ -26,7 +27,7 @@ namespace sb::save_parallel {
 
 constexpr std::uint32_t kFewestItems = 64;          // below this the game's loop is cheaper than the hand-off
 constexpr std::uint32_t kRunsPerThread = 8;          // small runs even out items of different sizes
-constexpr std::size_t kFirstCapacity = 256 * 1024;   // a run's first buffer, before any save was seen
+constexpr std::size_t kFirstCapacity = 1024 * 1024;  // a run's first buffer, before any save was seen
 constexpr std::size_t kMostCapacity = std::size_t{1} << 30;  // a run that needs more is left to the game's loop
 
 struct Range {

@@ -232,6 +232,14 @@ public:
         return *this;
     }
     ~Buffer() { Release(); }
+    // A buffer of at least `n` bytes with the first `keep` bytes of this one; false leaves this one as it was.
+    bool Grow(std::size_t n, std::size_t keep) noexcept {
+        Buffer bigger;
+        if (!bigger.Reserve(n)) return false;
+        if (keep != 0) std::memcpy(bigger.data_, data_, keep);
+        *this = std::move(bigger);
+        return true;
+    }
     // At least `n` bytes (the old contents are not kept); false when the system has none.
     bool Reserve(std::size_t n) noexcept {
         if (size_ >= n) return true;
@@ -323,29 +331,33 @@ bool WriteRunBody(Run& run, const Job& job) {
     alignas(16) unsigned char writer[kWriterSize];
     std::size_t capacity = std::max(run.buffer.size(), sp::StartCapacity(run.last));
     if (!run.buffer.Reserve(capacity)) return false;
-    for (;;) {
-        std::memcpy(stream, job.stream, kStreamSize);
-        std::memcpy(writer, job.writer, kWriterSize);
-        SetStream(stream, run.buffer.data(), capacity);
-        Put<void*>(writer, g.writerFile, stream);
-        for (std::uint32_t i = run.range.begin; i < run.range.end; ++i) {
-            if (job.kind == Kind::Provinces) {
-                WriteProvince(writer, job.items + static_cast<std::uintptr_t>(i) * g.provinceSize, job);
-            } else {
-                void* country = reinterpret_cast<void* const*>(job.items)[i];
-                if (!WriteCountry(writer, country)) return false;
-            }
-        }
-        if (stream[g.fileBad] != 0) {
-            capacity = sp::GrowCapacity(capacity);
-            if (capacity == 0 || !run.buffer.Reserve(capacity)) return false;
-            ++run.grows;
-            continue;
+    std::memcpy(stream, job.stream, kStreamSize);
+    std::memcpy(writer, job.writer, kWriterSize);
+    SetStream(stream, run.buffer.data(), capacity);
+    Put<void*>(writer, g.writerFile, stream);
+    for (std::uint32_t i = run.range.begin; i < run.range.end;) {
+        const auto before = sb::Read<std::int32_t>(stream, g.filePosition);
+        if (job.kind == Kind::Provinces) {
+            WriteProvince(writer, job.items + static_cast<std::uintptr_t>(i) * g.provinceSize, job);
+        } else {
+            void* country = reinterpret_cast<void* const*>(job.items)[i];
+            if (!WriteCountry(writer, country)) return false;
         }
         if (sb::Read<std::int32_t>(writer, g.writerLevel) != job.level) return false;
-        run.size = static_cast<std::size_t>(sb::Read<std::int32_t>(stream, g.filePosition));
-        return run.size <= capacity;
+        if (stream[g.fileBad] == 0) {
+            ++i;
+            continue;
+        }
+        // This item did not fit: the items before it move into a larger buffer, and it is written again behind them.
+        capacity = sp::GrowCapacity(capacity);
+        if (capacity == 0 || !run.buffer.Grow(capacity, static_cast<std::size_t>(before))) return false;
+        ++run.grows;
+        SetStream(stream, run.buffer.data(), capacity);
+        Put<std::int32_t>(stream, g.fileSize, before);
+        Put<std::int32_t>(stream, g.filePosition, before);
     }
+    run.size = static_cast<std::size_t>(sb::Read<std::int32_t>(stream, g.filePosition));
+    return run.size <= capacity;
 }
 
 // The same behind a structured exception handler: a failure in the game's code (or a C++ exception) fails the run.

@@ -3011,7 +3011,8 @@ thread, up to 8 threads, the process mask's count; fewer than 64 items stay with
 worker of its own pool into a private copy of the save's memory file: the same vtable and fields, no overflow
 vector, its own buffer, position 0; and a private copy of the writer (indent level, file pointer, text flag) that
 points at it. A run that does not fit (the file's write sets its bad flag when the position passes the capacity and
-there is no vector) is written again with twice the buffer, up to 1 GiB. Each worker takes its run's buffer from the system
+there is no vector) moves what it has into twice the buffer, up to 1 GiB, and goes on from the item that did not
+fit. Each worker takes its run's buffer from the system
 (sized from the last save's run, the pages zeroed on first touch on that worker) and the module gives it back once
 the run is appended or compared, so it holds no memory between saves. When every run is done the main thread appends the runs, in list order, to the
 real file through its own write slot (`+0x50`), sets the loop's registers to what the game's loop leaves (the count,
