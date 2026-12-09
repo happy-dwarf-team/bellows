@@ -979,6 +979,35 @@ the compared calls in both. Lab samples: the function is ~0.45% of the main
 thread in the base game (28 of 6,234, 19 of them on the `idiv`), none on
 Anbennar.
 
+**Route walk of the fort test (draft).** `army_search_memo`'s switch also
+replaces a block of `0xD45250` (`0xD4533A..0xD45482`), the part that runs when
+its fourth argument is set. The block copies the army's route (a list of
+province ids at `army+0x100`) into a new list with `0x1BEBA0`, a node per id on
+the heap; puts the army's locked location (`army+0xE8`, its id at `+0x20`) in
+front of the copy when the army's virtual `+0x118` says so and the copy does not
+already start with it; walks the copy from its last node to its first; and frees
+every node. From the army's `+0xF0` and `+0xF8` the walk keeps in r13 the first
+province other than the move's source, and in r12 the first land province
+(template `+0x28`, flag byte `+0x228` bit 3) for which `0xA275D0(province,
+country)` is null, where it stops. The copy is only read, so walking the route
+itself (by its next links, the links `0x1BEBA0` copies from) backwards and
+visiting the locked location last visits the same ids in the same order, with
+the same calls of the virtual and of `0xA275D0` and the same arguments, without
+the heap. A mid hook at `0xD4533A` does that (`route_walk_core.hpp`) and leaves
+r12, r13, r15, rbx and the copy's stack slots as the block leaves them before it
+jumps to `0xD45482` (rsi and the other volatile registers are written again
+before they are read). A route of more than 512 ids is the game's block.
+`test_route_walk` runs the block written out step by step (copy, front, walk
+from the tail by the previous links, free) and the hook's walk on 200,000
+random routes, land flags, fort answers, sources and locked locations, and
+compares the two results, whether the province table was stored and the
+sequence of calls. The block (328 bytes), `0x1BEBA0` and `0xA275D0` are pinned
+in all three builds. `"verify"` walks, lets the game run the block and compares
+r12 and r13 at `0xD45482` (a second mid hook; the walk's calls only read, so
+running them twice changes nothing); `"on"` does that for every 1024th walk of a
+thread and goes back to the game's block for good after a difference.
+`route_walk.tsv` has the counters.
+
 ### conquer_scan (simulation, prototype)
 
 Off by default, for 2.2.0; not measured under SIMULATION conditions yet.
