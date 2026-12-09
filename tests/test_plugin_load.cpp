@@ -105,6 +105,15 @@ void Log(AnvilPlugin*, AnvilLogLevel level, const char* message) {
 const wchar_t* PluginDir(AnvilPlugin*) { return g_pluginDir.c_str(); }
 const wchar_t* DataDir(AnvilPlugin*) { return g_dataDir.c_str(); }
 
+// The test's data folder, removed at the end while Bellows' threads may still write into it: the ready report runs
+// on a thread of its own (the scenarios without the benchmark service do not wait for its end) and the writer
+// threads never end. A file written meanwhile makes the removal fail; the throwing overload then ends the test in
+// std::terminate (0xC0000409) after it passed. A folder left in %TEMP% is harmless.
+void RemoveDataDir(const std::filesystem::path& data) {
+    std::error_code error;
+    std::filesystem::remove_all(data, error);
+}
+
 AnvilResult HookFunction(AnvilPlugin* self, AnvilSymbol fn, void*, void** next, AnvilChange** out) {
     return Request(self, "hook_function " + std::to_string(fn), next, out);
 }
@@ -531,6 +540,71 @@ bool OwnedBy(const std::string& what, const std::string& module) {
     return false;
 }
 
+// Diagnostics' profiles: each has an entry in the modules line, none is a module of plugin.toml.
+const char* const kProfiles[] = {"zip_profile", "token_dict_profile", "range_profile", "tick_profile",
+                                 "army_search_profile", "score_probe", "monthly_probe", "province_loop_probe",
+                                 "alloc_probe", "stat_probe", "parfor_probe"};
+
+// The last "modules: a=on, b=off, ..." line of the log as module -> mode.
+std::map<std::string, std::string> LoggedModules() {
+    std::lock_guard lock(g_mutex);
+    std::map<std::string, std::string> modes;
+    for (const auto& line : g_log) {
+        if (!line.starts_with("modules: ")) continue;
+        modes.clear();
+        for (std::size_t start = 9; start < line.size();) {
+            std::size_t end = line.find(", ", start);
+            if (end == std::string::npos) end = line.size();
+            const std::string entry = line.substr(start, end - start);
+            const std::size_t eq = entry.find('=');
+            assert(eq != std::string::npos);
+            modes[entry.substr(0, eq)] = entry.substr(eq + 1);
+            start = end + 2;
+        }
+    }
+    return modes;
+}
+
+// The modules line has an entry for every module of plugin.toml but Diagnostics and for every profile, and no
+// other; each mode is the one `expected` names, or "on". A new module that starts "on" against the stand-in host
+// needs no change here, so two module pull requests no longer edit the same line of this test.
+bool ModulesAre(const std::map<std::string, std::string>& expected) {
+    const auto logged = LoggedModules();
+    std::set<std::string> names(std::begin(kProfiles), std::end(kProfiles));
+    for (const auto& module : g_manifestModules) {
+        if (module != "diagnostics") names.insert(module);
+    }
+    bool ok = !logged.empty();
+    if (!ok) std::printf("no \"modules:\" line in the log\n");
+    for (const auto& [module, mode] : expected) {
+        if (!names.contains(module)) {
+            std::printf("%s: expected %s, but it is neither a module of plugin.toml nor a profile\n", module.c_str(),
+                        mode.c_str());
+            ok = false;
+        }
+    }
+    for (const auto& name : names) {
+        const auto want = expected.find(name);
+        const std::string mode = want == expected.end() ? "on" : want->second;
+        const auto it = logged.find(name);
+        if (it == logged.end()) {
+            std::printf("%s: not in the modules line (expected %s)\n", name.c_str(), mode.c_str());
+            ok = false;
+        } else if (it->second != mode) {
+            std::printf("%s=%s in the modules line, expected %s\n", name.c_str(), it->second.c_str(), mode.c_str());
+            ok = false;
+        }
+    }
+    for (const auto& [module, mode] : logged) {
+        if (!names.contains(module)) {
+            std::printf("%s=%s in the modules line: neither a module of plugin.toml nor a profile\n", module.c_str(),
+                        mode.c_str());
+            ok = false;
+        }
+    }
+    return ok;
+}
+
 // "1.28.0" as {1, 28, 0}; whatever follows the patch number (a pre-release) is ignored.
 std::array<int, 3> Version(const std::string& text) {
     std::array<int, 3> out{};
@@ -685,7 +759,7 @@ int main(int argc, char** argv) {
     if (g_scenario == "available") {
         const int code = CheckAvailable(fs::absolute(argv[2]) / "plugin.toml");
         std::fflush(stdout);
-        fs::remove_all(data);
+        RemoveDataDir(data);
         // open_warmup's and ram_prefetch's threads may still run: leave without waiting for them.
         TerminateProcess(GetCurrentProcess(), code);
     }
@@ -717,7 +791,7 @@ int main(int argc, char** argv) {
         }
         std::printf("plugin load (%s) ok\n", g_scenario.c_str());
         std::fflush(stdout);
-        fs::remove_all(data);
+        RemoveDataDir(data);
         TerminateProcess(GetCurrentProcess(), 0);
     }
 
@@ -750,40 +824,40 @@ int main(int argc, char** argv) {
         }
         std::printf("plugin load (%s) ok\n", g_scenario.c_str());
         std::fflush(stdout);
-        fs::remove_all(data);
+        RemoveDataDir(data);
         TerminateProcess(GetCurrentProcess(), 0);
     }
 
     const bool modules = g_scenario == "modules";
     // Diagnostics on: the profiles chosen in its settings run, and attr_cache's check makes it "verify".
     const std::string diag = modules ? "off" : "on";
-    const std::string rest = ", metascript_subst=off, metascript_blocks=on, attr_cache=" + std::string(modules ? "on" : "verify") +
-                             ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=on, loc_index=on, range_profile=" + diag +
-                             ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag + ", province_view_leak=on" +
-                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, month_loops=on, modifier_reset_once=on, modifier_reset_in_place=on, reform_validate=on, govname_select=on, trigger_switch_cache=on, province_flag_index=on, is_number=on, province_modifier_heap=" + std::string(g_scenario == "refuse" ? "off" : "on") + ", variable_read=on, variable_op=on, ets_lookup=on, country_flag_scan=on, timed_modifier_skip=on, fleet_reach=on, parfor_tasks=on, parfor_pool=on, favors_scan=on, trade_power_skip=on, same_federation=on, cannon_merge=on, building_modifier_share=on, main_affinity=on, unit_name_index=on, rebel_pick_memo=on, knowledge_index=on, save_compress=on, "
-                             "transfer_skip=on, save_checksum=on, save_inflate=on, save_wake=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
-                             ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
-                             ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
-                             ", stat_probe=" + diag + ", parfor_probe=" + diag +
-                             ", verifypath_session=" + (modules ? "off" : "on");
+    const bool refuse = g_scenario == "refuse";
+    // Every module not named here starts "on" (ModulesAre).
+    std::map<std::string, std::string> expected = {
+        {"mimalloc", refuse ? "FAILED" : "startup"}, {"open_warmup", "off"}, {"ram_prefetch", "off"},
+        {"trigger_intern", refuse ? "FAILED" : "on"}, {"metascript_subst", "off"},
+        {"attr_cache", modules ? "on" : "verify"}, {"never_throttle", diag},
+        {"province_modifier_heap", refuse ? "off" : "on"}, {"verifypath_session", modules ? "off" : "on"}};
+    for (const char* profile : kProfiles) expected[profile] = diag;
+    expected["token_dict_profile"] = "off";
+    if (refuse) expected["monthly_probe"] = expected["alloc_probe"] = "FAILED";
+    if (modules) expected["exists_index"] = "off";
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (62), each once.
-        assert(g_manifestModules.size() == 62 && g_moduleCalls.size() == 62);
+        // The code asks for exactly plugin.toml's modules, each once.
+        assert(g_moduleCalls.size() == g_manifestModules.size());
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));
-        for (const char* d : {"zip_profile", "token_dict_profile", "range_profile", "tick_profile", "army_search_profile",
-                              "score_probe", "monthly_probe", "province_loop_probe", "alloc_probe", "stat_probe",
-                              "parfor_probe"}) {
+        for (const char* d : kProfiles) {
             assert(!asked.contains(d));
         }
     }
+    // The modules line: exists_index off in "modules"; mimalloc and trigger_intern FAILED in "refuse".
+    assert(ModulesAre(expected));
     if (modules) {
         // exists_index turned off, never_throttle not turned on, Diagnostics off: their code did not run.
-        assert(Logged("modules: mimalloc=startup, open_warmup=off, ram_prefetch=off, verifypath_listing=on, "
-                      "listing_lookup=on, exists_index=off, trigger_intern=on" + rest));
         assert(!Live("swap_pointer " + std::to_string(SYM_FS_EXISTS_SLOT)));
         assert(!Logged("diagnostics on"));
         // verifypath_session off: verifypath_listing stops answering at the ready event (no writer thread).
@@ -850,8 +924,6 @@ int main(int argc, char** argv) {
     if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));
-        assert(Logged("modules: mimalloc=startup, open_warmup=off, ram_prefetch=off, verifypath_listing=on, "
-                      "listing_lookup=on, exists_index=on, trigger_intern=on" + rest));
         for (const char* f : {"HeapFree", "HeapReAlloc", "HeapSize", "HeapAlloc", "GetFileAttributesExW",
                               "GetFileAttributesA"}) {
             assert(Live(std::string("replace_import ") + f));
@@ -906,8 +978,6 @@ int main(int argc, char** argv) {
     } else if (!modules) {
         // HeapAlloc refused: the three heap imports mimalloc already had are removed. The
         // second trigger_intern site refused: the first one is removed. The rest stays.
-        assert(Logged("modules: mimalloc=FAILED, open_warmup=off, ram_prefetch=off, verifypath_listing=on, "
-                      "listing_lookup=on, exists_index=on, trigger_intern=FAILED" + rest));
         for (const char* f : {"HeapFree", "HeapReAlloc", "HeapSize", "HeapAlloc"}) {
             assert(!Live(std::string("replace_import ") + f));
         }
@@ -1004,7 +1074,7 @@ int main(int argc, char** argv) {
 
     std::printf("plugin load (%s) ok\n", g_scenario.c_str());
     std::fflush(stdout);
-    fs::remove_all(data);
+    RemoveDataDir(data);
     // The plugin's writer threads never end; leave without running its static destructors.
     TerminateProcess(GetCurrentProcess(), 0);
 }

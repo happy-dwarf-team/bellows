@@ -5933,6 +5933,178 @@ rva = 0x8F4310
 sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
 size = 25
 
+# --- port_table's border_distance_scan (border_pairs.cpp) --------------------
+
+[symbol.border_scan_body]
+memory = "code"
+values.far_value = { at = 0x667, size = 4, is = 0xFA00 }
+values.self_slot = { at = 0x675, size = 4, is = 0x440 }
+values.tag_offset = { at = 0x692, size = 1, is = 0x20 }
+values.scan_countries_db = { at = 0x6BE, rip_relative = 0x6C2, type = "const unsigned char* const" }
+values.countries_table_offset = { at = 0x6C9, size = 4, is = 0x118 }
+values.owned_count_offset = { at = 0x6D4, size = 4, is = 0x1344 }
+values.type_offset = { at = 0x6DE, size = 1, is = 0x26 }
+values.border_end_offset = { at = 0x70C, size = 4, is = 0x2340 }
+values.border_begin_offset = { at = 0x713, size = 4, is = 0x2338 }
+values.extra_offset = { at = 0x8CB, size = 4, is = 0x9A78 }
+values.extra_count_offset = { at = 0x8DB, size = 1, is = 0x3C }
+values.extra_data_offset = { at = 0x956, size = 1, is = 0x30 }
+values.list_data_slot = { at = 0xAA3, size = 1, is = 0xD8 }
+values.list_count_slot = { at = 0xAAC, size = 1, is = 0xE4 }
+values.provinces_begin_offset = { at = 0xACD, size = 4, is = 0x6F0 }
+values.provinces_end_offset = { at = 0xAD4, size = 4, is = 0x6F8 }
+values.province_size = { at = 0xAF5, size = 4, is = 0x2E10 }
+values.capital_offset = { at = 0xD8F, size = 4, is = 0x14B0 }
+values.template_offset = { at = 0x1082, size = 1, is = 0x28 }
+values.neighbours_begin_offset = { at = 0x1086, size = 4, is = 0x180 }
+values.neighbours_end_offset = { at = 0x108D, size = 4, is = 0x188 }
+values.scan_is_overseas = { at = 0x1104, rip_relative = 0x1108, type = "const unsigned char" }
+values.province_id_offset = { at = 0x1124, size = 1, is = 0x20 }
+values.scan_border_map = { at = 0x113F, rip_relative = 0x1143, type = "const unsigned char* const" }
+values.subjects_begin_offset = { at = 0x11D2, size = 4, is = 0x1A18 }
+values.subjects_end_offset = { at = 0x11F0, size = 4, is = 0x1A20 }
+values.scan_subject_type = { at = 0x1219, rip_relative = 0x121D, type = "const unsigned char" }
+values.subject_flag_offset = { at = 0x1228, size = 4, is = 0x151 }
+values.owned_offset = { at = 0x123A, size = 4, is = 0x1338 }
+values.scan_set_cache = { at = 0x1545, rip_relative = 0x1549, type = "const unsigned char" }
+note = "0x2D0B30 whole: after the country's own list of border, extra and subject provinces is built (a hybrid array at rbp-0x30: data rbp-0x28, count rbp-0x1c) and the self pointer stored at rbp+0x440, the loop over the game state's countries from index 1 works out, per other country (from the country table by its tag id), the least distance over every pair of the own list and the other's border, extra and subject provinces: 0 for a neighbour (the other province's template set +0x180) or the same id, else the map distance / 1000; the first value over pairs where neither province is overseas from its capital, the second over all; 64000 when none, or for a country with no provinces that is not of type 7. Each pair is written into both rows through 0x2D2120. Hashed whole; not hooked (port_table's mid hook at 0x2D1188 is)"
+
+[symbol.border_scan_body.build."eu4-1.37.5-steam-win64"]
+rva = 0x2D0B30
+sha256 = "191B48DBC71CCB112FA98BC9A0E5597CDBE27508A09F32F888B4ADFEE7C10A1A"
+size = 5602
+
+[symbol.border_scan_body.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2D0AE0
+sha256 = "8D748C869072190BE56C0FBD9DEF64A334F141A49D4A109D9607C41D2DF4D2BE"
+size = 5602
+
+[symbol.border_scan_body.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2D0AE0
+sha256 = "8D748C869072190BE56C0FBD9DEF64A334F141A49D4A109D9607C41D2DF4D2BE"
+size = 5602
+
+[symbol.border_scan_distance]
+memory = "code"
+values.positions_offset = { at = 0x23, size = 4, is = 0x6C0 }
+values.width_offset = { at = 0x2E, size = 1, is = 0x28 }
+values.position_size = { at = 0x32, size = 4, is = 0x230 }
+values.kind_offset = { at = 0x3F, size = 1, is = 0x31 }
+values.position_offset = { at = 0x47, size = 1, is = 0x7C }
+values.scan_quick_distance = { at = 0x6E, rip_relative = 0x72, type = "const unsigned char" }
+values.scan_convert_distance = { at = 0x7C, rip_relative = 0x80, type = "const unsigned char" }
+note = "0x88A1A0: the map distance of two province ids: 0 for the same id, else the conversion 0x88A230 of the quick distance 0x88A390 of their positions (+0x6C0, 0x230 per id, +0x7C), with the map width +0x28 and the distance kind +0x31. Hashed whole; not hooked"
+
+[symbol.border_scan_distance.build."eu4-1.37.5-steam-win64"]
+rva = 0x88A1A0
+sha256 = "8C972FD4B98484C97F0C27CCD867FF995232BDA81958E4A475B2090731EBB5A8"
+size = 142
+
+[symbol.border_scan_distance.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8893D0
+sha256 = "8C972FD4B98484C97F0C27CCD867FF995232BDA81958E4A475B2090731EBB5A8"
+size = 142
+
+[symbol.border_scan_distance.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8893D0
+sha256 = "8C972FD4B98484C97F0C27CCD867FF995232BDA81958E4A475B2090731EBB5A8"
+size = 142
+
+[symbol.border_scan_quick]
+memory = "code"
+note = "0x88A390: the quick distance: kind 0, the squared distance with x wrapped at half the map width (as 16-bit values); the module computes kind 0 itself and leaves other kinds to the game. Hashed whole; not hooked"
+
+[symbol.border_scan_quick.build."eu4-1.37.5-steam-win64"]
+rva = 0x88A390
+sha256 = "CA9A79CE65F7F82B40165CA0B76BEB0D9AA7E4A67122B72D85FCDA030EE05D10"
+size = 490
+
+[symbol.border_scan_quick.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8895C0
+sha256 = "CD6978647CC166270C4FA6D6177B68B733A333F7D57385AA9B8124FAEA93E39F"
+size = 490
+
+[symbol.border_scan_quick.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8895C0
+sha256 = "CD6978647CC166270C4FA6D6177B68B733A333F7D57385AA9B8124FAEA93E39F"
+size = 490
+
+[symbol.border_scan_convert]
+memory = "code"
+note = "0x88A230: the conversion of a quick distance: kind 0, int(float(sqrt(q)) * 1000 + 0.5), which never falls as q grows; called once per pair of countries. Hashed whole; not hooked"
+
+[symbol.border_scan_convert.build."eu4-1.37.5-steam-win64"]
+rva = 0x88A230
+sha256 = "E7E1740AD082015A59E2501111D6BFADC9C777D34C983703A88F17F63EEE1131"
+size = 126
+
+[symbol.border_scan_convert.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x889460
+sha256 = "17439F2CFE15756D127C6F06DB101F24F1CB8A78557DFAF689D7876578603CCF"
+size = 126
+
+[symbol.border_scan_convert.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x889460
+sha256 = "17439F2CFE15756D127C6F06DB101F24F1CB8A78557DFAF689D7876578603CCF"
+size = 126
+
+[symbol.border_scan_overseas]
+memory = "code"
+note = "0x9FABE0: whether a province is overseas from a capital: reads only (continent, the capital's area list, a quick distance); called once per province and other country. Hashed whole; not hooked"
+
+[symbol.border_scan_overseas.build."eu4-1.37.5-steam-win64"]
+rva = 0x9FABE0
+sha256 = "42E31BBCAD370A84ACC5E4C02C13E8F42DC2693BF14E4AE833CD80688A9D321A"
+size = 219
+
+[symbol.border_scan_overseas.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F9BC0
+sha256 = "ECA4C385D24F315245C479FBB89B8321FD7E6ADAA0E937573FB33C1B0FE68ACA"
+size = 219
+
+[symbol.border_scan_overseas.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F9BC0
+sha256 = "ECA4C385D24F315245C479FBB89B8321FD7E6ADAA0E937573FB33C1B0FE68ACA"
+size = 219
+
+[symbol.border_scan_subject_type]
+memory = "code"
+note = "0x3D79F0: a country's subject type, or null: reads only. Hashed whole; not hooked"
+
+[symbol.border_scan_subject_type.build."eu4-1.37.5-steam-win64"]
+rva = 0x3D79F0
+sha256 = "6F3BCC028A69C56A035FA05988EB3C28A057F368481E52B382B7128561F1A46B"
+size = 102
+
+[symbol.border_scan_subject_type.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x3D78C0
+sha256 = "6F3BCC028A69C56A035FA05988EB3C28A057F368481E52B382B7128561F1A46B"
+size = 102
+
+[symbol.border_scan_subject_type.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x3D78C0
+sha256 = "6F3BCC028A69C56A035FA05988EB3C28A057F368481E52B382B7128561F1A46B"
+size = 102
+
+[symbol.border_scan_set_cache]
+memory = "code"
+note = "0x2D2120: writes a pair's two cells into a country's rows, sizing them first when empty. Hashed whole; not hooked"
+
+[symbol.border_scan_set_cache.build."eu4-1.37.5-steam-win64"]
+rva = 0x2D2120
+sha256 = "3DA3FB5CD5DEB79F8D75FE70AF0FE14972C5481F609A733D6710F52F2939010C"
+size = 184
+
+[symbol.border_scan_set_cache.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2D20D0
+sha256 = "50D13F96F651C5339955F2DC26A2C888F696846065125F21BB4558E15019AECD"
+size = 184
+
+[symbol.border_scan_set_cache.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2D20D0
+sha256 = "50D13F96F651C5339955F2DC26A2C888F696846065125F21BB4558E15019AECD"
+size = 184
+
 # --- rebel_pick_memo (prototype, off by default) ---------------------------------------------
 # The rebel type pick 0xA93950 of a province's faction step 0xA255D0, redirected at its call; the trigger and
 # effect kinds the module tells apart by their evaluate (vtable + 0x30) or execute (vtable + 0x78); two more loop
@@ -6574,3 +6746,46 @@ size = 4
 rva = 0x2CED8B
 sha256 = "5D434CDE1A4BB15930F22131EB496A6269A9921070607DC8695112BBC936CBA9"
 size = 4
+
+# --- transfer_read (prototype, off by default) -------------------------------------------------
+
+[symbol.transfer_read_join]
+memory = "code"
+values.joined_offset = { at = 4, size = 1, is = 0x30 }
+values.next_offset = { at = 0x15, size = 1, is = 0x70 }
+note = "0x170B150 (the read of a long text value from its 510-character tokens), the join step: `lea rdx,[rsp+30h]` (the text so far), `mov [rsp+70h],rax` ... (an empty new string at rsp+0x70, its size and capacity at rbp-0x80/-0x78 = rsp+0x80/+0x88) through the call of the string's assign with the text up to its first NUL; the game then appends the token to the new string, frees the old one when its capacity at rsp+0x48 is 16 or more, and moves the new one's 32 bytes into rsp+0x30. Replaced as a block"
+
+[symbol.transfer_read_join.build."eu4-1.37.5-steam-win64"]
+rva = 0x170B456
+sha256 = "E0BBB5A0CA719965677305CDBFAC4FE5C607F829B21514C816A5246366FDD985"
+size = 64
+
+[symbol.transfer_read_join.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F5076
+sha256 = "983C76B428B09211EF56B6A9D35FD5CE186BDDDDC0CED061226D350B4358E162"
+size = 64
+
+[symbol.transfer_read_join.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F5076
+sha256 = "983C76B428B09211EF56B6A9D35FD5CE186BDDDDC0CED061226D350B4358E162"
+size = 64
+
+[symbol.transfer_read_function]
+memory = "code"
+values.frame_size = { at = 0x23, size = 4, is = 0x8D0 }
+note = "0x170B150, the whole function: proves the frame transfer_read_join's callback writes (rbp = rsp + 0x100 after `lea rbp,[rsp-7D0h]` and `sub rsp,8D0h`), that the text so far starts inline and empty with r12 holding its capacity, that r12 is read again from rsp+0x48 after the move, that nothing else writes the two strings between the block and the move, and that the return address lies above the frame and the five pushes (rsp + frame_size + 0x28, for the per-caller count)"
+
+[symbol.transfer_read_function.build."eu4-1.37.5-steam-win64"]
+rva = 0x170B150
+sha256 = "AB2848FD6834F690E121D016C71B19FDB124DAD1A0C8AF0482375CC5845AD322"
+size = 1596
+
+[symbol.transfer_read_function.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x16F4D70
+sha256 = "CCD4C2FCA7475F4F1B4E5DB8904ED5E9C226F3C57E345560CC1D4A67D3E9D341"
+size = 1596
+
+[symbol.transfer_read_function.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x16F4D70
+sha256 = "CCD4C2FCA7475F4F1B4E5DB8904ED5E9C226F3C57E345560CC1D4A67D3E9D341"
+size = 1596

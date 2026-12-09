@@ -44,6 +44,7 @@ void SetModifierLookup(bool on);  // modifier_value_scan: whether InstallModifie
 bool InstallModifierLookup(anvil::Host& host, Mode mode);  // by InstallModifierMerge
 bool InstallPortTable(anvil::Host& host, Mode mode);
 bool InstallTradeDownstream(anvil::Host& host, Mode mode);  // by InstallPortTable
+void SetBorderScan(bool on);   // border_distance_scan: whether it also installs the daily calls' scan
 void SetBorderPairs(bool on);  // border_distance_pairs: whether InstallPortTable also installs the border pass
 bool InstallBorderPairs(anvil::Host& host, Mode mode);  // by InstallPortTable
 void ReportBorderPairs();
@@ -103,6 +104,8 @@ bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by defaul
 bool InstallSaveChecksum(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveInflate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveWake(anvil::Host& host, Mode mode);  // off by default, in the Default and M&T 3.0 profiles
+bool InstallTransferRead(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportTransferRead();  // at exit: transfer_read.tsv once more
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default

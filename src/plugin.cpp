@@ -76,6 +76,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"timed_modifier_skip report", sb::ReportTimedModifierSkip},
         {"fleet_reach report", sb::ReportFleetReach},
         {"favors_scan report", sb::ReportFavorsScan},
+        {"transfer_read report", sb::ReportTransferRead},
         {"trade_power_skip report", sb::ReportTradePowerSkip},
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"unit_name_index report", sb::ReportUnitNameIndex},
@@ -255,6 +256,8 @@ struct Bellows : anvil::Plugin {
             // off by default: hooks the entry of 0x5C4460 and replaces the tbb thread join import; no check (it
             // changes only how long a helper thread sleeps).
             Feature("save_wake", sb::InstallSaveWake),
+            // prototype, off by default: replaces a 64-byte block of 0x170B150 at 0x170B456.
+            Feature("transfer_read", sb::InstallTransferRead, &cfg::transfer_read_check),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -343,6 +346,7 @@ struct Bellows : anvil::Plugin {
         sb::SetBorderPairs(cfg::border_distance_pairs.get());
         sb::SetRouteWalk(cfg::army_route_walk.get());
         sb::SetProvinceFlagTest(cfg::province_flag_test.get());
+        sb::SetBorderScan(cfg::border_distance_scan.get());
         sb::SetVariableWriteThreads(cfg::variable_write_threads.get());
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
