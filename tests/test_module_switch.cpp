@@ -8,6 +8,7 @@
 #include <toml++/toml.hpp>
 
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <map>
 #include <set>
@@ -111,7 +112,14 @@ int main() {
         }
         for (const auto& [setting, node] : *p["values"].as_table()) {
             const std::string s(setting.str());
-            if (node.is_string()) {
+            if (node.is_integer()) {
+                // A number: inside the setting's range and not its default.
+                const std::int64_t v = node.value<std::int64_t>().value();
+                assert(settings[s]["type"].value<std::string>() == "int");
+                assert(v >= settings[s]["min"].value<std::int64_t>().value() &&
+                       v <= settings[s]["max"].value<std::int64_t>().value());
+                assert(v != settings[s]["default"].value<std::int64_t>().value());
+            } else if (node.is_string()) {
                 // An enum setting (ADR 0015): one of its declared values, other than its default.
                 const std::string v = node.value<std::string>().value();
                 assert(settings[s]["type"].value<std::string>() == "enum" && settings[s]["default"].value<std::string>() != v);
@@ -142,12 +150,17 @@ int main() {
     // Default and mt3 also compress saves on several threads (checked on each one's compressed autosaves).
     std::set<std::string> defaultValues = baseValues;
     defaultValues.insert("save_compress_threads");
+    std::set<std::string> mt3Base = defaultValues;
+    // Default refreshes the HUD at most every 100 ms in frames without a new day or input (frames series on the base
+    // game; M&T 3.0 leaves it out until a series there).
+    defaultValues.insert("frame_pacing_hud_ms");
+    assert(profiles["default"]["values"]["frame_pacing_hud_ms"].value<std::int64_t>() == 100);
     // Default also runs the parallel loops on Bellows' pool (series on the base game, Ante Bellum and Anbennar);
     // M&T 3.0 leaves it out until a series there. cannon_merge too: its target was not shown faster on M&T.
     // unit_name_index: Default only (its card proposes no other profile).
     expect("default", nullptr, with({"parfor_pool", "cannon_merge", "unit_name_index"}), defaultValues);
     // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
-    std::set<std::string> mt3Values = defaultValues;
+    std::set<std::string> mt3Values = mt3Base;
     mt3Values.insert("province_flag_test");
     // ...and builds its saves' province variable blocks on worker threads (autosave series on M&T 1512).
     mt3Values.insert("variable_write_threads");

@@ -575,7 +575,7 @@ and counts what it would skip. `frame_pacing.tsv` gets `outer_fps`,
 call (`render_skipped`, `alerts_skipped`, `topbar_skipped`,
 `outliner_skipped`, `membership_skipped`).
 
-#### The HUD throttle (`frame_pacing_hud_ms`, since 3.0, off by default)
+#### The HUD throttle (`frame_pacing_hud_ms`, since 3.0; 100 in the Default profile)
 
 The same four HUD refreshes run in every frame, also in frames that bring no
 new game day: paused, between the days of speeds 1–4, and the frames drawn
@@ -596,6 +596,13 @@ counts without skipping. `frame_pacing.tsv` gets `hud_ms`, `hud_mode`,
 `hud_checks`, `hud_would_skip`, `hud_skipped`, a counter per reason to refresh
 (`hud_call_first`, `hud_call_new_day`, `hud_call_input`, `hud_call_multiplayer`,
 `hud_call_interval`) and per refresh skipped (`hud_alerts_skipped`, …).
+
+The Default profile sets 100 ms. Lab series of 6 December 2026 (base game, Russia 17 March 1719, Steam
+1.37.5, CPU 1–7, eight interleaved runs an arm, 100 ms against 0): the HUD's time a frame 6.7 → 0.9–1.1 ms
+in every idle window; idle FPS paused 66 → 108, at speed 2 63 → 108, at speed 3 67 → 119, at speed 4
+52 → 81; days per second at speed 4 4.82 → 5.25 (at least 6.8 % faster), at speeds 2 and 3 held by the
+game's clock and not slower; with the mouse moving (speed 3 and paused) FPS and days per second not slower
+(at most 1.7 % slower in the interval). `mt3` leaves it out until a series on Meiou and Taxes 3.0.
 
 ### pops_pacing (simulation)
 
