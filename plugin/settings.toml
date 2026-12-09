@@ -110,6 +110,14 @@ description = "Prototype: prepares a save's province script variables on several
 module = "variable_write"
 restart = true
 
+[setting.border_distance_scan]
+type = "bool"
+default = false
+label = "Prototype: border distance scan"
+description = "Prototype: works out a country's border distances to every other country with fewer map lookups. Same values."
+module = "port_table"
+restart = true
+
 [setting.save_compress_threads]
 type = "bool"
 default = false
