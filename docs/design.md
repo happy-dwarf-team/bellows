@@ -66,6 +66,7 @@ code only.
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default profile: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
+| `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -1692,6 +1693,16 @@ it answered every map through a directory of maps, kept the ids in a hashed tabl
 vector, so a lookup made several dependent misses before it reached the node. This module reaches the province's
 table by arithmetic on the map's address, its entries are 8 bytes in one array, and only the eleven variable call
 sites pay for the redirect.
+
+**Off in every profile: slower in the game.** `"verify"` found 0 mismatches on two M&T 3.0 saves (1360 and 1512,
+373 days each, about 370 M lookups compared on each). An interleaved series on M&T 1512 (the `mt3` modules in both
+arms, 5 / 5 runs, the year from 2 January 1512) was slower with the module: the 2 January pulse by at least
++27.7 %, the year by at least +3.7 %. With 94 % of about 400 M lookups a year answered from the index, its path
+costs about 10 ns more a lookup than the game's walk, whose buckets are short and warm in the running game. On the
+base game the walk is short (3,370 province variables on 1719), so no gain is expected there either. The module
+stays as a record of that result. With `variable_op` (which redirects the four effects' calls of the store
+`0xD7C450`) it shares the effects but not a call site: it redirects their calls of the walk `0x1FD1A0`, and
+`variable_op` reads the node the walk wrote to the effect's frame, which the index's answer writes the same way.
 
 ### variable_op (simulation, prototype)
 
