@@ -681,6 +681,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.save_parallel_check]
+type = "bool"
+default = false
+label = "Check: Parallel save writing"
+description = "Lets the game write the provinces and countries as well and compares the bytes. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.save_inflate_check]
 type = "bool"
 default = false

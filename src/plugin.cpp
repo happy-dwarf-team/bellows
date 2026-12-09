@@ -69,6 +69,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"save_compress report", sb::ReportSaveCompress},
         {"transfer_skip report", sb::ReportTransferSkip},
         {"save_wake report", sb::ReportSaveWake},
+        {"save_parallel report", sb::ReportSaveParallel},
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
         {"ets_lookup report", sb::ReportEtsLookup},
@@ -248,6 +249,9 @@ struct Bellows : anvil::Plugin {
             // off by default: hooks the entry of 0x5C4460 and replaces the tbb thread join import; no check (it
             // changes only how long a helper thread sleeps).
             Feature("save_wake", sb::InstallSaveWake),
+            // prototype, off by default: replaces the starts of the province and country loops of 0x74FF30 and
+            // five sites of inlined value holders, hooks the entries of 0x15BF70 and 0x2C59B0.
+            Feature("save_parallel", sb::InstallSaveParallel, &cfg::save_parallel_check),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -383,6 +387,7 @@ struct Bellows : anvil::Plugin {
             sb::NotePopsSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteNeverThrottleSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteFramePacingSession(session != nullptr && !ended && session->multiplayer != 0);
+            sb::NoteSaveParallelSession(session != nullptr && !ended, session != nullptr && session->multiplayer != 0);
             sb::NoteRangeWitnessSession();
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();

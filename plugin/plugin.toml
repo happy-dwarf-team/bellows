@@ -480,6 +480,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "save_parallel"
+name = "Parallel save writing"
+description = "Prototype: writes a save's provinces and countries on several threads. Single player only. Same files."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "diagnostics"
 name = "Diagnostics"
 description = "Lab tools: timing profiles and checks against the game's own code. Slower; for testing Bellows."
