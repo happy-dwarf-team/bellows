@@ -67,6 +67,7 @@ code only.
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
+| `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 
 The table's start-up modules are in the order they were ported; §6a has the
@@ -1712,6 +1713,62 @@ threads went to the game's function. In `"on"` each run made 0.21 million sample
 never turned itself off. The three off runs and one bypassed run end in the same 1.1.1361 save apart from
 `campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
 as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
+
+### variable_index (simulation, prototype)
+
+Every access to a script variable by name ends in the bucket walk `0x1FD1A0` (the map is described under
+`variable_read`): the value read `0xD7C3B0`, the presence test `0xD7C330`, the store `0xD7C450` (which inserts
+through `0xD7DA20` when the name is absent), the read for a scope `0xD7CE90` (and `variable_read`'s own copy of
+it), and the seven arithmetic effects `0x6636D0` (change), `0x663C40` (subtract), `0x6641B0` (multiply),
+`0x664740` (divide), `0x664D30` (round), `0x665340` (square root) and `0x665B60` (modulo), which find the current
+value inline before they store the new one through `0xD7C450`. Each walk misses the cache on the bucket array, on
+every node it passes and on the key's bytes, and compares the name with a call to `memcmp`.
+
+The module redirects those eleven calls of `0x1FD1A0` (Anvil call redirects at the call sites; the walk's ~120
+other callers, on about sixty other map types, keep the game's walk at no cost). A redirected lookup on the main
+thread whose map lies inside a province's record (the game state's province array, `+0x1CA8` to `+0x1CB0`, 0x2E10
+bytes a province, the map at `+0x248`) is answered from two tables:
+
+- names: the caller's own FNV-1 hash and the name's bytes → a dense id (1, 2, … in the order the names are first
+  seen, so the names one pulse reads together get neighbouring ids); open addressing, 32-byte slots holding the
+  hash, size and first 16 bytes, so a name of up to 16 bytes is found without reading its bytes again;
+- per province: id → node, open addressing with the slot at `id & mask`, each entry `id << 48 | node` in 8 bytes,
+  grown at half full.
+
+A found node gives the walk's answer (the node and the node after it in the list). A name the province's table
+does not hold goes to the game's walk, and the node the walk finds is remembered; a name the map lacks is never
+remembered, so an insert needs no hook. The values stay in the game's nodes: the module keeps no copy of a value,
+saves and every other reader are unchanged.
+
+The map never erases a single name: its nodes stay where they are until the map's clear `0x417110` (shared by 29
+map types after identical-code folding), which the variables object's destructor and the province's destructor
+call too; inserts and rehashes only relink nodes. The module hooks the clear: a clear of a province's map on the
+main thread drops that province's table; a clear on another thread, or of a map outside the province array the
+main thread last saw, drops the whole index before the main thread's next lookup, and so does a new province array
+(its begin or end moved) or a session change. Countries, the game's temporary variable sets (`0xD7C9A0`) and every
+lookup on another thread keep the game's walk.
+
+`"verify"` never answers: the game's walk runs for every lookup and the remembered node is compared with the one
+it finds. `"on"` compares every 1024th answer the same way and goes back to the game's walk for good after a
+difference. `variable_index.tsv` every 5 s (requests, answers, fills, names, entries, drops, the lookups of each
+call site). `variable_index_core.hpp` and `test_variable_index` hold the tables, with a test against a reference
+map with the game's hash and, given a corpus of a save's (province, name) pairs, a timing of both lookups.
+
+The first version of `variable_read` (above) also indexed (map, name) → node and was slower than the game's walk:
+it answered every map through a directory of maps, kept the ids in a hashed table per map and stored them in a
+vector, so a lookup made several dependent misses before it reached the node. This module reaches the province's
+table by arithmetic on the map's address, its entries are 8 bytes in one array, and only the eleven variable call
+sites pay for the redirect.
+
+**Off in every profile: slower in the game.** `"verify"` found 0 mismatches on two M&T 3.0 saves (1360 and 1512,
+373 days each, about 370 M lookups compared on each). An interleaved series on M&T 1512 (the `mt3` modules in both
+arms, 5 / 5 runs, the year from 2 January 1512) was slower with the module: the 2 January pulse by at least
++27.7 %, the year by at least +3.7 %. With 94 % of about 400 M lookups a year answered from the index, its path
+costs about 10 ns more a lookup than the game's walk, whose buckets are short and warm in the running game. On the
+base game the walk is short (3,370 province variables on 1719), so no gain is expected there either. The module
+stays as a record of that result. With `variable_op` (which redirects the four effects' calls of the store
+`0xD7C450`) it shares the effects but not a call site: it redirects their calls of the walk `0x1FD1A0`, and
+`variable_op` reads the node the walk wrote to the effect's frame, which the index's answer writes the same way.
 
 ### variable_op (simulation, prototype)
 

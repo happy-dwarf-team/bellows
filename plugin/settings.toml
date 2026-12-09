@@ -643,6 +643,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.variable_index_check]
+type = "bool"
+default = false
+label = "Check: Script variable index"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.rebel_pick_memo_check]
 type = "bool"
 default = false

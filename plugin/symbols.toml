@@ -3559,6 +3559,102 @@ rva = 0x1FD170
 sha256 = "736A9C7040D3420171430C165A521B16553EEAA4649FEDC65268D9DDB1F764B5"
 size = 204
 
+# --- variable_index (prototype, off by default) ---
+[symbol.variable_find_has]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0xD7C330 (has a variable by name); variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0xD7C385, sha256 = "4B2FB0B4ACDF5088E30E649A701F83446CEE927DAE3EAFD4AACCA40B2050CE76", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xD7AB35, sha256 = "F4AE4321577C5E07D5EAA0C66187CC775F8C3B472E7862B6396CD1B7B3F001BF", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xD7AB35, sha256 = "F4AE4321577C5E07D5EAA0C66187CC775F8C3B472E7862B6396CD1B7B3F001BF", size = 5 }
+
+[symbol.variable_find_get]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0xD7C3B0 (a variable's value by name, 0 when absent); variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0xD7C402, sha256 = "FFB2D7AD793B5F9F865A19F37D92DFA4956E8B31B79FB6716CFED6F0A2D3A241", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xD7ABB2, sha256 = "CF72A11DB8DF976F35C983AA0E89A3524B2DD9020AA31979FFFD7EC722D6B73A", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xD7ABB2, sha256 = "CF72A11DB8DF976F35C983AA0E89A3524B2DD9020AA31979FFFD7EC722D6B73A", size = 5 }
+
+[symbol.variable_find_set]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0xD7C450 (sets a variable by name; inserts it through 0xD7DA20 when absent); variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0xD7C4B5, sha256 = "A123FC5117991352531C1855D99B23F419C2D32BBE9F7BCB1D5FE60E59444847", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xD7AC65, sha256 = "7459B498AF5F1A9966CF78578CCE8F927E418EE07944CC24EE77C0340D52ADC8", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xD7AC65, sha256 = "7459B498AF5F1A9966CF78578CCE8F927E418EE07944CC24EE77C0340D52ADC8", size = 5 }
+
+[symbol.variable_find_scope]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0xD7CE90 (the read for a scope), in its loop over the owner's maps; variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0xD7D104, sha256 = "52B78F2D895D46550771C7D7C57188722F429B820A6D4560103202C44D24EC5E", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xD7B8B4, sha256 = "E8F86049A0BD49C400EF395476DBEB17776EABF7EF1B1064787D3BCC2F206EBE", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xD7B8B4, sha256 = "E8F86049A0BD49C400EF395476DBEB17776EABF7EF1B1064787D3BCC2F206EBE", size = 5 }
+
+[symbol.variable_find_change]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0x6636D0 (change_variable): the current value, before 0xD7C450; variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x6637D9, sha256 = "236014034B9D22D87990BDEDA6D2BCBE5903E4A50DD052331378C29D4CE5D47B", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x6632A9, sha256 = "96BEE40B0CCC09C471E5406CA23F6452FABDC8CC08E334C93C33E5D1C3C6282C", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x6632A9, sha256 = "96BEE40B0CCC09C471E5406CA23F6452FABDC8CC08E334C93C33E5D1C3C6282C", size = 5 }
+
+[symbol.variable_find_subtract]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0x663C40 (subtract_variable): the current value, before 0xD7C450; variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x663D49, sha256 = "83012BE163F77189001BBBC23B57BB41FD95920FE24C00438CAD859E329259AC", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x663819, sha256 = "EA951897520297199D1F5BE8CB5FF7A6F3E6A3998CE997358AFB53EC3B603AA7", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x663819, sha256 = "EA951897520297199D1F5BE8CB5FF7A6F3E6A3998CE997358AFB53EC3B603AA7", size = 5 }
+
+[symbol.variable_find_multiply]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0x6641B0 (multiply_variable): the current value, before 0xD7C450; variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x6642B9, sha256 = "98157D040AE4DC2D4E3F8060C44E15BF53F5F4A8833973725B5CEEF0C677AE74", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x663D89, sha256 = "9A2FDA2DAC8F99B80103D172A092618507244120D1D74BCD2DE1A3C5D8C94DAC", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x663D89, sha256 = "9A2FDA2DAC8F99B80103D172A092618507244120D1D74BCD2DE1A3C5D8C94DAC", size = 5 }
+
+[symbol.variable_find_divide]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0x664740 (divide_variable): the current value, before 0xD7C450; variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x664896, sha256 = "5BD3AD8520A585ACBC514A67FB73C124D2E4EB68485C6DA56844F061A88D870E", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x664366, sha256 = "A8ACA1E6A22E44121D2B0A3D010F9CED4A262D1E1A3BCBB2FAA6B910E6DA048F", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x664366, sha256 = "A8ACA1E6A22E44121D2B0A3D010F9CED4A262D1E1A3BCBB2FAA6B910E6DA048F", size = 5 }
+
+[symbol.variable_find_round]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0x664D30 (round_variable): the current value, before 0xD7C450; variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x664E46, sha256 = "93F0E21512824ACE02745E24C90A936CC9F7DEAB64A1D3ABA568B1F44C0B85FD", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x664916, sha256 = "1A525E3F0C09767097E814BEC0F533FF77EC4214F875F68C9DB7506B9B58BDEA", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x664916, sha256 = "1A525E3F0C09767097E814BEC0F533FF77EC4214F875F68C9DB7506B9B58BDEA", size = 5 }
+
+[symbol.variable_find_sqrt]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0x665340 (the square root effect): the current value, before 0xD7C450; variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x6653B8, sha256 = "D43C6D5EDA71999F56995FF2E53042EAB94983BE055C553F09E27FDD64533F2F", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x664E88, sha256 = "6DAC88DEB86142775580A148926F2C0BF6048E76E4540BE62A046A2E59194F31", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x664E88, sha256 = "6DAC88DEB86142775580A148926F2C0BF6048E76E4540BE62A046A2E59194F31", size = 5 }
+
+[symbol.variable_find_modulo]
+memory = "code"
+note = "the call of the bucket walk 0x1FD1A0 in 0x665B60 (modulo_variable): the current value, before 0xD7C450; variable_index redirects it"
+build."eu4-1.37.5-steam-win64" = { rva = 0x665CB6, sha256 = "981A2012E6727F64C848F152612357D6E521357DB1D18FFA193A3168E4843CDD", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x665786, sha256 = "E2CFA6663118F0357395F04D8F1E8A11C557F8B190944257BC148C854096B58D", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x665786, sha256 = "E2CFA6663118F0357395F04D8F1E8A11C557F8B190944257BC148C854096B58D", size = 5 }
+
+[symbol.variable_map_clear]
+memory = "code"
+signature = "void (void* map)"
+note = "0x417110: clear of a string-keyed std::unordered_map (29 map types share it; a variables object's map at +0x10 among them): frees every node; the whole function"
+build."eu4-1.37.5-steam-win64" = { rva = 0x417110, sha256 = "25651DCC3BEBB18788E2F2D7F8332D5B5E4CD15874A8D4C6628A0690159F7181", size = 148 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x416FE0, sha256 = "8FC846DDF8BA4BCF18A8D377F9BD17AD58DE2B5093C44BFABB23ADDE3E7EFA08", size = 148 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x416FE0, sha256 = "8FC846DDF8BA4BCF18A8D377F9BD17AD58DE2B5093C44BFABB23ADDE3E7EFA08", size = 148 }
+
+[symbol.province_range]
+memory = "code"
+values.provinces_end_offset = { at = 4, size = 4, is = 0x1CB0 }
+values.provinces_begin_offset = { at = 19, size = 4, is = 0x1CA8 }
+note = "0xA89360 at +0x4DF: the game state's province array, end (+0x1CB0) and begin (+0x1CA8); 0x2E10-byte provinces. Not changed: variable_index reads the layout"
+build."eu4-1.37.5-steam-win64" = { rva = 0xA8983F, sha256 = "CF3EE3A8FFBD0052FF9F38BF0B2233BDD7E963B1863E94779423289AAAC0072D", size = 23 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA887BF, sha256 = "CF3EE3A8FFBD0052FF9F38BF0B2233BDD7E963B1863E94779423289AAAC0072D", size = 23 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA887BF, sha256 = "CF3EE3A8FFBD0052FF9F38BF0B2233BDD7E963B1863E94779423289AAAC0072D", size = 23 }
+
+
 # --- knowledge_index (prototype, off by default) -------------------------------------------
 # The daily refresh 0x93FE30 of a country S sets four bits of each relation row S->C from a walk over all
 # of C's provinces. The module gives them from the country's own core and claim lists, a culture-group

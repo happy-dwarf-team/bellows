@@ -196,6 +196,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"is_number", CFG_IS_NUMBER_CHECK},
     {"province_modifier_heap", CFG_PROVINCE_MODIFIER_HEAP_CHECK},
     {"variable_read", CFG_VARIABLE_READ_CHECK},
+    {"variable_index", CFG_VARIABLE_INDEX_CHECK},
     {"variable_op", CFG_VARIABLE_OP_CHECK},
     {"province_view_leak", CFG_PROVINCE_VIEW_LEAK_CHECK},
     {"knowledge_index", CFG_KNOWLEDGE_INDEX_CHECK},
