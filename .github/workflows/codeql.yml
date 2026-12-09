@@ -86,69 +86,40 @@ jobs:
         with:
           persist-credentials: false
 
-      # The MSVC environment (cl, link, rc on PATH, INCLUDE, LIB) for Ninja, as in
-      # build.yml: what vcvars64.bat adds or changes, saved to msvc.env and loaded
-      # by the steps that run cl.
-      - name: MSVC environment
-        shell: pwsh
-        run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
-            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
-            $name, $value = $_ -split '=', 2
-            if ($name -and $null -ne $value -and [Environment]::GetEnvironmentVariable($name) -ne $value) { "$name=$value" }
-          } | Out-File (Join-Path $env:RUNNER_TEMP msvc.env) -Encoding utf8
-
       # The FetchContent sources and sub-builds, keyed on the CMake files that pin
-      # them (a key of its own: build.yml configures them with sccache and the
-      # tests). Most pull requests change a CMakeLists.txt (a new module's sources),
-      # so the last cache is restored when the key misses: FetchContent fetches
-      # again only what its pins changed.
+      # them (a key of its own: build.yml configures them with Ninja). Most pull
+      # requests change a CMakeLists.txt (a new module's sources), so the last cache
+      # is restored when the key misses: FetchContent fetches again only what its
+      # pins changed.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/_deps/*-src
             build/_deps/*-subbuild
-          key: fetchcontent-codeql-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
-          restore-keys: fetchcontent-codeql-${{ runner.os }}-
+          key: fetchcontent-vs-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
+          restore-keys: fetchcontent-vs-${{ runner.os }}-
 
-      # Only the plugin: CodeQL did not extract the unit tests anyway. Ninja, not
-      # the Visual Studio generator: MSBuild compiles the sources of one project
-      # one after another (no /MP), and the plugin is one project, so the traced
-      # build used one core of the runner's four (424 s median, December 2026).
+      # Only the plugin, in parallel: CodeQL did not extract the unit tests anyway.
+      # The Visual Studio generator, not Ninja: with Ninja and one compiler per core
+      # the traced build took 493 s (#384) against 424 s here; CodeQL's extraction
+      # of each source (about 5.7 s) sets the pace, not the cores.
       # Configure and the third-party libraries run before init, so CodeQL neither
       # traces nor analyses them (their results were dropped from the upload anyway).
       - name: Configure
-        shell: pwsh
-        run: |
-          Get-Content (Join-Path $env:RUNNER_TEMP msvc.env) |
-            ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item "env:$name" $value }
-          cmake -S . -B build -G "Ninja Multi-Config" -DSB_BUILD_TESTS=OFF
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DSB_BUILD_TESTS=OFF
 
       - name: Third-party libraries
-        shell: pwsh
-        run: |
-          Get-Content (Join-Path $env:RUNNER_TEMP msvc.env) |
-            ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item "env:$name" $value }
-          cmake --build build --config Release --target mimalloc-static sb_zlib
+        run: cmake --build build --config Release --target mimalloc-static sb_zlib --parallel
 
       # The default bundle, not `tools: linked`: with linked, init took 96 s
-      # (median of 8 runs, December 2026) against Anvil's 25 s without it.
+      # (median of 8 runs, December 2026), without it 25 s (#384).
       - uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           languages: c-cpp
           build-mode: manual
 
-      # msvc.env was saved before init: PATH keeps what init put on it after
-      # vcvars' entries, every other variable of msvc.env is vcvars' own.
       - name: Build
-        shell: pwsh
-        run: |
-          $path = $env:PATH
-          Get-Content (Join-Path $env:RUNNER_TEMP msvc.env) |
-            ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item "env:$name" $value }
-          $env:PATH = "$env:PATH;$path"
-          cmake --build build --config Release --target bellows
+        run: cmake --build build --config Release --target bellows --parallel
 
       - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
