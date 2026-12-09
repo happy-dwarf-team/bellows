@@ -66,7 +66,7 @@ code only.
 | `cannon_merge` | Simulation, off by default, proposed for the Default profile: a fleet's cannon count (`0xD54600`, the monthly ranking's diplomatic score) adds only the 8 country modifier ids the ship's cannon read uses, not the whole country list (§6a) | measurements in the PR |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
-| `unit_name_index` | Simulation, prototype, off by default, on in the Default profile: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
+| `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 
@@ -2348,12 +2348,15 @@ or not, and the first node). `unit_name_index.tsv` gets the calls entered and re
 answered from a set, the sets built and failed, the units read into the sets, the units the plain walks read, the
 most walks of one call, the walks checked and the mismatches, every 5 s and at exit.
 
-**Card (targets chosen before the runs).** Default only: the saves of the M&T 3.0, Ante Bellum and Anbennar
-profiles have no country above about 1,250 units, where the walks stay short.
+**Card (targets chosen before the runs).** The target was sized for Default: the saves of the M&T 3.0, Ante
+Bellum and Anbennar profiles have no country above about 1,250 units, where the walks stay short, so there the
+target is reported and the whole tick decides. M&T 3.0 was added once the rule became "on when exact and not
+slower" (CONTRIBUTING.md).
 
 | Profile | Saves | Target (condition 2) | Condition 3 | n |
 | --- | --- | --- | --- | --- |
 | `default` | the base game's Russia save of 17 March 1719 (a multiplayer save, about 2,000 regiments), `ladder_base_1795_1_1` | the `tick_profile` segments from `0x75B414` (the daily serial province loop that calls `0x2CE9D0`) per ticked day; lower | the whole tick per day at most 2 % slower on those two and on `ladder_base_1720_1_1`, `ladder_anb_1700_1_1` and `ladder_ab_1710_1_1` | 4 interleaved runs per arm per save |
+| `mt3` (added after the Default series) | `ladder_mt_1570_1_1` | as for `default`; little work there, reported | the tick's work on the lab's work bench (serial AI, a fixed `-seed`, the AI tie-break) at most 2 % slower | 6 interleaved runs per arm |
 
 Condition 1: `"verify"` with Default's modules found 0 mismatches on each of the five saves (Russia 1719 over 16
 days, the others over 2 months): 4,922, 5,199, 2,254, 1,181 and 1,120 walks checked.
@@ -2372,6 +2375,13 @@ arm Default's modules of Bellows `4d495db` under Custom, the other arm the same 
   the lab's work bench (serial AI, a fixed `-seed`, the AI tie-break, 62 days, the same random-draw count in every
   run): the main thread's work not slower on Anbennar (at most +0.1 %, n = 6 / 6) and on 1720 (at most +1.9 %,
   n = 22 / 22 after two top-ups).
+
+**In the M&T 3.0 profile** since the series of 9 December 2026 on `ladder_mt_1570_1_1` (58 days, 6 January to
+4 March 1570), each arm the `mt3` profile's modules and values of Bellows `da8161d` under Custom, the other arm
+the same plus this module, on the work bench: `"verify"` found 0 mismatches in 440 walks; the tick's work was
+faster (7,617 → 7,552 ms, at most −0.09 %); the target, about 1.9 ms a day, was not slower (at most +1.1 %). The
+random-draw count differed between runs of both arms alike (by up to 12 draws, also between runs without the
+module), so it does not come from this module, whose check found no difference.
 
 `cannon_merge` joined Default after these series, so neither arm had it. The series stand for today's Default
 because the two modules share no code path: `cannon_merge` changes the monthly ranking's fleet cannon count
