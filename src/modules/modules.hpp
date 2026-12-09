@@ -230,6 +230,7 @@ void ReportFramePacing();
 bool SwitchParforPool(anvil::Host& host, bool on);
 bool SwitchEtsLookup(anvil::Host& host, bool on);
 bool SwitchRelationMonth(anvil::Host& host, bool on);
+bool SwitchRelationProgress(anvil::Host& host, bool on);  // its third loop alone
 // One installed module, as plugin.cpp's table knows it.
 struct LabAbModule {
     std::optional<anvil::Host> handle;

@@ -693,4 +693,15 @@ bool SwitchRelationMonth(anvil::Host& host, bool on) {
     return true;
 }
 
+// The same for the third loop alone: with it off, 0x28AB40 is the game's and the other two loops stay.
+bool SwitchRelationProgress(anvil::Host& host, bool on) {
+    if (!on) {
+        g_progress.remove();
+        return true;
+    }
+    host.hook(g_progress, sym::relation_progress, &SB_RelationProgress);
+    g_progressNext = g_progress.next_pointer();
+    return true;
+}
+
 }  // namespace sb
