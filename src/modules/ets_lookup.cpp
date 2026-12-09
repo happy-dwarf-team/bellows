@@ -193,6 +193,28 @@ bool InstallEtsLookup(anvil::Host& host, Mode mode) {
     return true;
 }
 
+// The lab's in-process switch (lab_ab.cpp), "on" only: the module keeps nothing between calls, so there is nothing
+// to flush. Off removes both hooks; on requests both together. The rest of each chain is written to a slot of the
+// request's own and kept only once the group is in, so a thread still inside a detour never reads a refused value.
+bool SwitchEtsLookup(anvil::Host& host, bool on) {
+    if (!on) {
+        g_lookupChange.reset();
+        g_modifiersChange.reset();
+        return true;
+    }
+    void* lookupNext = nullptr;
+    void* modifiersNext = nullptr;
+    host.group([&] {
+        HookInnermost(host, sym::ets_table_lookup.id, reinterpret_cast<void*>(&SB_EtsLookup), &lookupNext,
+                      g_lookupChange, "hook_function_innermost ets_table_lookup refused");
+        HookInnermost(host, sym::country_modifiers_read.id, reinterpret_cast<void*>(&SB_EtsModifiers),
+                      &modifiersNext, g_modifiersChange, "hook_function_innermost country_modifiers_read refused");
+    });
+    g_lookupNext = reinterpret_cast<LookupFn>(lookupNext);
+    g_modifiersNext = reinterpret_cast<ModifiersFn>(modifiersNext);
+    return true;
+}
+
 void ReportEtsLookup() {
     if (g_verifyOnly && g_dir != nullptr) WriteFile();
 }

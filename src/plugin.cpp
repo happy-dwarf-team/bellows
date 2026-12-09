@@ -82,6 +82,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
         {"cannon_merge report", sb::ReportCannonMerge},
+        {"rebel_pick_memo report", sb::ReportRebelPickMemo},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -111,6 +112,7 @@ struct Module {
     bool profile = false;               // a setting of the Diagnostics module, not a module of its own
     sb::Mode mode = sb::Mode::Off;
     std::optional<anvil::Host> handle;  // the module's host; for a profile, Diagnostics'
+    bool active = false;                // installed (after the install loop)
 };
 
 Module Feature(const char* name, bool (*install)(anvil::Host&, sb::Mode), const anvil::Setting<bool>* check = nullptr) {
@@ -239,6 +241,8 @@ struct Bellows : anvil::Plugin {
             Feature("main_affinity", sb::InstallMainAffinity, &cfg::main_affinity_check),
             // prototype, off by default: a hook of 0x2CE9D0 and its two unit walks replaced.
             Feature("unit_name_index", sb::InstallUnitNameIndex, &cfg::unit_name_index_check),
+            // prototype, off by default: a redirect of the call at 0xA257F0, hooks of six loop effects.
+            Feature("rebel_pick_memo", sb::InstallRebelPickMemo, &cfg::rebel_pick_memo_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
@@ -365,6 +369,7 @@ struct Bellows : anvil::Plugin {
                 sb::Log(ANVIL_LOG_WARNING, "%s: failed; module off", m.name);
             }
             if (&m == &modules[0]) mimallocActive = active;
+            m.active = active;
             const std::string mode = active ? sb::ModeName(m.mode) : (m.mode == sb::Mode::Off ? "off" : "failed");
             summary += std::string(summary.empty() ? "" : ", ") + m.name + "=" + (mode == "failed" ? "FAILED" : mode);
             sb::bench::SetMode(m.name, mode.c_str());
@@ -374,6 +379,19 @@ struct Bellows : anvil::Plugin {
         sb::bench::SetMode("verifypath_session", verifyPathSession ? "on" : "off");
         sb::bench::SetMode("diagnostics", diagnostics ? "on" : "off");
         sb::Log(ANVIL_LOG_INFO, "modules: %s", summary.c_str());
+        // The lab's in-process A/B switch (BELLOWS_LAB_AB, lab_ab.cpp): only with Diagnostics on, like its other tools.
+        if (diagnostics) {
+            Guarded("lab_ab", [&] {
+                anvil::Host diag = *diagnostics;
+                sb::InstallLabAb(diag, [&](const char* name) {
+                    sb::LabAbModule out;
+                    for (const Module& m : modules) {
+                        if (!m.profile && m.name == std::string_view(name)) out = {m.handle, m.mode, m.active};
+                    }
+                    return out;
+                });
+            });
+        }
 
         // The plugin.toml dependency makes anvil-game load first (both are early).
         host.subscribe(ANVIL_GAME_EVENT_READY, [] { OnGameReady(); });
@@ -393,9 +411,11 @@ struct Bellows : anvil::Plugin {
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteTradePowerSkipSession();
+            sb::NoteRebelPickMemoSession();
             sb::NoteBuildingModifierShareSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
+            sb::NoteLabAbSession();
             if (!ended) sb::ReportTextLexer();  // its counters so far, a save read
             if (!ended) sb::LogTokenDictCache();  // the module stays on: its counters so far, a save read
         });
