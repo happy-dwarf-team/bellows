@@ -210,6 +210,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"checksum_defer", CFG_CHECKSUM_DEFER_CHECK},
     {"unit_name_index", CFG_UNIT_NAME_INDEX_CHECK},
     {"rebel_pick_memo", CFG_REBEL_PICK_MEMO_CHECK},
+    {"land_maintenance", CFG_LAND_MAINTENANCE_CHECK},
 };
 int ChecksBit() { return g_scenario.starts_with("checks") ? g_scenario.back() - '0' : -1; }
 bool CheckOn(std::size_t index, int bit) { return (((index + 1) >> bit) & 1) != 0; }

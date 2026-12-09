@@ -67,6 +67,7 @@ code only.
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
+| `land_maintenance` | Simulation, prototype, off by default: a country's army maintenance asks the game for the base cost once per regiment type and reads the one modifier value it needs, instead of building a modifier list per regiment (§6a) | see §6a |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 
@@ -1765,6 +1766,65 @@ Other modules on the same path: `variable_read` replaces reads (`0xD7CE90`'s cal
 `variable_write` touches only the save writer (`0xD7C500`), so both compose with it. A module that replaces the
 variables map or its lookup (an index over the names) changes what `[rsp+0x20]` holds; such a module must either be
 exclusive with `variable_op` or hand its found node to the same frame slot.
+
+### land_maintenance (simulation, prototype)
+
+**What the game does.** `0x34AF20(country, out)` is a country's army maintenance in five sums (regular, mercenary,
+company, rented and drilling regiments). The monthly budget asks it about three times per country through
+`0x34A7F0`; the interface and the AI ask it as well, also while the game is paused. For each army of the country
+`0x34AC60` walks the regiments, and for each regiment:
+
+- `0x3C6970` computes the base cost of its type and category (the build cost, the technology impact, two modifier
+  lists);
+- a modifier list is built on the stack from the drill modifiers (`0xAE7230`), the category's modifiers
+  (`0xAE7600`), the unit's mercenary company's and its leader's, to read one value from it, id `0x3A`. For a drilling
+  regiment `0xAE7230` asks every regiment of the unit whether it uses drill, so a drilling army costs the square of
+  its size;
+- `cost = strength * base / 1000 * (value + 1000) / 1000` goes into one of the sums.
+
+The regiments of a country have a handful of types and categories, so nearly all of it is the same computation again.
+
+**What the module does.** Its hook of `0x34AF20` does the same walk with the same arithmetic
+(`land_maintenance_core.hpp`). It asks the game's `0x3C6970` once per (type, category, mercenary) and the game's
+`0xAE7230` + `0xAE7600` once per (category, tag), and reads a company's and a leader's value for id `0x3A` from their
+lists once per unit. Adding a list to a list (`0x8EA420`) adds the values id by id, so the value the game reads is the
+sum of the parts' values. It leaves a call to the game when id `0x3A` has a value object in the definitions table
+(it gets the whole list), or when a drill modifier (`+0xF20`, `+0xF30` of the static modifiers) has a value for
+id `0x3A`; otherwise drill cannot change the value.
+
+**No key to miss.** Nothing is kept between calls: the answers live on the stack of one call, in which the game's
+functions only read. Within a call the two questions the module asks once depend on:
+
+| Question | Reads | Why one answer per key is enough |
+| --- | --- | --- |
+| `0x3C6970(country, type, category, mercenary, null)` | its arguments and the country's state (build cost, technology, modifiers, the special units of the tag at country `+0x20`) | the arguments are the key; the country is the call's |
+| the value of `0xAE7600(category, tag, list)` | its arguments, the static modifiers, the special units of the tag's country | the arguments are the key; category 0 adds nothing |
+| the company's value | the definition (`+0x28`) and its list at `+0x88` | read per unit (`+0x48` of the regiment's `+0x40`) |
+| the leader's value | `0x866900(leader)`: the DLC flags, the thread's override byte, the personality at `+0x68` | the game's function, per unit (`+0xD8`) |
+
+Per regiment the module reads the strength (`+0x28`), the type's id (`+0x20`, then `+0x10`), the unit (`+0x40`),
+the tag (`+0x50`) and the category (`+0x64`), as `0x34AC60` does, and calls `0xADCB50` where `0x34AC60` does
+(a drilling army). Both functions are pinned whole, so a build that reads anything else does not load the module. The AI's
+threads may call it: it writes only its counters.
+
+**How it is checked.** `land_maintenance_check` runs the game's function at every call too, in turns before and after
+the module's, compares the five sums and times both (`land_maintenance.tsv`: calls, checks, differences and the time
+of each side); the game's sums stay. `"on"` does that for every 256th call and, after a difference, leaves every call to
+the game. The unit test compares the walk with the game's written out, its modifier lists built with the game's
+merge, on 3,000 random countries (all five sums, dense and repeated entries, armies of regiments that name another
+unit, more types than the module remembers).
+
+**Where a gain is expected.** The first day of each month on every set, growing with the number of regiments: late
+saves, mods with large armies, drilling armies most.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target | Guard | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game Russia 1719, Anbennar, Ante Bellum | the module's time against the game's for the same calls (the check's `module_us` / `game_us`); the tick of each month's first day in `tick_profile_days.tsv`, normal days apart | the whole tick not slower (at most 2 %) | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 | the same | the same | 4 per arm |
+
+The lab's in-process switch (`lab_ab.cpp`) can turn it off and on: it keeps nothing, so there is nothing to forget.
 
 ### ets_lookup (simulation, prototype)
 

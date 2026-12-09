@@ -6805,3 +6805,238 @@ size = 1596
 rva = 0x16F4D70
 sha256 = "CCD4C2FCA7475F4F1B4E5DB8904ED5E9C226F3C57E345560CC1D4A67D3E9D341"
 size = 1596
+
+# --- land_maintenance (prototype, off by default) ---------------------------------------------
+# A country's army maintenance (0x34AF20), computed by the module with the game's arithmetic: 0x34AF20 and its
+# per-army part 0x34AC60 are pinned whole, since the module writes both out. The functions it calls, and those whose
+# reads it relies on, are pinned whole too.
+
+[symbol.land_maintenance]
+sha256 = "D724F3338A4AD20E2E49297ED58408F6FF83B96F9DFBA66000904EBCF92EB9B2"
+size = 378
+memory = "code"
+signature = "int32_t* (void* country, int32_t* out)"
+values.units_offset = { at = 0x1a, size = 4, is = 0xD18 }
+values.army_slot = { at = 0x74, size = 4, is = 0x80 }
+values.rented_slot = { at = 0x84, size = 4, is = 0x90 }
+values.order_offset = { at = 0x8b, size = 4, is = 0x1F8 }
+values.order_kind_slot = { at = 0x9d, size = 1, is = 0x50 }
+values.self_slot = { at = 0xac, size = 1, is = 0x60 }
+values.regiments_offset = { at = 0xb3, size = 1, is = 0x30 }
+values.company_offset = { at = 0xc0, size = 1, is = 0x48 }
+values.next_offset = { at = 0x120, size = 1, is = 0x10 }
+note = "a country's army maintenance, five sums (regular, mercenary, company, rented, drilling): for each unit of the list at country + 0xD18 (node +0 unit, +0x10 next) that is an army (vtable +0x80), 0x34AC60 over its regiments (+0x30..+0x38) with whether it is rented (vtable +0x90), whether its order (+0x1F8, vtable +0x50) is 0xF and its company (vtable +0x60, then +0x48); the whole function"
+build."eu4-1.37.5-steam-win64" = { rva = 0x34AF20 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x34ADF0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x34ADF0 }
+
+[symbol.land_maintenance_units]
+memory = "code"
+values.vector_end = { at = 0x3d, size = 1, is = 0x8 }
+values.strength_offset = { at = 0x54, size = 1, is = 0x28 }
+values.category_offset = { at = 0x5d, size = 1, is = 0x64 }
+values.type_offset = { at = 0x71, size = 1, is = 0x20 }
+values.type_id_offset = { at = 0x82, size = 1, is = 0x10 }
+values.tag_offset = { at = 0xd7, size = 1, is = 0x50 }
+values.unit_offset = { at = 0xe3, size = 1, is = 0x40 }
+values.leader_offset = { at = 0x110, size = 4, is = 0xD8 }
+values.value_object_offset = { at = 0x173, size = 4, is = 0x1600 }
+values.definition_offset = { at = 0x1d5, size = 1, is = 0x28 }
+values.factor_offset = { at = 0x1dd, size = 1, is = 0x60 }
+note = "the maintenance of a vector of regiments: per regiment the base cost, a modifier list on the stack (drill, category, the unit's company and leader) and its value for id 0x3A; the whole function, pinned because land_maintenance writes it out, not hooked"
+
+[symbol.land_maintenance_units.build."eu4-1.37.5-steam-win64"]
+rva = 0x34AC60
+sha256 = "DE9556B680F3F04574C390EF57E0110691893DCAAB7EA8213E9A729E9C19D19C"
+size = 697
+
+[symbol.land_maintenance_units.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x34AB30
+sha256 = "04F440AEA72C03D7EDBCA242E842AEF952367A2A349878A2E52F232BABE17F39"
+size = 697
+
+[symbol.land_maintenance_units.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x34AB30
+sha256 = "04F440AEA72C03D7EDBCA242E842AEF952367A2A349878A2E52F232BABE17F39"
+size = 697
+
+[symbol.land_maintenance_base]
+memory = "code"
+signature = "int32_t* (void* country, int32_t* out, int32_t type, int32_t category, uint8_t mercenary, void* text)"
+note = "the base maintenance of one regiment of a type, category and kind (text null: no tooltip), from the country's state; the whole function"
+
+[symbol.land_maintenance_base.build."eu4-1.37.5-steam-win64"]
+rva = 0x3C6970
+sha256 = "501237122E921C6C56028635FF9A50E2CDBED45A3FA76C0984098EA9F0E34415"
+size = 1379
+
+[symbol.land_maintenance_base.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x3C6840
+sha256 = "450586DF4A2C468380B8C50AF3A7C773CF26154A2ACEF427E96B35E0AEE11813"
+size = 1379
+
+[symbol.land_maintenance_base.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x3C6840
+sha256 = "450586DF4A2C468380B8C50AF3A7C773CF26154A2ACEF427E96B35E0AEE11813"
+size = 1379
+
+[symbol.regiment_drill_modifier]
+memory = "code"
+signature = "void* (void* regiment, void* list)"
+values.modifier_offset = { at = 0xc9, size = 4, is = 0xF20 }
+note = "builds a modifier list at `list` (0xC0 bytes) with the regiment's drill modifiers: nothing unless the regiment uses drill (0xADCB50), else the static modifier at +0xF20 scaled by its drill and its unit's (0xD4CA70); the whole function"
+
+[symbol.regiment_drill_modifier.build."eu4-1.37.5-steam-win64"]
+rva = 0xAE7230
+sha256 = "F1B676E98E25F6BD1DFB4932C512B4AAA77FEBBE19913F3DDCBA898365EFE24D"
+size = 961
+
+[symbol.regiment_drill_modifier.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xAE5C50
+sha256 = "7A8EAA1974D526EBF4DE45F1189405EFED22F58EAFAB356BB382239B99A6FB72"
+size = 961
+
+[symbol.regiment_drill_modifier.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xAE5C50
+sha256 = "7A8EAA1974D526EBF4DE45F1189405EFED22F58EAFAB356BB382239B99A6FB72"
+size = 961
+
+[symbol.unit_drill_modifier]
+memory = "code"
+values.modifier_offset = { at = 0xf6, size = 4, is = 0xF30 }
+note = "a unit's drill modifier: asks every regiment whether it uses drill and scales the static modifier at +0xF30; the whole function, pinned for land_maintenance, not hooked"
+
+[symbol.unit_drill_modifier.build."eu4-1.37.5-steam-win64"]
+rva = 0xD4CA70
+sha256 = "61AC5A730F782AB12C470695F6E9765A07FE168D01F643A1D8EC6B4D0B8D8670"
+size = 335
+
+[symbol.unit_drill_modifier.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD4B220
+sha256 = "AFCB729981535D44CE8E536F2BFD1A2A895C1AA19E89C45E3CE14EBBB77AB8CC"
+size = 335
+
+[symbol.unit_drill_modifier.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD4B220
+sha256 = "AFCB729981535D44CE8E536F2BFD1A2A895C1AA19E89C45E3CE14EBBB77AB8CC"
+size = 335
+
+[symbol.regiment_category_modifiers]
+memory = "code"
+signature = "void (int32_t category, uint64_t tag, void* list)"
+note = "adds a regiment category's modifiers to a list: the category's static modifier (none for 0 and 1) and those of the tag's country's special units of that category (none for 0); the whole function without its two jump tables"
+
+[symbol.regiment_category_modifiers.build."eu4-1.37.5-steam-win64"]
+rva = 0xAE7600
+sha256 = "90D1FAB2CB91F4AA73DCA5D6BDCC90374F090BCF38C7F715B538BF98BE20BA89"
+size = 697
+
+[symbol.regiment_category_modifiers.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xAE6020
+sha256 = "953D575C5DA352D5D78AC95F73DF754BA31E41BEFC2589A2274F164BC723D25B"
+size = 697
+
+[symbol.regiment_category_modifiers.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xAE6020
+sha256 = "953D575C5DA352D5D78AC95F73DF754BA31E41BEFC2589A2274F164BC723D25B"
+size = 697
+
+[symbol.mercenary_modifier]
+memory = "code"
+values.modifier_offset = { at = 0x30, size = 4, is = 0x88 }
+note = "a mercenary company's modifier list: its definition's (+0x28, at +0x88), or an empty one without a definition; the whole function, pinned because land_maintenance reads it in place"
+
+[symbol.mercenary_modifier.build."eu4-1.37.5-steam-win64"]
+rva = 0x900070
+sha256 = "8A04BA453655EB4D1EB913D1C665F906A1CFC8502E9015F6292A20D255A82AF8"
+size = 130
+
+[symbol.mercenary_modifier.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8FF2A0
+sha256 = "F443B99A2DD62E0D937DA223C8185544A36E5CF0524A42A6C637BA41181FC884"
+size = 130
+
+[symbol.mercenary_modifier.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8FF2A0
+sha256 = "F443B99A2DD62E0D937DA223C8185544A36E5CF0524A42A6C637BA41181FC884"
+size = 130
+
+[symbol.leader_personality]
+memory = "code"
+signature = "void* (void* leader)"
+note = "a leader's personality modifier (+0x68), or null without the DLC; the whole function"
+
+[symbol.leader_personality.build."eu4-1.37.5-steam-win64"]
+rva = 0x866900
+sha256 = "58D011AB841DD5A85F8887BCBCD786B452F3433010C050322AF83E044716B8E7"
+size = 94
+
+[symbol.leader_personality.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x865C50
+sha256 = "45CF2378CCA2073A49CACA7A4D4367EB463B75F807E9673495F3E6D54409DD4E"
+size = 94
+
+[symbol.leader_personality.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x865C50
+sha256 = "45CF2378CCA2073A49CACA7A4D4367EB463B75F807E9673495F3E6D54409DD4E"
+size = 94
+
+[symbol.regiment_uses_drill]
+memory = "code"
+signature = "uint8_t (void* regiment)"
+note = "whether a regiment uses drill; the whole function"
+
+[symbol.regiment_uses_drill.build."eu4-1.37.5-steam-win64"]
+rva = 0xADCB50
+sha256 = "719A4275CB3E338ADCC414081F2360E78E0D40AB67A51DD077085266B5524AB3"
+size = 889
+
+[symbol.regiment_uses_drill.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xADB570
+sha256 = "2F13B546DB88B1CD03EB6FF405B3D1E9D86065D51D9D08CD1108DAB71CBDF5FE"
+size = 889
+
+[symbol.regiment_uses_drill.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xADB570
+sha256 = "2F13B546DB88B1CD03EB6FF405B3D1E9D86065D51D9D08CD1108DAB71CBDF5FE"
+size = 889
+
+[symbol.static_modifier_access]
+memory = "code"
+values.static_modifiers = { at = 9, rip_relative = 13, type = "const unsigned char* const" }
+note = "the game's static modifiers, made on the first call; land_maintenance reads the global"
+
+[symbol.static_modifier_access.build."eu4-1.37.5-steam-win64"]
+rva = 0x8ECEC0
+sha256 = "BDC5E1B9B9AC60036638852F37FD30972E503901C7F3B45827B75AC547774B17"
+size = 95
+
+[symbol.static_modifier_access.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x8EC0F0
+sha256 = "334DC4AA8BA0334836A7DAAE68EE325EE80232D03D42B5C4DBBD6F3C766258DB"
+size = 95
+
+[symbol.static_modifier_access.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x8EC0F0
+sha256 = "334DC4AA8BA0334836A7DAAE68EE325EE80232D03D42B5C4DBBD6F3C766258DB"
+size = 95
+
+[symbol.modifier_destroy]
+memory = "code"
+signature = "void (void* list)"
+note = "the destructor of a modifier list object (0xC0 bytes); the whole function"
+
+[symbol.modifier_destroy.build."eu4-1.37.5-steam-win64"]
+rva = 0x94370
+sha256 = "7DE12FD33BCC94661BDBCF13A16C4C80BAADCBD35DB210D125A848F721BFA220"
+size = 111
+
+[symbol.modifier_destroy.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x943A0
+sha256 = "71BC82351E9204AF4C2E5975E939276A5A27004C1A91C757B87A2349864E4335"
+size = 111
+
+[symbol.modifier_destroy.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x943A0
+sha256 = "71BC82351E9204AF4C2E5975E939276A5A27004C1A91C757B87A2349864E4335"
+size = 111

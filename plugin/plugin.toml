@@ -442,6 +442,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "land_maintenance"
+name = "Army maintenance"
+description = "Prototype: computes a country's army maintenance once per regiment type, not per regiment. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
