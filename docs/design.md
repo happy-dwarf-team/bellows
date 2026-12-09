@@ -65,6 +65,7 @@ code only.
 | `cannon_merge` | Simulation, off by default, proposed for the Default profile: a fleet's cannon count (`0xD54600`, the monthly ranking's diplomatic score) adds only the 8 country modifier ids the ship's cannon read uses, not the whole country list (§6a) | measurements in the PR |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
+| `unit_name_index` | Simulation, prototype, off by default, on in the Default profile: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -2138,6 +2139,73 @@ Off in every profile. Missing before it can join one: a confirming series with
 a tie-break on the whole mask; Default's three sets (the base game, Anbennar,
 Ante Bellum) on such a mask; the fixed-seed pair of CONTRIBUTING.md
 (condition 1); and a stacked-cache part, which the lab does not have.
+
+### unit_name_index (simulation, prototype)
+
+`0x2CE9D0` makes the name of a country's new army or navy unit. It tries the names of the country's list (army
+`+0x1140`, navy `+0x1158`, with `$PROVINCE$` replaced), then, once every one is taken, numbered names (the `ORDER`
+key with an ordinal 1, 2, 3, ...). For every candidate it walks the country's whole unit list (head at `+0xD18`; a
+node holds the unit at `+0x0` and the next node at `+0x10`), asks each unit for its name (virtual `+0x40`) and
+compares it with the candidate: `0x2CEB63` for a name of the list, `0x2CED71` for a numbered name. A country with
+N units whose numbered names are taken up to k pays k walks of N units for one new unit. In the lab's sample of a
+1719 save with a played Russia of about 2,000 regiments, this was most of the daily serial province loop
+(`0x9F52E0` → `0x251690` → `0x251DF0` → `0x2CE9D0`); AI countries of a few hundred regiments barely reach it.
+
+`"on"` replaces the two walks (`replace_block`). The first walk of a call is the plain walk, so a call that takes
+its first candidate reads no more names than the game. The second walk of a call reads every unit's name once, in
+list order and through the same virtual call, into a hash set that maps a name to the first node holding it
+(reserved to the largest list read before on the thread); that walk and every later one of the same call answer
+from the set, and leave the registers as the game's walk leaves them for the same answer (the node in `rbx`, the
+exit the game's branch takes). A hook on `0x2CE9D0` starts every call without a set, so nothing is kept between
+calls: units created, renamed or removed between two calls need no invalidation, and within a call the game
+changes no unit. The set is emptied before the call returns, while its keys (views of the units' names) are
+valid, and each key keeps its text's hash, so the table never reads a name again to place it: a first build
+without either crashed inside the table on Russia 1719 (MSVC's `clear()` of a small set in a table grown for a
+large one hashes every key, and the views from an earlier call pointed at units since removed or renamed). If the
+set or the module's per-thread state cannot be allocated, the plain walk answers; nothing
+the module runs throws into the game's frames. The set, the walk and the check's logic are in
+`unit_name_index_core.hpp`, tested in `tests/test_unit_name_index.cpp` on lists laid out as the game's (duplicate
+names, the empty name, an empty list, names on both sides of the 16-byte inline limit, UTF-8, CJK and Latin-1
+bytes, case-only differences, random lists, and emptying a set whose units were renamed or freed).
+
+`"verify"` replaces nothing: mid hooks at the two walks' starts record whether the set finds the candidate, and
+the game's own walk runs. What the game does next tells what its walk found: after a found candidate it tries
+another one, so another walk follows; after a free one `0x2CE9D0` returns. A walk whose answer differs is a
+mismatch; a numbered candidate equal to the key string at `[rbp-0x51]` is not checked, since the game returns
+either way. The check also compares the set with the plain walk that `"on"` uses for a call's first walk (found
+or not, and the first node). `unit_name_index.tsv` gets the calls entered and returned, the walks, the walks
+answered from a set, the sets built and failed, the units read into the sets, the units the plain walks read, the
+most walks of one call, the walks checked and the mismatches, every 5 s and at exit.
+
+**Card (targets chosen before the runs).** Default only: the saves of the M&T 3.0, Ante Bellum and Anbennar
+profiles have no country above about 1,250 units, where the walks stay short.
+
+| Profile | Saves | Target (condition 2) | Condition 3 | n |
+| --- | --- | --- | --- | --- |
+| `default` | the base game's Russia save of 17 March 1719 (a multiplayer save, about 2,000 regiments), `ladder_base_1795_1_1` | the `tick_profile` segments from `0x75B414` (the daily serial province loop that calls `0x2CE9D0`) per ticked day; lower | the whole tick per day at most 2 % slower on those two and on `ladder_base_1720_1_1`, `ladder_anb_1700_1_1` and `ladder_ab_1710_1_1` | 4 interleaved runs per arm per save |
+
+Condition 1: `"verify"` with Default's modules found 0 mismatches on each of the five saves (Russia 1719 over 16
+days, the others over 2 months): 4,922, 5,199, 2,254, 1,181 and 1,120 walks checked.
+
+**In the Default profile** since the series of 6 and 7 December 2026 (measurements, "Module by module"), each
+arm Default's modules of Bellows `4d495db` under Custom, the other arm the same plus this module:
+
+- Russia 1719, 76 days: the target fell from 21.7 to 6.2 ms per day (faster, at most −70 %), the whole tick from
+  245 to 223 ms per day (not slower, at most +1.5 %).
+- 1795, 181 days: the whole tick faster (at most −0.7 %). The target was not shown faster (90 % interval −2.9 % to
+  +2.4 %): there the loop is 1.5 ms a day and the module answers about 6,000 walks in 181 days. At the observed
+  −0.13 %, an interval that excludes 0 would take on the order of 1,700 runs per arm (the interval at n = 4 scaled
+  by 1/√n), so no top-up was run.
+- Ante Bellum 1710, 90 days: the whole tick not slower (at most +1.7 %).
+- Anbennar 1700 and 1720: the runs with the parallel AI and no seed were bimodal in both arms, so the guard ran on
+  the lab's work bench (serial AI, a fixed `-seed`, the AI tie-break, 62 days, the same random-draw count in every
+  run): the main thread's work not slower on Anbennar (at most +0.1 %, n = 6 / 6) and on 1720 (at most +1.9 %,
+  n = 22 / 22 after two top-ups).
+
+`cannon_merge` joined Default after these series, so neither arm had it. The series stand for today's Default
+because the two modules share no code path: `cannon_merge` changes the monthly ranking's fleet cannon count
+(`0xD54600`, from ships' and the country's modifiers), this module the naming of new units (`0x2CE9D0`, from the
+units' names).
 
 ### knowledge_index (simulation, prototype)
 
