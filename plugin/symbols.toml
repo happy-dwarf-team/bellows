@@ -4972,6 +4972,81 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x179F1E }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x179F4E }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x179F4E }
 
+# parfor_pool's order of the AI stage (ai_order_core.hpp): what it reads; pinned, not hooked.
+
+[symbol.ai_task_call]
+sha256 = "B1FA4FC65024CA649D5F04F98E0BD2116824115D136E61CCB03E0ED72EA9BE5D"
+size = 39
+memory = "code"
+values.ai_list_capture = { at = 27, size = 1, is = 0x10 }
+values.ai_list_data = { at = 34, size = 1, is = 0x8 }
+note = "0x786150, the call slot of the AI stage's item function (the parallel loop of 0x77D8A0 over 0x75B4B0's list): reads the list from its object + 0x10 and the country's AI object from the list's items (+ 0x8) at the index"
+build."eu4-1.37.5-steam-win64" = { rva = 0x786150 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x785390 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x785390 }
+
+[symbol.ai_order_sort]
+sha256 = "DBC90C2944A89B972B6DED23E079A382FA62C53D043D77F66F284F0DC64A3B18"
+size = 25
+memory = "code"
+values.ai_average_offset = { at = 13, size = 4, is = 0x88 }
+note = "0x784400 (0x75B4B0's sort of its AI list, longest first): the comparison of two AI objects' moving-average task times (double + 0x88)"
+build."eu4-1.37.5-steam-win64" = { rva = 0x784440 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x783680 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x783680 }
+
+[symbol.ai_country_lookup]
+memory = "code"
+values.ai_countries = { at = 3, rip_relative = 7, type = "const unsigned char* const" }
+values.ai_tag_offset = { at = 10, size = 1, is = 0x20 }
+values.ai_countries_offset = { at = 22, size = 4, is = 0x118 }
+note = "0x75B4B0 (the daily AI stage), its filter of the list: the AI object's country tag (+ 0x20, index in bits 32-47) and the country by that index in the country list (+ 0x118)"
+
+[symbol.ai_country_lookup.build."eu4-1.37.5-steam-win64"]
+rva = 0x75B78A
+sha256 = "869E7193D17940E649C91A2151EFAA065F7AEFF75132CE4948FE99C7866C7083"
+size = 30
+
+[symbol.ai_country_lookup.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x75A94A
+sha256 = "C342CE04F4559D037CB08B009204E8F8C53849D96E2E0874975882DFD46CF687"
+size = 30
+
+[symbol.ai_country_lookup.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x75A94A
+sha256 = "C342CE04F4559D037CB08B009204E8F8C53849D96E2E0874975882DFD46CF687"
+size = 30
+
+[symbol.date_year]
+sha256 = "534506D95A29304130733A84318C1CD87E6D9B10B8EDB0AF2BA30357EE861E58"
+size = 148
+memory = "code"
+signature = "int32_t (const void* date)"
+note = "0xCFD70: a date's year (hours since year -5000, 365-day years); the whole function, called, not hooked"
+build."eu4-1.37.5-steam-win64" = { rva = 0xCFD70 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xCFDA0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xCFDA0 }
+
+[symbol.date_day_of_year]
+sha256 = "A18CB41D981855A86EB2470663C6DF6CFB8C5198A965B7EB057BFBCE2FB6484A"
+size = 103
+memory = "code"
+signature = "int32_t (const void* date)"
+note = "0xCFE10: a date's day of the year; 0xEAB50 tests year * 365 + this against the country's index for its army search day; the whole function, called, not hooked"
+build."eu4-1.37.5-steam-win64" = { rva = 0xCFE10 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xCFE40 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xCFE40 }
+
+[symbol.country_at_war]
+sha256 = "23C35D38B37CB73D1353F3A5C6E4FC1DBE2FE4FB83EA4B54837717BD45F29175"
+size = 8
+memory = "code"
+signature = "uint8_t (const void* country)"
+note = "0x9A3F0: whether a country is at war (its byte + 0x289B); the whole function, called, not hooked"
+build."eu4-1.37.5-steam-win64" = { rva = 0x9A3F0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x9A420 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x9A420 }
+
 # --- save_checksum (prototype, off by default) ------------------------------------------------
 
 [symbol.save_checksum]

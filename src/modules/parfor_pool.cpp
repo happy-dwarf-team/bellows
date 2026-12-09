@@ -19,11 +19,17 @@
 // runs ascending indices, contiguous within a chunk: an assignment the game's own claim produces on some machine,
 // and the game's multiplayer relies on loops whose results do not depend on it.
 //
+// The daily AI stage's loop (its item function is 0x786150, a country's AI task 0xB0FA0 on the stage's list) runs
+// in the order of ai_order_core.hpp: the countries whose task takes longest that day first. The threads take pool
+// indices in their order and each runs the game's index at that position of the order, so every game index still
+// runs exactly once; when anything the order reads is missing, the loop keeps the game's order.
+//
 // The check (parfor_pool_check, and one loop in 64 when on): each index's runs are counted; after the loop every
 // index must have run exactly once (a loop an item aborted is not compared). After a difference the module leaves
 // every later loop to the game and logs once. parfor_pool.tsv and parfor_pool_sites.tsv every 5 s.
 #include "modules.hpp"
 #include "../file_write.hpp"
+#include "ai_order_core.hpp"
 #include "parfor_pool_core.hpp"
 #include "parfor_tasks_core.hpp"
 #include "workset_function.hpp"
@@ -79,16 +85,70 @@ thread_local bool t_inLoop = false;
 
 struct Context {
     const ItemFunction* item;
-    std::int32_t first;           // the loop's first index
-    pt::ItemRuns* runs = nullptr;  // the check, or null
+    std::int32_t first;                    // the loop's first index
+    pt::ItemRuns* runs = nullptr;          // the check, or null
+    const std::int32_t* order = nullptr;   // the AI stage's order (pool index -> loop index), or null
 };
 
 // One item: the game's item function with the game's index and an abort flag that points at the job's.
 void CallItem(void* context, std::int32_t index, volatile long* abort) {
     auto* c = static_cast<Context*>(context);
-    if (c->runs != nullptr) c->runs->Ran(index, [](volatile long* n) { InterlockedIncrement(n); });
+    const std::int32_t at = c->order != nullptr ? c->order[index] : index;
+    if (c->runs != nullptr) c->runs->Ran(at, [](volatile long* n) { InterlockedIncrement(n); });
     GameAtomic32 flag{const_cast<long*>(abort)};
-    (*c->item)(c->first + index, flag);
+    (*c->item)(c->first + at, flag);
+}
+
+// The AI stage's order (ai_order_core.hpp): what it reads, from symbols.toml, or g_aiCall 0 when a part is missing.
+namespace ao = sb::ai_order;
+using DateFn = std::int32_t (*)(const void* date);
+using AtWarFn = std::uint8_t (*)(const void* country);
+std::uintptr_t g_aiCall = 0;
+std::size_t g_aiCapture = 0, g_aiData = 0, g_aiAverage = 0, g_aiTag = 0, g_aiCountriesOffset = 0, g_dateOffset = 0;
+const unsigned char* const* g_aiCountries = nullptr;
+const unsigned char* const* g_root = nullptr;
+DateFn g_year = nullptr, g_dayOfYear = nullptr;
+AtWarFn g_atWar = nullptr;
+volatile LONG64 g_aiOrdered = 0, g_aiMoved = 0;
+thread_local std::vector<double> t_weights;
+thread_local std::vector<std::int32_t> t_order;
+
+// The order of the AI stage's loop, or null for any other loop (or when it cannot be read).
+const std::int32_t* AiOrder(const void* item, std::int32_t start, std::int32_t count) {
+    if (g_aiCall == 0 || start != 0 || count <= 1) return nullptr;
+    const auto* impl = static_cast<const unsigned char*>(sb::workset::Impl(item, g_implOffset));
+    const auto vtable = sb::Read<std::uintptr_t>(impl, 0);
+    if (vtable == 0 || sb::Read<std::uintptr_t>(reinterpret_cast<const void*>(vtable), 2 * sizeof(void*)) != g_aiCall)
+        return nullptr;
+    const auto* list = sb::Read<const unsigned char*>(impl, g_aiCapture);
+    const auto* items = list != nullptr ? sb::Read<const unsigned char* const*>(list, g_aiData) : nullptr;
+    const unsigned char* root = *g_root;
+    const unsigned char* countryRoot = *g_aiCountries;
+    if (items == nullptr || root == nullptr || countryRoot == nullptr) return nullptr;
+    const auto* countries = sb::Read<const unsigned char* const*>(countryRoot, g_aiCountriesOffset);
+    if (countries == nullptr) return nullptr;
+    const void* date = root + g_dateOffset;
+    const std::int32_t days = g_year(date) * 365 + g_dayOfYear(date);
+    try {
+        t_weights.resize(static_cast<std::size_t>(count));
+        for (std::int32_t i = 0; i < count; ++i) {
+            const unsigned char* ai = items[i];
+            if (ai == nullptr) return nullptr;
+            const auto tag = static_cast<std::int16_t>(sb::Read<std::uint64_t>(ai, g_aiTag) >> 32);
+            const unsigned char* country = tag >= 0 ? countries[tag] : nullptr;
+            const bool search = ao::SearchDay(days, tag);
+            const bool atWar = search && country != nullptr && g_atWar(country) != 0;
+            t_weights[static_cast<std::size_t>(i)] = ao::Weight(sb::Read<double>(ai, g_aiAverage), search, atWar);
+        }
+        ao::Order(t_weights, t_order);
+    } catch (...) {
+        return nullptr;
+    }
+    LONG64 moved = 0;
+    for (std::int32_t i = 0; i < count; ++i) moved += t_order[static_cast<std::size_t>(i)] != i ? 1 : 0;
+    InterlockedIncrement64(&g_aiOrdered);
+    InterlockedExchangeAdd64(&g_aiMoved, moved);
+    return t_order.data();
 }
 
 bool Running() noexcept { return EU4SB_ParforPoolStats.cacheDisabled == 0; }
@@ -115,7 +175,7 @@ void RunLoop(void* workset, std::int32_t start, std::int32_t count, const void* 
         runs.reset(new (std::nothrow) pt::ItemRuns(count));
         if (runs && !runs->ok()) runs.reset();
     }
-    Context context{static_cast<const ItemFunction*>(item), start, runs.get()};
+    Context context{static_cast<const ItemFunction*>(item), start, runs.get(), AiOrder(item, start, count)};
     t_inLoop = true;
     pp::RunResult r;
     if (way.inlined || g_pool == nullptr) {
@@ -200,11 +260,11 @@ void WriteFiles() {
     try {
         std::ostringstream out;
         out << "mode\tloops\tpool\tinline\tother_loops\titems\tchunks\tchunks_workers\tworkers\tchecked\tdifferences\t"
-               "disabled\n"
+               "disabled\tai_ordered\tai_moved\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << s.hits << "\t" << s.misses << "\t"
             << s.skips << "\t" << g_items << "\t" << g_chunks << "\t" << g_helped << "\t"
             << (g_pool != nullptr ? g_pool->workers() : 0) << "\t" << s.verifications << "\t" << s.mismatches
-            << "\t" << s.cacheDisabled << "\n";
+            << "\t" << s.cacheDisabled << "\t" << g_aiOrdered << "\t" << g_aiMoved << "\n";
         std::vector<pp::Costs::Site> sites;
         AcquireSRWLockShared(&g_costsLock);
         for (const pp::Costs::Site& site : *g_costs) {
@@ -273,6 +333,24 @@ bool InstallParforPool(anvil::Host& host, Mode mode) {
     g_start = g_startHook.next_pointer();
     InstallDayClock(host, nullptr);
     undo.keep();
+    // The AI stage's order: without any of its parts the stage keeps the game's order.
+    try {
+        g_aiCapture = static_cast<std::size_t>(host.value(sym::ai_task_call, "ai_list_capture"));
+        g_aiData = static_cast<std::size_t>(host.value(sym::ai_task_call, "ai_list_data"));
+        g_aiAverage = static_cast<std::size_t>(host.value(sym::ai_order_sort, "ai_average_offset"));
+        g_aiTag = static_cast<std::size_t>(host.value(sym::ai_country_lookup, "ai_tag_offset"));
+        g_aiCountriesOffset = static_cast<std::size_t>(host.value(sym::ai_country_lookup, "ai_countries_offset"));
+        g_aiCountries = host.data(sym::ai_countries);
+        g_root = host.data(sym::game_root);
+        g_dateOffset = static_cast<std::size_t>(host.value(sym::root_and_date, "date_offset"));
+        g_year = reinterpret_cast<DateFn>(host.address(sym::date_year));
+        g_dayOfYear = reinterpret_cast<DateFn>(host.address(sym::date_day_of_year));
+        g_atWar = reinterpret_cast<AtWarFn>(host.address(sym::country_at_war));
+        g_aiCall = reinterpret_cast<std::uintptr_t>(host.address(sym::ai_task_call));
+    } catch (...) {
+        g_aiCall = 0;
+        Log(ANVIL_LOG_WARNING, "parfor_pool: the AI stage keeps the game's order (a part of its order was refused)");
+    }
     InterlockedExchange(&EU4SB_ParforPoolStats.mode, g_verifyOnly ? 2 : 1);
     InterlockedExchange(&EU4SB_ParforPoolStats.initialized, 1);
     HANDLE thread = CreateThread(nullptr, 0, WriterThread, nullptr, 0, nullptr);

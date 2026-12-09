@@ -1907,6 +1907,33 @@ claimed items. The check counts each index's runs (`"verify"` every loop,
 `parfor_pool.tsv` and `parfor_pool_sites.tsv` (per call site: calls, inline
 and pooled, items, chunks, chunks run by workers, ns per item) every 5 s.
 
+**The AI stage's order (draft).** The daily AI stage `0x75B4B0` collects the
+countries whose AI runs that day, sorts them by the moving average of their
+AI task's time (a double at `+0x88` of the AI object, longest first, `0x784400`)
+and hands the list to its parallel loop (`0x77D8A0`), whose item function
+(`0x786150`) runs the country's task `0xB0FA0` for the list's item at the
+index. Taking the indices in list order starts the longest tasks first. A
+country's task is much longer on its army-search days: `0xEAB50` searches for
+an army's target only when `(year * 365 + day of year) % 3` equals the
+country's index `% 3` (every day for an army the player sees), and the search
+is about half of the AI's work, so on those days the average underestimates
+the task, most at war, and such a country can start late and finish last
+while the other threads wait. parfor_pool recognises the AI stage's loop by
+its item function (slot 2 of the callable's vtable is `0x786150`, the list
+at its object's `+0x10`, the items at the list's `+0x8`) and hands the pool
+the indices in a permutation (`ai_order_core.hpp`): the weight is the
+average, times 3 on a search day at war (`0x9A3F0`) and 1.5 on a search day
+in peace, heaviest first, ties in list order. A thread that takes pool index
+k runs the game's index at position k of the permutation, so every game
+index still runs exactly once with the game's item function; only the order
+in which the threads take them changes, which the game's own claim leaves to
+the timing of its threads already. The list, the dates and the countries are
+only read. When a part of it is missing (another list, another item
+function, a null pointer) the loop runs in the game's order. The check counts
+the runs of each game index as before. `parfor_pool.tsv` counts the ordered
+loops (`ai_ordered`) and the items that moved (`ai_moved`). `test_ai_order`
+covers the search day, the weights and the order.
+
 ### favors_scan (simulation, prototype)
 
 Off by default. Once a month the game runs `0x2F99E0` for every country in a
