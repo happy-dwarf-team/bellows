@@ -394,9 +394,25 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "cannon_merge"
+name = "Fleet cannon count"
+description = "Counts each fleet's cannons for the monthly ranking from the 8 modifiers it reads, not all. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "building_modifier_share"
 name = "Building modifier sharing"
 description = "Prototype: shares one copy of each building's modifier instead of copying it per recalculation. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "main_affinity"
+name = "Main thread core"
+description = "Prototype: puts the game's main thread on a performance core or the larger-cache die, by the game's own rule."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -459,6 +475,14 @@ default = false
 id = "save_inflate"
 name = "Save decompression"
 description = "Prototype: unpacks a compressed save faster when it loads. Same contents, checked as the game does."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "save_wake"
+name = "Shorter save stops"
+description = "Ends each save and load up to 50 ms sooner: wakes the game's sleeping helper thread. Same files."
 group = "Saving"
 affects_gameplay = false
 default = false

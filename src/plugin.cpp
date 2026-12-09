@@ -68,6 +68,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"army_search_memo report", sb::ReportArmySearchMemo},
         {"save_compress report", sb::ReportSaveCompress},
         {"transfer_skip report", sb::ReportTransferSkip},
+        {"save_wake report", sb::ReportSaveWake},
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
         {"ets_lookup report", sb::ReportEtsLookup},
@@ -79,6 +80,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
+        {"cannon_merge report", sb::ReportCannonMerge},
         {"modifier_add_calc_once report", sb::ReportModifierAddCalcOnce},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
@@ -229,8 +231,12 @@ struct Bellows : anvil::Plugin {
             Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
             // prototype, off by default: an innermost hook of 0x373DC0.
             Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
+            // off by default: the call of 0x8EA420 at 0xD54700 redirected.
+            Feature("cannon_merge", sb::InstallCannonMerge, &cfg::cannon_merge_check),
             // prototype, off by default: six redirected call sites of 0x95DCC0.
             Feature("building_modifier_share", sb::InstallBuildingModifierShare, &cfg::building_modifier_share_check),
+            // prototype, off by default: replaces eu4.exe's import of SetThreadAffinityMask (one call, 0x14C2DB4).
+            Feature("main_affinity", sb::InstallMainAffinity, &cfg::main_affinity_check),
             // prototype, off by default: hooks of 0x9F9500 and 0x327DC0, redirects of the calls at 0x60C5B8 and
             // 0x60C5CD.
             Feature("modifier_add_calc_once", sb::InstallModifierAddCalcOnce, &cfg::modifier_add_calc_once_check),
@@ -243,6 +249,9 @@ struct Bellows : anvil::Plugin {
             Feature("save_checksum", sb::InstallSaveChecksum, &cfg::save_checksum_check),
             // prototype, off by default: hooks the entry of 0x153BCE0.
             Feature("save_inflate", sb::InstallSaveInflate, &cfg::save_inflate_check),
+            // off by default: hooks the entry of 0x5C4460 and replaces the tbb thread join import; no check (it
+            // changes only how long a helper thread sleeps).
+            Feature("save_wake", sb::InstallSaveWake),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),

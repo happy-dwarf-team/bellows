@@ -5854,6 +5854,89 @@ rva = 0x8F4310
 sha256 = "68767BFD5615512C8BAA8184E92F083F4FC3AF89E20766A748CA27C1CC886440"
 size = 25
 
+# --- cannon_merge: the country modifiers of a fleet's cannon count ----------------------------
+
+[symbol.cannon_count]
+memory = "code"
+note = "0xD54600: a fleet's cannons, ship by ship: the ship's modifier list from the drill modifier (0xAE7230, not dense, 8 entries inline), the mercenary and admiral modifiers, the country's cached modifiers (the merge at 0xD54700) and the flagship's, then the ship's cannon read 0xAEBEB0 with no description (r8 = 0) and the list freed. From its entry to the return of that read; pinned, not hooked"
+
+[symbol.cannon_count.build."eu4-1.37.5-steam-win64"]
+rva = 0xD54600
+sha256 = "EE95B1A1ACB10AD9BEF1A2748DC811658FC291FC66E2B5827CD46E8B5A0D05D8"
+size = 348
+
+[symbol.cannon_count.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD52DB0
+sha256 = "14A66D0B294ABFAE2C8C9C511733D9B30F2890B634052563BC12C2AE0BFD4439"
+size = 348
+
+[symbol.cannon_count.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD52DB0
+sha256 = "14A66D0B294ABFAE2C8C9C511733D9B30F2890B634052563BC12C2AE0BFD4439"
+size = 348
+
+[symbol.cannon_ship_read]
+memory = "code"
+note = "0xAEBEB0: one ship's cannons from its modifier list: reads ids 0x15B, 0x15C, 0x1FA, 0x201-0x204 and 0x23F (dense slot, else the first entry with the id) and hands an id with a value object (definitions table + id * 0x60 + 0x40) the whole list; with a description pointer it also writes texts. The whole function; pinned, not hooked"
+
+[symbol.cannon_ship_read.build."eu4-1.37.5-steam-win64"]
+rva = 0xAEBEB0
+sha256 = "305E85F9C3152A24D7BA734C1CF1297F22CCE7A5023F18F575F2ABFCB4B6335E"
+size = 3266
+
+[symbol.cannon_ship_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xAEA8D0
+sha256 = "A4308D27EDBA4819007E33D9CB9125675C4E236FACBEAC5CA6AB2C304E3E28DA"
+size = 3266
+
+[symbol.cannon_ship_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xAEA8D0
+sha256 = "A4308D27EDBA4819007E33D9CB9125675C4E236FACBEAC5CA6AB2C304E3E28DA"
+size = 3266
+
+[symbol.cannon_country_merge_call]
+memory = "code"
+note = "0xD54600: its call of the merge 0x8EA420 that adds the country's cached modifiers to the ship's list"
+
+[symbol.cannon_country_merge_call.build."eu4-1.37.5-steam-win64"]
+rva = 0xD54700
+sha256 = "96C687183F80EAB8E102A7F31FBC35A82088C326F80C4624592D90E9C96988B8"
+size = 5
+
+[symbol.cannon_country_merge_call.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD52EB0
+sha256 = "DA1507EC7635EFA383EC2E14C0BD16F0BDBED8E6EA03419599C6F2D62E0713B1"
+size = 5
+
+[symbol.cannon_country_merge_call.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD52EB0
+sha256 = "DA1507EC7635EFA383EC2E14C0BD16F0BDBED8E6EA03419599C6F2D62E0713B1"
+size = 5
+
+# --- save_wake (save, load and rebuild helper thread) -----------------------------------------
+
+[symbol.save_update_func]
+memory = "code"
+signature = "bool (void* functor)"
+values.target_offset = { at = 0xC, size = 1, is = 0x58 }
+values.update_slot = { at = 0x12, size = 1, is = 0x40 }
+values.sleep_ms = { at = 0x14, size = 4, is = 0x32 }
+note = "the update of the helper thread that keeps the loading screen alive while the main thread saves, loads or rebuilds its cached data: calls slot 0x40 of [[functor] + 0x58] with 0, then Sleep(50), returns true; the helper's loop calls it until the main thread sets its stop byte and joins it. The whole function; the Sleep import's displacement differs between the builds"
+
+[symbol.save_update_func.build."eu4-1.37.5-steam-win64"]
+rva = 0x5C4460
+sha256 = "C5636DB8916EE7CE46D77762BDB2EF10AE5E2BEF2C5EE04A517D2BB691448A57"
+size = 37
+
+[symbol.save_update_func.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x5C3EF0
+sha256 = "E3F0EA78A9D29E47F2A07C3FD0EA5381189CE4BB6D90D017FD5024F9BD90A226"
+size = 37
+
+[symbol.save_update_func.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x5C3EF0
+sha256 = "E3F0EA78A9D29E47F2A07C3FD0EA5381189CE4BB6D90D017FD5024F9BD90A226"
+size = 37
 # --- modifier_add_calc_once (prototype, off by default) ---------------------------------------
 # 0x60C230, the add-province-modifier effect, ends in province scope with three calls on the same province:
 # 0x9F9DE0 (adds the timed modifier and ends with the province's modifier recalculation 0x9F9500 at 0x9F9F56; its two
