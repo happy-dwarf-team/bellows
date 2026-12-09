@@ -82,6 +82,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
         {"cannon_merge report", sb::ReportCannonMerge},
+        {"rebel_pick_memo report", sb::ReportRebelPickMemo},
         {"army_power_memo report", sb::ReportArmyPowerMemo},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
@@ -242,6 +243,8 @@ struct Bellows : anvil::Plugin {
             Feature("main_affinity", sb::InstallMainAffinity, &cfg::main_affinity_check),
             // prototype, off by default: a hook of 0x2CE9D0 and its two unit walks replaced.
             Feature("unit_name_index", sb::InstallUnitNameIndex, &cfg::unit_name_index_check),
+            // prototype, off by default: a redirect of the call at 0xA257F0, hooks of six loop effects.
+            Feature("rebel_pick_memo", sb::InstallRebelPickMemo, &cfg::rebel_pick_memo_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
@@ -396,6 +399,7 @@ struct Bellows : anvil::Plugin {
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteTradePowerSkipSession();
+            sb::NoteRebelPickMemoSession();
             sb::NoteBuildingModifierShareSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();

@@ -199,6 +199,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"fixed_read", CFG_FIXED_READ_CHECK},
     {"checksum_defer", CFG_CHECKSUM_DEFER_CHECK},
     {"unit_name_index", CFG_UNIT_NAME_INDEX_CHECK},
+    {"rebel_pick_memo", CFG_REBEL_PICK_MEMO_CHECK},
 };
 int ChecksBit() { return g_scenario.starts_with("checks") ? g_scenario.back() - '0' : -1; }
 bool CheckOn(std::size_t index, int bit) { return (((index + 1) >> bit) & 1) != 0; }
@@ -759,7 +760,7 @@ int main(int argc, char** argv) {
     const std::string rest = ", metascript_subst=off, metascript_blocks=on, attr_cache=" + std::string(modules ? "on" : "verify") +
                              ", zip_profile=" + diag + ", token_dict_cache=on, token_dict_profile=off, text_lexer=on, loc_index=on, range_profile=" + diag +
                              ", range_witness=on, frame_pacing=on, pops_pacing=on, never_throttle=" + diag + ", province_view_leak=on" +
-                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, month_loops=on, modifier_reset_once=on, modifier_reset_in_place=on, reform_validate=on, govname_select=on, trigger_switch_cache=on, province_flag_index=on, is_number=on, province_modifier_heap=" + std::string(g_scenario == "refuse" ? "off" : "on") + ", variable_read=on, variable_op=on, ets_lookup=on, country_flag_scan=on, timed_modifier_skip=on, fleet_reach=on, parfor_tasks=on, parfor_pool=on, favors_scan=on, trade_power_skip=on, same_federation=on, cannon_merge=on, army_power_memo=on, building_modifier_share=on, main_affinity=on, unit_name_index=on, knowledge_index=on, save_compress=on, "
+                             ", modifier_merge=on, port_table=on, province_modifier_view=on, army_search_memo=on, conquer_scan=on, diplo_scan=on, relation_month=on, month_loops=on, modifier_reset_once=on, modifier_reset_in_place=on, reform_validate=on, govname_select=on, trigger_switch_cache=on, province_flag_index=on, is_number=on, province_modifier_heap=" + std::string(g_scenario == "refuse" ? "off" : "on") + ", variable_read=on, variable_op=on, ets_lookup=on, country_flag_scan=on, timed_modifier_skip=on, fleet_reach=on, parfor_tasks=on, parfor_pool=on, favors_scan=on, trade_power_skip=on, same_federation=on, cannon_merge=on, army_power_memo=on, building_modifier_share=on, main_affinity=on, unit_name_index=on, rebel_pick_memo=on, knowledge_index=on, save_compress=on, "
                              "transfer_skip=on, save_checksum=on, save_inflate=on, save_wake=on, variable_write=on, history_add=on, fixed_read=on, checksum_defer=on, tick_profile=" + diag + ", army_search_profile=" + diag +
                              ", score_probe=" + diag + ", monthly_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
                              ", province_loop_probe=" + diag + ", alloc_probe=" + (g_scenario == "refuse" ? "FAILED" : diag) +
@@ -768,8 +769,8 @@ int main(int argc, char** argv) {
     {
         // Every module of [[modules]] asked once, Diagnostics and verifypath_session included, none of the profiles.
         std::lock_guard lock(g_mutex);
-        // The code asks for exactly plugin.toml's modules (62), each once.
-        assert(g_manifestModules.size() == 62 && g_moduleCalls.size() == 62);
+        // The code asks for exactly plugin.toml's modules (63), each once.
+        assert(g_manifestModules.size() == 63 && g_moduleCalls.size() == 63);
         const std::set<std::string> asked(g_moduleCalls.begin(), g_moduleCalls.end());
         assert(asked == g_manifestModules && asked.contains("mimalloc") && asked.contains("checksum_defer") &&
                asked.contains("diagnostics") && asked.contains("verifypath_session"));
@@ -833,6 +834,10 @@ int main(int argc, char** argv) {
                    SYM_BUILDING_MODIFIER_COPY_B, SYM_BUILDING_MODIFIER_MERGE, SYM_BUILDING_MODIFIER_ADD}) {
         assert(Live("redirect_call " + std::to_string(s)));
     }
+    // rebel_pick_memo: the call of the rebel type pick redirected, the two loop effects it alone hooks.
+    assert(Live("redirect_call " + std::to_string(SYM_REBEL_PICK_CALL)));
+    assert(Live("hook_function " + std::to_string(SYM_TRADE_NODE_MEMBER_EFFECT)));
+    assert(Live("hook_function " + std::to_string(SYM_REGION_EFFECT)));
     // unit_name_index: a hook of 0x2CE9D0 and its two unit walks replaced; with its check on, mid hooks at the
     // walks instead, so the game's own walks run.
     {

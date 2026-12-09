@@ -27,7 +27,7 @@ code only.
 | `attr_cache` | Negative cache of `GetFileAttributesExW`/`A` for not-found paths during start-up (existing files always hit the real API) | part of the above |
 | `exists_index` | Answers the modifier-picture verifier's "file exists" queries from directory listings | 24.6 → 19.6 s |
 | `verifypath_listing` | Answers PhysFS `verifyPath` stats from directory listings | → 13.3 s |
-| `mimalloc` | Replaces the game's CRT heap with mimalloc until the main menu or for the whole session (`mimalloc_scope = "menu"` or `"session"`; the log calls them `startup` and `on`) | 13.8 → 11.8 s |
+| `mimalloc` | Replaces the game's CRT heap with mimalloc until the main menu or for the whole session (`mimalloc_scope = "menu"` or `"session"`; the log calls them `startup` and `on`); the M&T 3.0 profile uses `"session"` | 13.8 → 11.8 s |
 | `trigger_intern` | Looks each trigger up in the game's trigger profile at the end of loading: at once for an empty profile map, through a linear index otherwise | tail −0.8 s |
 | `metascript_subst` | Single-pass `$param$` substitution in scripted effects/triggers | −0.75 s |
 | `metascript_blocks` | Single-pass resolution of the `[[param] ...]` blocks of scripted effects/triggers | Anbennar: 34.4 → 24.0 s; lab playset: no change |
@@ -55,7 +55,7 @@ code only.
 | `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order; with the setting `province_flag_test` (on in the M&T 3.0 profile), any static province flag test answers false from a clear bit (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
-| `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
+| `province_modifier_heap` | Simulation, prototype, off by default, in the M&T 3.0 profile, which since 6 December 2026 keeps mimalloc for the whole session, so there it stays off unless the player sets `menu`; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default, on in the Default profile: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | measured once, exploratory: main-thread work 20.9 s → 12.0 s on 8 + 16 cores with the whole mask; in no profile (§ main_affinity says what is missing) |
@@ -66,6 +66,7 @@ code only.
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default profile: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
+| `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 | `army_power_memo` | Simulation, prototype, off by default: the serial daily country phase's army strength sums (`0x93C790`) computed on Bellows' threads before its loop and answered from the inputs they were read from, compared word by word (§6a) | see §6a |
 
 The table's start-up modules are in the order they were ported; §6a has the
@@ -2120,6 +2121,91 @@ list size and the graphical fields), and leaves the fresh copy to the caller, wh
 combine: the cached copies come from whatever allocator the game's own call uses at that moment, and are freed, if
 ever, through the same ownership test.
 
+### rebel_pick_memo (simulation, prototype)
+
+A province's rebel faction step `0xA255D0` asks `0xA93950` (through the call at `0xA257F0`) for its most likely
+rebel type: for every type, the spawn chance times the factor of each modifier block whose triggers all hold on a
+scope of the province; the first highest wins. Every add or remove of a province modifier runs that step. Meiou and
+Taxes' census on 2 January adds up to 99 modifiers to every province in one script loop, so the walk over every
+rebel type's triggers runs after each add, on a province where little or nothing it reads has changed. In the lab's
+probe of a 1512 Meiou and Taxes save, `0xA255D0` took 19.5 % of 2 January.
+
+The module answers a repeated ask with the previous answer only under the three conditions below
+(`rebel_pick_memo_core.hpp`). What they prove, and what rests on an audit, is listed after them.
+
+1. **The trees.** At the first ask, the module walks every trigger of every type's modifier blocks and tells the
+   kinds apart by their evaluate (vtable `+0x30`): AND, OR and NOT (`0xB98200`, `0xB985B0`, `0xB98910`)
+   keep the scope; `check_variable` and `is_variable_equal` (`0xCA45A0`, `0xCA4F40`) read script variables by name
+   (`+0x68`, and `+0x88` when its size at `+0x98` is not 0); `has_province_modifier` (`0xC50340`) tests one
+   modifier (`+0x68`). Such a test on the province itself (no scope bit at `+0x60` but the first, the empty tag at
+   `+0x48`, no saved event target at `+0x54`, and only AND/OR/NOT above it) goes into the witness. Inside any other
+   trigger with children, or on another scope, its variable name or modifier goes into an "elsewhere" set. Every
+   other trigger kind must be on the audited list (below). One kind off the list leaves the trees unaudited, and
+   `"on"` then never answers (fail closed); `rebel_pick_memo_trees.tsv` lists such kinds by evaluate.
+2. **The loop bodies.** The module hooks the six loop effects over provinces (every province, owned provinces,
+   province group, continent, trade node member, region: `0x6783E0`, `0x631450` and four more in `symbols.toml`).
+   Each entry and exit starts a new span on that thread, so an answer is never reused across a loop boundary. At a
+   loop's first entry its effect tree is walked once and the verdict kept per effect: the body is proven when every
+   effect in it is a block (`0x5ED800`), an if with its else_if (`+0xF0`) and else (`+0xB8`) (`0xDD6570`), one of
+   the hooked loops, one of the five variable writes or the export (`0x663200` … `0x664740`, `0x6A6F00`), or an add
+   or remove of a province modifier (`0x60C230`, `0x60FEE0`), and no written name or modifier is in the "elsewhere"
+   set. Any other effect refuses the body; its execute is recorded in the report.
+3. **The witness.** With each answer the module keeps the witness variables' presence and values (read from the
+   province's variable map as the game reads them) and the witness modifiers' presence (the game's own
+   `has_province_modifier` evaluate called on a scope that holds only the province). A later ask for the same
+   province, in the same span, with an equal witness, gets the kept answer. Eight entries per thread, by province.
+
+The memo answers only on the main thread and only while the game's random log is off (the call's third argument
+then also matters, and the log's lines would differ).
+
+**What is proven, and what rests on the audit.** Between two asks inside one span on one province, a proven body
+can only write script variables (none that the trees read on another scope), add or remove province modifiers
+(none that the trees test on another scope), and run each add's own steps:
+
+- the list insert `0x9F9DE0`;
+- the faction step `0xA255D0` (which may move the province to another faction, change its faction id at `+0x138`,
+  or create a faction through `0x76C1A0`);
+- the province's modifier recalculation `0x9F9500` (which rewrites its modifier block and the values fed by it).
+
+The witness covers what the variable and `has_province_modifier` tests read on the province. Everything else the
+pick reads is not compared at the ask, and needs an argument that none of the above changes it:
+
+| Input | What a step changes there | Status |
+|---|---|---|
+| Other trigger kinds of the trees | the modifier block (`0x9F9500`); the faction id and lists (`0xA255D0`) | Fail closed: only kinds on the audited list count, each pinned in `plugin/symbols.toml` with what its evaluate reads. The list is empty in this version, so `"on"` never answers yet. |
+| The controller test at `0xA939DB`: with the rebels controlling the province, the pick reads the faction at `+0x138` | the faction step can change `+0x138` | Open: needs either a refusal while the rebels control the province, or an argument for it. |
+| The per-type call of `0xA91470` at `0xA93C8E`: reads the province, its culture and religion, and evaluates one more trigger through its vtable `+0x30`; that trigger is not part of the walk | depends on that trigger | Open: the walk should take that trigger in too. |
+| The faction's `+0x10`, copied into the scope at `0xA93C9C` | the faction step | Covered by the audit: no audited kind may read it. |
+
+`"verify"` compares every would-be answer with the game's pick, so it catches a wrong answer from any of these inputs
+on the saves it runs, but it proves nothing about saves it has not run. `"on"` checks only every 256th answer, so
+it answers only on audited trees.
+
+`"verify"` takes every would-be answer to the game as well and compares the type, in proven and unproven loops
+alike (so the report shows how often an unproven loop would have been answered right, and which effects refused
+it). `"on"` answers only in proven loops, still compares every 256th answer, and turns itself off for good at the
+first difference. `rebel_pick_memo.tsv` gets the counters every 5 s and at exit, `rebel_pick_memo_trees.tsv` what
+the trees read (witness names, the counts of the audited and the unaudited trigger kinds by evaluate) and each
+loop's verdict. A loop that unwinds closes its span (a guard object), and a save loaded or left closes every span
+and every kept answer (the session event).
+
+Off in every profile, Default and `mt3` included. In this version `"on"` answers nothing, because the audited
+list of trigger kinds is empty, so a profile entry would only add the hooks. Missing before it can join `mt3`:
+
+- the audit of the 58 other trigger kinds that Meiou and Taxes 3.0's rebel trees use, pinned in `symbols.toml`;
+- the two open inputs of the table above;
+- a proof that follows a scripted effect's call (`0xDD2D40`) into its body, which the census mostly runs through;
+- a series on the 2 January tick.
+
+The verify runs on Meiou and Taxes 1512 and 1360 (1 January to 1 April) compared 15,515 and 15,344 would-be answers,
+in proven and unproven loops, and found 0 differences. Proven loops alone would have answered about 2,600 picks on
+1512, about 0.14 s of 2 January.
+
+Default is not a target even then. The pattern the module pays for is a loop body with many province modifier adds,
+and only Meiou and Taxes 3.0 has it. Counting the `add_province_modifier` statements in each loop body's own
+statement run, Meiou and Taxes 3.0 has five bodies with 99 each (census, start-up, init). The base game, Anbennar
+and Europa Expanded have at most 5 per body.
+
 ### main_affinity (simulation, prototype)
 
 Off by default. At the start of its main loop (`0x14C2D00`) the game pins
@@ -3575,4 +3661,8 @@ was not found. The question and the series:
   committed block and the event passed. Since then a block of 1 MiB or more,
   or a realloc to that size, goes to the Windows heap, so such tables keep the
   layout they have without Bellows. A read past a table can still fault there,
-  as it can without Bellows.
+  as it can without Bellows. A smaller table read past its end reads a
+  neighbouring mimalloc block where the Windows heap held its own neighbour:
+  both answers are wrong, but they differ. In `"menu"` this reaches only data
+  loaded at start-up; in `"session"` (the M&T 3.0 profile) it reaches the
+  loaded game state too.
