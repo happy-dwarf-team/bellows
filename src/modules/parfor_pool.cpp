@@ -287,4 +287,26 @@ bool InstallParforPool(anvil::Host& host, Mode mode) {
     return true;
 }
 
+// The lab's in-process switch (lab_ab.cpp), at the start of a day on the tick's thread, so no loop of the pool is
+// under way. Off: the start's hook first (no new loop on the pool), then the wait's. On: both hooks together, after
+// every site's measured cost is forgotten, so an on block starts as a new process does; the pool's threads stay
+// parked in between.
+bool SwitchParforPool(anvil::Host& host, bool on) {
+    if (!on) {
+        g_startHook.remove();
+        g_waitHook.remove();
+        return true;
+    }
+    AcquireSRWLockExclusive(&g_costsLock);
+    g_costs->Forget();
+    ReleaseSRWLockExclusive(&g_costsLock);
+    host.group([&] {
+        host.hook(g_waitHook, sym::workset_wait, &WaitDetour);
+        host.hook(g_startHook, sym::workset_start, &StartDetour);
+    });
+    g_wait = g_waitHook.next_pointer();
+    g_start = g_startHook.next_pointer();
+    return true;
+}
+
 }  // namespace sb
