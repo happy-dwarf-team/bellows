@@ -465,6 +465,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.modifier_reset_in_place_check]
+type = "bool"
+default = false
+label = "Check: Modifier reset in place"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.reform_validate_check]
 type = "bool"
 default = false
@@ -582,11 +591,29 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.cannon_merge_check]
+type = "bool"
+default = false
+label = "Check: Fleet cannon count"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.building_modifier_share_check]
 type = "bool"
 default = false
 label = "Check: Building modifier sharing"
 description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
+[setting.main_affinity_check]
+type = "bool"
+default = false
+label = "Check: Main thread core"
+description = "Logs the core it would choose and keeps the game's."
 module = "diagnostics"
 advanced = true
 restart = true
@@ -810,24 +837,27 @@ off = ["off"]
 # it only starts the checksum task later, and the menu showed the same checksum in every start of the
 # base game, Anbennar, Ante Bellum and Meiou and Taxes 3.0 with it and without it. parfor_pool is in
 # Default only: its series ran on the base game, Ante Bellum and Anbennar, not yet on Meiou and Taxes 3.0.
+# modifier_reset_in_place is not in Default: its series passed on the base game and Ante Bellum, but on
+# Anbennar the work of the measured days stayed inconclusive after the one top-up (bellows#364).
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true, modifier_reset_once = true, checksum_defer = true, timed_modifier_skip = true, trade_power_skip = true, ets_lookup = true, month_loops = true, is_number = true, country_flag_scan = true, never_throttle = true, parfor_pool = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true, modifier_reset_once = true, checksum_defer = true, timed_modifier_skip = true, trade_power_skip = true, ets_lookup = true, month_loops = true, is_number = true, country_flag_scan = true, never_throttle = true, parfor_pool = true, cannon_merge = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true }
 
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default (less
 # parfor_pool, not measured there yet) plus the modules for its script variables and province flags,
 # the trigger_switch cache for its yearly script pulse, and province_modifier_heap for its province
-# modifier recalculations. It keeps mimalloc for the whole session (mimalloc_scope = "session"): on a
-# Meiou and Taxes 3.0 save of 1512 its days ran faster that way, while on the base game a whole
-# session on mimalloc made the year slower (design §7). With "session" province_modifier_heap turns
-# itself off, since every block already comes from mimalloc; it stays listed for a player who sets
-# mimalloc_scope back to "menu".
+# modifier recalculations, and modifier_reset_in_place for its country modifier recalculations (its
+# check and series on Meiou and Taxes 3.0, bellows#364). It keeps mimalloc for the whole session
+# (mimalloc_scope = "session"): on a Meiou and Taxes 3.0 save of 1512 its days ran faster that way,
+# while on the base game a whole session on mimalloc made the year slower (design §7). With "session"
+# province_modifier_heap turns itself off, since every block already comes from mimalloc; it stays
+# listed for a player who sets mimalloc_scope back to "menu".
 [profile.mt3]
 label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, govname_select = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true, timed_modifier_skip = true, checksum_defer = true, trade_power_skip = true, month_loops = true, trigger_switch_cache = true, province_modifier_heap = true, country_flag_scan = true, never_throttle = true, building_modifier_share = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, govname_select = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true, modifier_reset_in_place = true, timed_modifier_skip = true, checksum_defer = true, trade_power_skip = true, month_loops = true, trigger_switch_cache = true, province_modifier_heap = true, country_flag_scan = true, never_throttle = true, building_modifier_share = true, save_wake = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true, province_flag_test = true, variable_write_threads = true, mimalloc_scope = "session" }
 
