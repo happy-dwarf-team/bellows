@@ -239,6 +239,8 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
+            // prototype, off by default: hooks the entries of 0x77D8A0, 0x1998F0 and 0x199500.
+            Feature("threat_table", sb::InstallThreatTable, &cfg::threat_table_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
             // prototype, off by default: hooks the entry of 0x171F3F0.

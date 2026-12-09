@@ -434,6 +434,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "threat_table"
+name = "Unit threat table"
+description = "Prototype: the AI's unit threat queries read a copy of the army positions taken once per day. Same answers."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "save_compress"
 name = "Save compression"
 description = "Compresses saves faster. The file is the game's, byte for byte, unless you choose several threads."

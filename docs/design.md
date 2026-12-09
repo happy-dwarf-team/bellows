@@ -2236,6 +2236,62 @@ and the reverse row with a copy on which it did the two writes, and every 8th ti
 in a pair update every pair update, and after one in the filter the loop. `knowledge_index.tsv` every 5 s; `knowledge_index_core.hpp` and its test hold
 what does not touch the game.
 
+### threat_table (simulation, prototype)
+
+**What it solves.** The AI stage `0x77D8A0` (a parallel loop over the countries' AI, `0xB0FA0`, called from the
+daily update at `0x75BA6E`) asks how dangerous the units around a province are, millions of times a day. The
+answer comes from `0x1998F0` (per unit, `0x198C70` and `0x102140` call it) and `0x199500` (per country). Each call
+walks one bucket of the threat map (the global at `0x242BA00`: buckets of 16-byte entries at `+0`, a hash of the
+units' stamps at `+0x30`, the map's date at `+0x70`), and for each entry checks its stamp in the hash, looks the
+unit up by id (`0x14CF730`), reads the unit's owner and allegiance (a virtual call), decides the factor (0.5 for the
+rebel, pirate and native tags, 0.75 otherwise), raises it to the entry's distance, scans the querier's enemy list,
+and evaluates the unit's strength. `score_probe` found the inputs repeat within a day; the map is refreshed at
+`0x75B543` (`0x1950E0`), before the stage.
+
+**The table.** For each bucket the module keeps, once per stage and only when a query first reads it, the entries
+whose stamp is valid, with the unit pointer, the date, the flag, the two powers of the factor the game can use (the
+plain one and the reduced one for an enemy at war) and the unit's allegiance when it is a plain field: the getter
+at vtable slot `0x138` is `0xD0120` (`+0xD0`), or `0x1A8D20` on an army whose byte `+0x227` is clear (then `0x1A8B00`
+is false and the getter returns `+0xD0`). Every other allegiance is called live, in the game's order. A bucket is
+built by the first thread that reads it (a compare-exchange on its state); other threads that reach it meanwhile
+call the game's function. The querier's allegiance is read once per call. What changes the game's state or depends
+on the querier stays live and in the game's order: the strength evaluation (vtable slot `0x8`, which fills a
+per-thread cache), the enemy-list scan (`+0x1548`, count `+0x1554`), the relation (`+0x1510 + tag * 0x48 + 0x1C`)
+and the trust test `0x197540`. Arithmetic is the game's, in float, in the same order (`threat_table_core.hpp`,
+tested against a literal copy of both functions on random inputs, call order included).
+
+**The memo.** When the query's strength evaluator is the game's per-thread cache (its slot `0x8` is `0x177DF0`),
+which gives one value per unit for the whole stage on its thread, a thread also keeps the answers of the side that
+asks, cleared when the side, the evaluator or the stage changes. `0x1998F0` depends on the asking unit only through
+its allegiance, through leaving out the entry that is the asking unit itself, and through the unit's own strength
+(`+0x18`), added after the walk. So per (bucket, date delta, trust byte) the module keeps the two sums before that
+addition, with the side's units it met in the window (at most 4; with more, or when the asking unit was among them,
+nothing is kept), and answers a later query of the same side from them unless the asking unit is one of those.
+`0x199500` takes no unit; its whole answer is kept. A query answered from the memo makes no strength, enemy,
+relation or trust read: this rests on those being unchanged within the stage for the side (the relation and trust
+are outside the census below; `"verify"` compares every such answer).
+
+**Writers.** The table is valid for the stage only if nothing the stage runs writes what it copied. A
+reachability scan of the stage (from `0xB0FA0` and the virtual slots of the 72 AI, evaluator, strength-cache and
+target-search classes: 5,864 functions; lab `work/`, 9.12.2026) found no reachable writer of a unit's `+0xD0..+0xD7`
+(the writers are the constructor `0xD3ACD0` and the country change `0xD3F490`), of an army's `+0x227` (`0x1A20A0`,
+`0xD41620`, `0xD60020`, `0xA646D0`), of the threat map (`0x195E10`, `0x1950E0`, `0x194ED0`, `0x74A090`,
+`0xD3FD30`, `0xD51520`, `0x1A8830`, `0x1A2D30`, `0x1A21A0`, `0x9099B0`, `0xD3E110`) or of the unit id tables
+(`0x2340158`, `0x2340160`; the only reachable writer frees other kinds of objects). The scan follows direct calls
+and the listed vtables, not other indirect calls, and does not cover mods; `"verify"` is the check for those.
+
+**Checks.** `"verify"` calls the game's function on every query and compares its answer with the table's; `"on"`
+does so on every 1024th query and leaves every later one to the game after a difference. A query outside the AI
+stage, with another map, or with a bucket index out of range goes to the game.
+`threat_table.tsv` every 5 s: stages, queries per function, answered, answered from the memo, buckets copied, entries kept, game calls,
+checks and differences.
+
+RESULTS_PLACEHOLDER
+
+Off in every profile. Missing before it can join one: Default's three sets (the base game, Anbennar, Ante Bellum),
+each with a `"verify"` run and a series; the fixed-seed pair of CONTRIBUTING.md (condition 1); and the whole tick
+on a late save.
+
 ### province_view_leak (interface)
 
 The province view's modifier list `0x13483B0` (view, modifiers, statics, triggered, with_box) fills three lists and,
