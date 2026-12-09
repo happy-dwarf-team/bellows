@@ -880,7 +880,10 @@ void GameStateEnd(anvil::Cpu& cpu) {
         Ahead& a = *g_ahead;
         if (a.active && a.writer == cpu.rsi) {
             if (JoinAhead(cpu.rsi) != nullptr) {
-                // r13 is still 0 and r14, rsi and the frame are the function's: the loop's start needs no other.
+                // r13 is still 0 and r14, rsi and the frame are the function's: the loop's start needs no other. The
+                // writer is at the end of the save, though: with its nesting level there, the second pass would go below
+                // 0, where the game writes no braces.
+                Put<std::int32_t>(reinterpret_cast<void*>(cpu.rsi), g.writerLevel, a.jobs[0].level);
                 a.redo = Ahead::Redo::Asked;
                 cpu.rip = reinterpret_cast<std::uintptr_t>(g_provincesStart);
             }
