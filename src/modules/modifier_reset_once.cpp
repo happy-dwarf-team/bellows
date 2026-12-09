@@ -280,4 +280,15 @@ bool SwitchModifierResetOnce(anvil::Host& host, bool on) {
     return true;
 }
 
+// The same for the first reset alone: with it off, every first reset is the game's and the second ones stay left out.
+bool SwitchModifierResetFresh(anvil::Host& host, bool on) {
+    if (!on) {
+        g_firstDestroySite.remove();
+        return true;
+    }
+    host.redirect(g_firstDestroySite, sym::modifier_first_reset_destroy_call, &FirstDestroyDetour);
+    g_firstDestroy = g_firstDestroySite.next_pointer();
+    return true;
+}
+
 }  // namespace sb

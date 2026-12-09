@@ -33,12 +33,14 @@ struct Target {
     const char* name;
     bool (*set)(anvil::Host&, bool on);
     const char* conflicts[3];  // modules whose changes share this module's functions
+    const char* part_of = nullptr;  // the module, when the name is of a part of it that switches alone
 };
 
 constexpr Target kTargets[] = {
     {"none", &SwitchNone, {}},
     {"ets_lookup", &sb::SwitchEtsLookup, {}},
     {"modifier_reset_once", &sb::SwitchModifierResetOnce, {"modifier_reset_in_place"}},
+    {"modifier_reset_fresh", &sb::SwitchModifierResetFresh, {"modifier_reset_in_place"}, "modifier_reset_once"},
     {"parfor_pool", &sb::SwitchParforPool, {"parfor_tasks", "parfor_probe"}},
 };
 
@@ -116,12 +118,13 @@ void InstallLabAb(anvil::Host& diagnostics, const std::function<LabAbModule(cons
         if (spec.module == t.name) g_target = &t;
     }
     if (g_target == nullptr) {
-        Log(ANVIL_LOG_WARNING, "lab_ab: %s cannot be switched in a running game (none, ets_lookup, modifier_reset_once, parfor_pool can); "
+        Log(ANVIL_LOG_WARNING, "lab_ab: %s cannot be switched in a running game "
+            "(none, ets_lookup, modifier_reset_once, parfor_pool, modifier_reset_fresh can); "
             "no switch", spec.module.c_str());
         return;
     }
     if (g_target->set != &SwitchNone) {
-        const LabAbModule m = find(g_target->name);
+        const LabAbModule m = find(g_target->part_of != nullptr ? g_target->part_of : g_target->name);
         if (!m.active || m.mode != Mode::On || !m.handle) {
             Log(ANVIL_LOG_WARNING, "lab_ab: %s is not on (or runs its check); no switch", g_target->name);
             g_target = nullptr;
