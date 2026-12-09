@@ -735,21 +735,43 @@ the source is recorded in the destination's vector at `+0x38`. The monthly
 unit update adds each country's dense list (about 700 entries) to every unit's
 sparse list, about 44,000 compared entries a call, 4,850 calls a month.
 
-The hook takes the calls whose scans would compare at least 4,096 entries
-(counting the entries appended during the call) and merges with an index of
-the destination's ids (a stamped array per thread), then records the source the
-way the game does. The result is the same entries in the same order with the
-same values, count and capacity; the buffer grows at the same points with the
-game's operator new and the list's own release call. Calls outside what the
-index covers (ids outside `0..65535`, a dense list with a dynamic id in a static
-slot, the source being the destination, a null list) and small calls go to the
-game's function. A null list is the caller's fault and faults in the game's
-function too, so the crash report names the game's code, not Bellows. `modifier_merge_core.hpp` has the game's loop written out
-(`MergeReference`); the test compares it with `MergeFast` on 4,000 random
-merges of every shape. `"verify"` runs the game's merge and compares a copy
-merged by `MergeFast`; `"on"` does that for every 1,024th call and goes back to
-the game's function for good after a mismatch. Counters and the time of both
-paths: `modifier_merge.tsv` every 5 s.
+`0x8EA730`, its twin, subtracts one list from another with the same loop: the
+value read from the source is negated (a 32-bit negation, so `INT_MIN` stays
+`INT_MIN`) before it is added in place or appended. Its direct callers are the
+AI's great-project choice (`0x11D140`) and a building tooltip (`0x9F0140`).
+
+The module hooks both. A call whose scans would compare at least 4,096 entries
+(counting the entries appended during the call) merges with an index of the
+destination's ids (a stamped array per thread); every other call, and a large
+one the index does not cover (ids outside `0..65535`, a dense list with a
+dynamic id in a static slot), runs `MergeScan`: the game's loop with its
+first-match scan eight entries per SSE2 step, started at slot `0x286` of a
+dense destination whose static slots hold no dynamic id (checked once, and only
+for a call that scans more than once). Both then record the source the way the
+game does. The result is the same entries in the same order with the same
+values, count and capacity; the buffer grows at the same points with the game's
+operator new and the list's own release call. A null list, a null source
+buffer, a negative source id (into a dense list the game writes before the
+buffer), a dense destination whose buffer is shorter than the static slots and
+the source being the destination go to the game's function. A null list is the
+caller's fault and faults in the game's function too, so the crash report names
+the game's code, not Bellows. `modifier_merge_core.hpp` has the game's loop
+written out (`MergeReference`, with `kSub` for the subtraction); the test
+compares it with `MergeFast` on 4,000 random merges of every shape, with
+`MergeScan` on 20,000 small ones (adding and subtracting), and the subtracting
+`MergeFast` and `MergeDense` on 3,000 more. `"verify"` runs the game's function
+and compares a copy merged by the module; `"on"` does that for every 1,024th
+call of a thread and goes back to the game's functions for good after a
+mismatch.
+
+Until this change the hook left every call under 4,096 compared entries to the
+game: in the lab's counters that was 99% of the calls (about 16.7 million of
+16.8 million in a 60-day M&T series, 4.4 of 4.5 million on the base game),
+each of which paid the hook's own pass over the source and two shared counter
+increments before the game's loop ran. The per-call counters are now per thread
+and flushed every 4,096 calls. Counters, the time of the index path and a
+sampled time of the small path (every 1,024th call of a thread, against the
+game's time on the checked calls): `modifier_merge.tsv` every 5 s.
 
 Lab (normal Process Lasso rule; lab `docs/simulation-profile.md`, "Tick
 miesięczny"): Russia 1719 to 1730, 822,919 merges compared in `"verify"`, 0

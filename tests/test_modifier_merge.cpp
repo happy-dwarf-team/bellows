@@ -203,6 +203,92 @@ int main() {
         assert(sb::FirstSlot(e, 5, 7) == -1);
         assert(sb::FirstSlot(e, 4, 900) == 1 && sb::FirstSlot(e, 1, 900) == -1);
     }
-    std::printf("modifier_merge ok (%d random merges compared, %d dense)\n", compared, dense);
+    // 0x8EA730: the value is negated before the add or the append, with 32-bit wrapping (INT_MIN stays INT_MIN).
+    {
+        sb::VectorModList d;
+        const std::int32_t e[] = {700, 5, 701, INT32_MIN, 700, -2};
+        sb::MergeReference<true>(d, {false, e, 3});
+        assert(d.n == 2 && d.data[0] == 700 && d.data[1] == -3 && d.data[2] == 701 && d.data[3] == INT32_MIN);
+        sb::VectorModList dense = RandomDest(true);
+        const std::int32_t before = dense.data[2 * 9 + 1];
+        const std::int32_t one[] = {9, 4};
+        sb::MergeReference<true>(dense, {false, one, 1});
+        assert(dense.data[2 * 9] == 9 && dense.data[2 * 9 + 1] == before - 4);
+    }
+    // MergeFast and MergeDense subtracting, against MergeReference<true>.
+    int subtracted = 0;
+    for (int round = 0; round < 3000; ++round) {
+        const bool destDense = Rand(0, 1) == 1;
+        const bool srcDense = Rand(0, 1) == 1;
+        const int count = srcDense ? sb::kModStaticEnd + Rand(1, 60) : Rand(1, 120);
+        std::vector<std::int32_t> entries = RandomSource(srcDense, count);
+        if (Rand(0, 9) == 0) entries[2 * Rand(0, count - 1) + 1] = INT32_MIN;
+        const sb::ModSource src{srcDense, entries.data(), count};
+        sb::VectorModList ref = RandomDest(destDense);
+        sb::VectorModList fast = ref;
+        sb::MergeReference<true>(ref, src);
+        if (srcDense && destDense && sb::MergeDenseApplies(fast, src)) {
+            sb::MergeDense<true>(fast, src);
+        } else if (sb::MergeFastApplies(fast, src)) {
+            sb::MergeFast<true>(fast, src, index);
+        } else {
+            continue;
+        }
+        assert(Same(ref, fast));
+        ++subtracted;
+    }
+    assert(subtracted > 2000);
+    // MergeScan (the small calls) against MergeReference, adding and subtracting: sparse and dense lists of every
+    // size, short dense destinations (appends land in static slots), dynamic ids in static slots, ids past the
+    // index's range, repeated ids, full buffers, wrapping values.
+    int scanned = 0;
+    for (int round = 0; round < 20000; ++round) {
+        const bool sub = Rand(0, 1) == 1;
+        const bool destDense = Rand(0, 1) == 1;
+        const bool srcDense = Rand(0, 3) == 0;
+        const int count = srcDense ? sb::kModStaticEnd + Rand(0, 20) : Rand(0, Rand(0, 1) ? 8 : 60);
+        std::vector<std::int32_t> entries = RandomSource(srcDense, count);
+        for (int i = 0; i < count; ++i) {
+            if (Rand(0, 30) == 0) entries[2 * i] = sb::kModMaxId + Rand(0, 5);
+            if (Rand(0, 40) == 0) entries[2 * i + 1] = Rand(0, 1) ? INT32_MIN : 0x7FFFFFFF;
+        }
+        const sb::ModSource src{srcDense, entries.data(), count};
+        sb::VectorModList ref = RandomDest(destDense);
+        if (destDense && Rand(0, 4) == 0) ref.data[2 * Rand(0, sb::kModStaticEnd - 1)] = Rand(sb::kModStaticEnd + 1, sb::kModStaticEnd + 60);
+        if (destDense && Rand(0, 5) == 0) ref.n = Rand(0, sb::kModStaticEnd);
+        if (Rand(0, 3) == 0) ref.data.resize(2 * static_cast<std::size_t>(ref.n));  // full: the next append grows
+        if (destDense && ref.capacity() < sb::kModStaticEnd) ref.data.resize(2 * static_cast<std::size_t>(sb::kModStaticEnd), 0);
+        sb::VectorModList fast = ref;
+        const sb::ModSurvey survey = sb::Survey(fast, src);
+        assert(!survey.negative);
+        assert(sb::SurveyWork(fast, survey) == sb::ScanWork(fast, src));
+        if (sub) {
+            sb::MergeReference<true>(ref, src);
+            sb::MergeScan<true>(fast, src, survey.scanned);
+        } else {
+            sb::MergeReference(ref, src);
+            sb::MergeScan(fast, src, survey.scanned);
+        }
+        assert(Same(ref, fast));
+        ++scanned;
+    }
+    // A dense destination whose static slots are clean: the scans start at 0x286 and still find the dynamic ids.
+    {
+        sb::VectorModList d = RandomDest(true);
+        for (int j = 0; j < sb::kModStaticEnd; ++j) d.data[2 * j] = j;
+        d.data.resize(2 * static_cast<std::size_t>(d.n));
+        const std::int32_t e[] = {900, 1, 3, 2, 901, 3, 900, 4};
+        const sb::ModSource src{false, e, 4};
+        sb::VectorModList ref = d;
+        sb::MergeReference(ref, src);
+        const sb::ModSurvey survey = sb::Survey(d, src);
+        assert(survey.scanned == 3 && !survey.negative);
+        sb::MergeScan(d, src, survey.scanned);
+        assert(Same(ref, d));
+        const std::int32_t negative[] = {5, 1, -1, 1};
+        assert(sb::Survey(d, {false, negative, 2}).negative);
+    }
+    std::printf("modifier_merge ok (%d random merges compared, %d dense, %d subtracted, %d small)\n", compared, dense,
+                subtracted, scanned);
     return 0;
 }

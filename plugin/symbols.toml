@@ -1186,6 +1186,16 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x8EA420 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x8E9650 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x8E9650 }
 
+[symbol.modifier_subtract]
+sha256 = "0015E6F8788EF2DD4F3293B7123672DA6556E7BE07649BC97BD4AE772303B07F"
+size = 136
+memory = "code"
+signature = "void* (void* dest, void* src)"
+note = "subtracts the (id, value) entries of one modifier list from another: the loop of modifier_merge with the source's value negated; the bytes run through the negation"
+build."eu4-1.37.5-steam-win64" = { rva = 0x8EA730 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x8E9960 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x8E9960 }
+
 [symbol.modifier_value]
 memory = "code"
 signature = "int32_t* (const void* list, int32_t* out, int32_t id)"
