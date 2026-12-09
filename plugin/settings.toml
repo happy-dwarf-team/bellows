@@ -717,6 +717,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.transfer_read_check]
+type = "bool"
+default = false
+label = "Check: Transfer chunk read"
+description = "Checks every step for a NUL that would make the game's copy shorter, and counts them. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.save_compress_check]
 type = "bool"
 default = false

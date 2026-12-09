@@ -43,6 +43,7 @@ code only.
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
 | `save_wake` | Saving and loading, off by default, on in the M&T 3.0 profile: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | monthly autosave stop: M&T 3.0 1,642 → 1,600 ms, base game 625 → 593 ms (series, PR #370) |
+| `transfer_read` | Loading in multiplayer, prototype, off by default: a joining player's read of each received save chunk joins the chunk's text without copying everything read so far at every 510-character token (§6a) | not measured in a game; missing before a profile: a live join (§6a) |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
@@ -2921,6 +2922,43 @@ Default does not take it: the stop was faster on all three of its saves, and the
 Ante Bellum, but on Anbennar the whole tick stayed inconclusive (n=11/10: −0.24..+2.83 %; a third series alone,
 n=5/4: −3.32..+2.29 %). M&T 3.0 passed all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick
 −1.80..+1.35 %).
+
+### transfer_read (loading in multiplayer, prototype)
+
+Off by default. A player who joins a multiplayer game receives the host's save in chunks (about a hundredth of the
+compressed save each). The receiver reads each chunk's payload, a long text value, with `0x170B150`,
+which takes it from the token reader in pieces of at most 510 characters and joins them: each step builds a new
+string of the text so far (`0x95110`, up to its first NUL), appends the piece (`0x932F0`), frees the old string and
+keeps the new one. Every step copies everything read so far, so a value of n characters costs about n² / 1020 copied
+bytes, plus as many bytes of `strlen`: about 14 MB for a chunk of 120 KB of text, about 1.4 GB over the 100 chunks of a save that
+compresses to 9 MB, and over 20 GB for one that compresses to 37 MB.
+
+The module replaces the 64 bytes at `0x170B456` (the copy into the new string, through the call of assign) with a
+callback that moves the old string's 32 bytes into the new one and leaves the old one empty and inline
+(`transfer_read_core.hpp`). The game's own append then grows one buffer geometrically, its free of the old string
+frees nothing (capacity 15), and its move of the new string back is unchanged. The function's frame is fixed
+(`rbp = rsp + 0x100`); the symbol of the whole function proves it and the offsets the callback writes. The two are
+the same: the game's copy stops at the first NUL, and no piece holds one, because the token reader (`0x170B790`)
+copies each token up to its first NUL. `"verify"` ends every moved text at its first NUL as the game's copy would
+and counts the texts that had one; `"on"` does that for every 256th step, and for every step after a difference.
+`transfer_read.tsv` counts the steps, the checked steps, the texts cut at a NUL and the bytes the game would have
+copied, and the steps per caller of `0x170B150` (the return address above its pinned frame, as an offset from
+the image base).
+
+The function has two direct callers in eu4.exe, both multiplayer receive paths: the session's sync request
+handler (the call at `0x14CB49C`, the blob of token 0x2B3; it returns to `0x14CB4A1`) and a tail jump at
+`0x1527F8B` from `0x1527F20`, the read of a received chunk message, which fills a new blob at `+0x50` and reads
+into it (that path returns to the caller of `0x1527F20`). No single-player path calls it directly.
+
+What is sent does not change: the module runs only in the receiver's read, so a host or client without Bellows sees
+the same messages. The test (`test_transfer_read`) runs the game's step and the module's on real strings with
+eu4.exe's layout over random runs of pieces (the same text at every step, one buffer for the whole value), shows
+that a piece with a NUL is cut the same way with the check, and times both on values of 16 KB to 1 MB.
+
+Missing before a profile: a live join. First the joining client with `transfer_read_check` (expected: steps above
+0, with the caller each came from, no text cut at a NUL, every-step checking never switched on, and no
+out-of-sync after the join, under `-hardoos` for a public result); then the target, the join time from the first
+chunk to the ready state, with the module and without it, interleaved, on the same save and link.
 
 ### verifypath_session (loading)
 

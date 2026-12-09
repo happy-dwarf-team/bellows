@@ -2,6 +2,7 @@
 // came between the read and the wait, and is skipped while a join runs.
 #include "../src/modules/save_wake_core.hpp"
 
+#include <atomic>
 #include <cassert>
 #include <cstdio>
 #include <thread>
@@ -35,10 +36,15 @@ int main() {
         const LONG seen = gate.Generation();
         double woke = 0;
         sw::WaitEnd end = sw::WaitEnd::Skipped;
+        std::atomic<bool> started{false};
         std::thread helper([&] {
+            started.store(true);
             end = gate.Wait(seen, 5000);
             woke = NowMs();
         });
+        // A join that begins before the helper reaches Wait is skipped, as in the game (the last block); wait until
+        // the helper runs, so a loaded machine (parallel ctest) cannot start the thread after the join.
+        while (!started.load()) Sleep(1);
         Sleep(10);
         const double joined = NowMs();
         gate.BeginJoin();

@@ -214,7 +214,8 @@ int main() {
                                           "variable_op",
                                           "same_federation", "building_modifier_share",
                                           "main_affinity", "cannon_merge",
-                                          "unit_name_index", "rebel_pick_memo", "threat_table"};
+                                          "unit_name_index", "rebel_pick_memo", "transfer_read",
+                                          "threat_table"};
     assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 

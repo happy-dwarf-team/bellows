@@ -101,6 +101,8 @@ bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by defaul
 bool InstallSaveChecksum(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveInflate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveWake(anvil::Host& host, Mode mode);  // off by default, in the Default and M&T 3.0 profiles
+bool InstallTransferRead(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportTransferRead();  // at exit: transfer_read.tsv once more
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallThreatTable(anvil::Host& host, Mode mode);  // prototype, off by default
