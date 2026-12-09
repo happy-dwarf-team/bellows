@@ -44,6 +44,7 @@ void SetModifierLookup(bool on);  // modifier_value_scan: whether InstallModifie
 bool InstallModifierLookup(anvil::Host& host, Mode mode);  // by InstallModifierMerge
 bool InstallPortTable(anvil::Host& host, Mode mode);
 bool InstallTradeDownstream(anvil::Host& host, Mode mode);  // by InstallPortTable
+void SetBorderScan(bool on);   // border_distance_scan: whether it also installs the daily calls' scan
 void SetBorderPairs(bool on);  // border_distance_pairs: whether InstallPortTable also installs the border pass
 bool InstallBorderPairs(anvil::Host& host, Mode mode);  // by InstallPortTable
 void ReportBorderPairs();
@@ -54,6 +55,11 @@ bool InstallRoughTravel(anvil::Host& host, Mode mode);  // from InstallArmySearc
 bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
+// The game's bucket walk of a string-keyed map (0x1FD1A0): out[1] = the node with the name or null.
+using FindFn = void** (*)(void* map, void** out, const void* name, std::uint64_t hash);
+extern FindFn g_variableIndexFind;  // variable_index's lookup while it is on, for variable_read; else null
+bool InstallVariableIndex(anvil::Host& host, Mode mode);  // prototype, off by default
+void NoteVariableIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
