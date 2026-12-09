@@ -55,6 +55,7 @@ bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by de
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallMainAffinity(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
 bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
@@ -74,11 +75,14 @@ bool InstallVariableOp(anvil::Host& host, Mode mode);  // prototype, off by defa
 void ReportVariableOp();  // at exit: variable_op.tsv once more
 bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportSameFederation();  // at exit: same_federation.tsv once more
+bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
+void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallModifierResetInPlace(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallGovnameSelect(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallTriggerSwitchCache(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -89,9 +93,11 @@ void SetProvinceFlagTest(bool on);  // province_flag_test: whether InstallProvin
 bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveChecksum(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveInflate(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallSaveWake(anvil::Host& host, Mode mode);  // off by default, in the Default and M&T 3.0 profiles
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
+void SetVariableWriteThreads(bool on);  // the value variable_write_threads, before InstallVariableWrite
 void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: the indexes are rebuilt
 bool InstallPopsPacing(anvil::Host& host, Mode mode);
 void NotePopsSession(bool multiplayer) noexcept;  // from anvil-game's session event
@@ -198,6 +204,7 @@ void ReportNeverThrottle();
 void ReportProvinceViewLeak();
 void ReportSaveCompress();
 void ReportTransferSkip();
+void ReportSaveWake();
 void ReportHistoryAdd();
 void ReportFixedRead();
 void ReportFramePacing();

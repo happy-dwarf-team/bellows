@@ -338,6 +338,10 @@ runs are off / on.
 | `parfor_pool` | 364 days from the 1444 start at speed 5, days/s | Anbennar 1444, Default's modules against Default's plus the module (one loop in 64 checked, 0 differences), interleaved B X X B B X X B; the lab's series rule: faster (at least +8.7 %) | 7.318 days/s | **8.305 days/s** | 4 / 4 | 4 Dec 2026 | [design](design.md#parfor_pool-simulation-prototype) |
 | `parfor_pool` | 60 days from the save, serial AI with a fixed `-seed`, `tick_profile` on: the work outside the AI / the whole tick / the tick's work | Base game, 1470 save, Default's modules (Bellows 1ca21d9) against Default's plus the module, interleaved; the lab's series rule: faster on all three (at most −1.53 % / −1.68 % / −1.51 %); the same random-draw count in every run | 2,043 / 3,686 / 3,334 ms | **1,932 / 3,523 / 3,196 ms** | 6 / 6 | 5 Dec 2026 | [design](design.md#parfor_pool-simulation-prototype) |
 | `parfor_pool` | As above | Ante Bellum, 1597 save, as above: faster on all three (at most −6.81 % / −1.49 % / −0.99 %) | 2,422 / 4,553 / 4,020 ms | **2,181 / 4,344 / 3,848 ms** | 4 / 4 | 5 Dec 2026 | [design](design.md#parfor_pool-simulation-prototype) |
+| `modifier_reset_in_place` | 120 days from 1 January 1512 at speed 5, `tick_profile` on: the ticks of the days entered on a 1st / the tick's work | Meiou and Taxes 3.0 save of 1512, main thread on CPU 4, the `mt3` profile's other modules in both arms, interleaved; 42,609 resets in place per run, every 64th compared, 0 differences; the lab's series rule: faster on both (at most −1.87 % / −1.29 %) | 2,273 / 12,400 ms | **2,192 / 11,916 ms** | 5 / 5 | 6 Dec 2026 | [design](design.md#modifier_reset_in_place-simulation-prototype) |
+| `modifier_reset_in_place` | 120 days from the save, `tick_profile` on: the serial monthly country update between frames (segments to `0x75DD6F`) / the tick's work | Base game, 1620 save, Default's modules against Default's plus the module, interleaved, 0 differences, the same random-draw count in every run: faster (at most −0.13 %) / not slower (at most +1.73 %) | 567.5 / 6,742 ms | **543.1** / 6,545 ms | 8 / 8 | 6 Dec 2026 | [design](design.md#modifier_reset_in_place-simulation-prototype) |
+| `modifier_reset_in_place` | As above | Ante Bellum, 1597 save, as above: faster (at most −1.26 %) / not slower (at most +0.62 %) | 897.2 / 8,445 ms | **843.2** / 8,103 ms | 4 / 4 | 6 Dec 2026 | [design](design.md#modifier_reset_in_place-simulation-prototype) |
+| `modifier_reset_in_place` | As above | Anbennar, 1623 save, as above: faster (at most −0.66 %) / inconclusive (−1.40..+2.39 %) after the one top-up, so the module stays out of Default | 1,015.7 / 14,040 ms | **992.8** / 14,186 ms | 8 / 8 | 7 Dec 2026 | [design](design.md#modifier_reset_in_place-simulation-prototype) |
 
 The rows of 5 December 2026 put these modules in the profiles: `timed_modifier_skip`, `trade_power_skip`, `ets_lookup`,
 `month_loops`, `is_number`, `country_flag_scan` and `never_throttle` in Default and `mt3`, `trigger_switch_cache` and `province_modifier_heap` in `mt3`,
@@ -374,6 +378,21 @@ interleaved, the mean of each game's two autosaves; the lab's series rule: faste
 | --- | ---: | ---: | --- | --- |
 | Off | 4 | 4.666 s | 4.587–4.792 s | 2,445–2,535 ms |
 | On | 4 | **2.833 s** | 2.818–2.920 s | 662–698 ms, 7 threads |
+
+`variable_write_threads` in the `mt3` profile, 6 December 2026: the Meiou and Taxes 3.0 save of
+1 January 1512 (observer) with `compress_autosave = yes` and a monthly autosave, speed 5 to 3 July 1512
+(six autosaves a game), the process on processors 1–7, main thread on CPU 4, six workers, the `mt3`
+profile in both arms; one game per run, three interleaved batches (B T T B B T T B, its mirror, then
+B T T B B T T B T B B T T B B T), one T run out for a day missed in the date poll; per run the median of
+its six autosaves; the lab's series rule (90 % bootstrap, 2 % tolerance). Check mode first: 36,684
+blocks compared with the game's `0xD7C500`, 0 mismatches, 29,960 of them built by the workers
+([design](design.md#variable_write-saving-prototype)):
+
+| Metric | Off (n = 16) | On (n = 15) | Verdict |
+| --- | ---: | ---: | --- |
+| Autosave (life of `autosave.tmp`) | 2.730 s | **1.979 s** | faster, by at least 26.8 % |
+| Normal days' ticks (not on a 1st, no save) | 17.99 s | 17.98 s | not slower, at most +1.31 % |
+| Days/s over the stretch | 4.494 | **5.059** | faster, by at least 11.7 % |
 
 `transfer_skip`, 4 November 2026: Anvil 1.9.0, Tongs 0.26.0, the process on processors 1–7, a warm
 start per run, "Continue" clicked through Tongs; the time from the click to the game ready. Five
