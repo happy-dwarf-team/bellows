@@ -627,6 +627,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.rebel_pick_memo_check]
+type = "bool"
+default = false
+label = "Check: Rebel type memo"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.ets_lookup_check]
 type = "bool"
 default = false
