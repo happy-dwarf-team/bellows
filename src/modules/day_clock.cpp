@@ -61,7 +61,9 @@ bool InstallDayClock(anvil::Host& host, void (*on_day_start)(int kind, std::int6
         g_installed = true;
     }
     // Installed while the game has not started yet (load()), so the list is complete before the first day.
-    if (on_day_start != nullptr && g_callbackCount < kCallbacks) g_callbacks[g_callbackCount++] = on_day_start;
+    if (on_day_start == nullptr) return true;
+    if (g_callbackCount >= kCallbacks) return false;  // the list is full: this callback would never run
+    g_callbacks[g_callbackCount++] = on_day_start;
     return true;
 }
 

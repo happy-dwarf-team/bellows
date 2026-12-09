@@ -232,6 +232,21 @@ records:
   module also runs the game's own code, counts differences and gets slower.
   `"verify"` in the design notes and the measurement record means this check.
 
+One lab tool has no setting, since the settings are at Anvil's limit: the
+in-process A/B switch (`src/modules/lab_ab.cpp`), an experiment. With
+Diagnostics on and `BELLOWS_LAB_AB=<module>:<block days>:<phase>` in the game's
+environment, it switches one module off and on again by blocks of game days at
+the start of a day, so one game process measures both arms; phase 0 starts with
+the module on, phase 1 with it off, and a batch alternates the phase between
+processes. Only `none` (switches nothing, for an A/A), `ets_lookup` and
+`parfor_pool` (which forgets its measured costs at each switch) can be switched;
+any other name, a module that is off or runs its check, or `parfor_pool` with
+`parfor_tasks` or `parfor_probe` on is refused with a warning. `lab_ab.tsv`
+lists the first day and every switch day (the arm from that day on, the time the
+change took); a switch day belongs to neither arm. No result of this design
+counts for a profile entry: those keep the interleaved runs of separate
+processes above.
+
 ## Game addresses
 
 Every address, expected code, pointer target and export the modules use is
