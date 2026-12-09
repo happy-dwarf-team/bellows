@@ -2783,8 +2783,8 @@ province does not end it.
 
 **Checks.** `"verify"` runs the game's function for every answer and compares: for `0x10D600` and `0x971B60` all 18
 outputs before and after. `"on"` does so for every 1024th answer of a thread and goes back to the game's functions
-for good after a difference. `stage_units.tsv` every 5 s: stages, looks taken and their time, units, calls and
-answers per function, checks and differences; `stage_units_diffs.tsv` the first 200 differences.
+for good after a difference. `stage_units.tsv` every 5 s: stages, looks taken and their time, units, calls,
+answers and checks per function, differences; `stage_units_diffs.tsv` the first 200 differences.
 
 Off in every profile until it has the runs CONTRIBUTING.md asks for.
 
