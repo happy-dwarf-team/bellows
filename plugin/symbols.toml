@@ -6108,3 +6108,120 @@ size = 37
 rva = 0x5C3EF0
 sha256 = "E3F0EA78A9D29E47F2A07C3FD0EA5381189CE4BB6D90D017FD5024F9BD90A226"
 size = 37
+
+# --- unit_name_index (prototype, off by default) ---------------------------------------
+
+[symbol.unit_name_generate]
+memory = "code"
+signature = "void* (void* country, void* result, bool navy, const void* province)"
+note = "makes the name of a new army (navy false) or navy unit of a country into result: a name of its list, else a numbered name; hooked (its prologue here)"
+
+[symbol.unit_name_generate.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CE9D0
+sha256 = "B08D3AAD6CC99F8AE195C5CDA48C8D8026761DA7E318783564A5D513F58BAB8D"
+size = 37
+
+[symbol.unit_name_generate.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CE980
+sha256 = "B08D3AAD6CC99F8AE195C5CDA48C8D8026761DA7E318783564A5D513F58BAB8D"
+size = 37
+
+[symbol.unit_name_generate.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CE980
+sha256 = "B08D3AAD6CC99F8AE195C5CDA48C8D8026761DA7E318783564A5D513F58BAB8D"
+size = 37
+
+[symbol.unit_name_walk1]
+memory = "code"
+note = "0x2CE9D0: the walk over the country unit list (+0xD18; node +0x0 unit, +0x10 next) comparing each unit name (virtual +0x40) with the list-name candidate at [rbp-0x71]; found ends at the block end. Replaced"
+
+[symbol.unit_name_walk1.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CEB63
+sha256 = "9FF020CE98A982979331E2D08C4E7065C301939063C41334A5B8D3AF0E63C5BF"
+size = 79
+
+[symbol.unit_name_walk1.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CEB13
+sha256 = "99DD2858C8D4D6852D813882CB746B14891B16C9D765EA034697014AE9C8012D"
+size = 79
+
+[symbol.unit_name_walk1.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CEB13
+sha256 = "99DD2858C8D4D6852D813882CB746B14891B16C9D765EA034697014AE9C8012D"
+size = 79
+
+[symbol.unit_name_walk1_none]
+memory = "code"
+note = "0x2CE9D0: no unit has the list-name candidate: it becomes the result (mov rax,[rbp+0x6f])"
+
+[symbol.unit_name_walk1_none.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CEBBF
+sha256 = "5E1E84E88F10142B15CBA959B497E3225B4074AE2DFA3E831DF82BE5560E2993"
+size = 4
+
+[symbol.unit_name_walk1_none.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CEB6F
+sha256 = "5E1E84E88F10142B15CBA959B497E3225B4074AE2DFA3E831DF82BE5560E2993"
+size = 4
+
+[symbol.unit_name_walk1_none.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CEB6F
+sha256 = "5E1E84E88F10142B15CBA959B497E3225B4074AE2DFA3E831DF82BE5560E2993"
+size = 4
+
+[symbol.unit_name_walk2]
+memory = "code"
+note = "0x2CE9D0: the same walk for a numbered candidate at [rbp-0x71], loading r13 = [rbp-0x39], rsi = [rbp-0x51] first and r14 = [rbp-0x71], r15 = [rbp-0x59], rdi = [rbp-0x61] in every step; not found ends at the block end. Replaced"
+
+[symbol.unit_name_walk2.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CED71
+sha256 = "E654B5FA28E1CBC375F678C6B29450D526E0BF5FD68807ED10BFAE052BBAF1E8"
+size = 100
+
+[symbol.unit_name_walk2.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CED21
+sha256 = "69806484FA8973164DBC833CFE52D7F81178B6F235C643E1285FD026016ADE07"
+size = 100
+
+[symbol.unit_name_walk2.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CED21
+sha256 = "69806484FA8973164DBC833CFE52D7F81178B6F235C643E1285FD026016ADE07"
+size = 100
+
+[symbol.unit_name_walk2_found]
+memory = "code"
+note = "0x2CE9D0: a unit has the numbered candidate: on to the next ordinal (lea rdx,[rbp-0x51])"
+
+[symbol.unit_name_walk2_found.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CEE87
+sha256 = "ED038CCAB6A1832231FC93D87AF7BC6BBEFECD3AD290B61C5235826FE4DF56E9"
+size = 4
+
+[symbol.unit_name_walk2_found.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CEE37
+sha256 = "ED038CCAB6A1832231FC93D87AF7BC6BBEFECD3AD290B61C5235826FE4DF56E9"
+size = 4
+
+[symbol.unit_name_walk2_found.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CEE37
+sha256 = "ED038CCAB6A1832231FC93D87AF7BC6BBEFECD3AD290B61C5235826FE4DF56E9"
+size = 4
+
+[symbol.unit_name_walk2_empty]
+memory = "code"
+note = "0x2CE9D0: the country has no unit: the numbered candidate becomes the result (mov r15,[rbp+0x6f])"
+
+[symbol.unit_name_walk2_empty.build."eu4-1.37.5-steam-win64"]
+rva = 0x2CEDDB
+sha256 = "5D434CDE1A4BB15930F22131EB496A6269A9921070607DC8695112BBC936CBA9"
+size = 4
+
+[symbol.unit_name_walk2_empty.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2CED8B
+sha256 = "5D434CDE1A4BB15930F22131EB496A6269A9921070607DC8695112BBC936CBA9"
+size = 4
+
+[symbol.unit_name_walk2_empty.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2CED8B
+sha256 = "5D434CDE1A4BB15930F22131EB496A6269A9921070607DC8695112BBC936CBA9"
+size = 4
