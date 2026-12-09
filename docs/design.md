@@ -1937,9 +1937,9 @@ and pooled, items, chunks, chunks run by workers, ns per item) every 5 s.
 
 ### favors_scan (simulation, prototype)
 
-Off by default; on in the Default profile since the lab's series of 5–6 December 2026: the monthly loop's own time
-on the main thread faster on Anbennar 1444, the tick's work not slower ([measurements](measurements.md)). Not in
-`mt3`: no series ran there.
+Off by default; on in the Default profile: the lab's series of 5–6 December 2026 show the monthly loop's own time on
+the main thread faster on Anbennar 1444, Ante Bellum 1444 and base 1470, and its guard of 9 December 2026 the tick's
+work not slower on the same three saves ([measurements](measurements.md)). Not in `mt3`: no series ran there.
 
 Once a month the game runs `0x2F99E0` for every country in a
 parallel loop (`0x77EE90`, called only by the monthly update `0x75D690`; its
