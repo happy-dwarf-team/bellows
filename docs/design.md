@@ -42,12 +42,14 @@ code only.
 | `never_throttle` | Simulation, off by default, on in the Default and M&T 3.0 profiles: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
+| `save_wake` | Saving and loading, off by default, on in the M&T 3.0 profile: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | monthly autosave stop: M&T 3.0 1,642 → 1,600 ms, base game 625 → 593 ms (series, PR #370) |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `month_loops` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
+| `modifier_reset_in_place` | Simulation, prototype, off by default, on in the M&T 3.0 profile: resets a country's modifier object in place, keeping its heap blocks, instead of freeing it and building it again (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
 | `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
@@ -56,9 +58,11 @@ code only.
 | `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default, on in the Default profile: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
+| `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | measured once, exploratory: main-thread work 20.9 s → 12.0 s on 8 + 16 cores with the whole mask; in no profile (§ main_affinity says what is missing) |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
+| `cannon_merge` | Simulation, off by default, proposed for the Default profile: a fleet's cannon count (`0xD54600`, the monthly ranking's diplomatic score) adds only the 8 country modifier ids the ship's cannon read uses, not the whole country list (§6a) | measurements in the PR |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 
@@ -1288,6 +1292,53 @@ the game's reset; `on` compares every 64th and runs the game's reset for good af
 25,000 instructions and two dozen heap calls each: well under 0.1 % of a year. It is in Bellows because the work
 is redundant, not for its share; the redirects cost a few ns per recalculation.
 
+### modifier_reset_in_place (simulation, prototype)
+
+**What the game does.** Each reset of the modifier object (above: `0x327F8A`/`0x327F96` in `0x327DC0`, and
+`0x93D150`/`0x93D15B` in `0x93D130`) frees every heap block of the object with the destructor `0x93AE10` and
+allocates them again with the constructor `0x939EF0`. On mods whose events add and remove country modifiers in
+bulk every month, each of those changes runs a full recalculation, and in a profile of an M&T 3.0 monthly tick
+the destructor and constructor took about a quarter of the time inside `0x327DC0`.
+
+**Layout.** Apart from five fields of its own (a state word at `+0x0`, a list of pointers at `+0x6440`, a byte at
+`+0x6458`, a 4-byte value at `+0x645C`, the parent at `+0x6DF0`), the object is 70 modifier sub-objects of 0xC0
+bytes and 39 of 0x178 bytes (the same 0xC0 bytes followed by descriptive fields:
+`src/modules/modifier_reset_in_place_core.hpp` lists them). The constructor leaves each sub-object empty with its
+three flags clear, gives the 0x178-byte ones fixed names or none, and at the end sets the first flag of the
+sub-object at `+0x8` (the value array) and empties it with `0x8E6190`. `0x8E6190`, the sub-object's own emptying
+function, sets the entry count to 0, sizes the value array again to its 0x287 entries when the flag is set, and
+empties the list of added modifiers and the list of owned sub-modifiers (destroying those), keeping every heap block.
+
+**What a recalculation writes besides entries.** `0x8E6190` leaves names and descriptive fields as they are, and
+the recalculation table that `0x93D130` runs (`0x1CCC340`, 120 entries) writes them: it copies static modifiers,
+with their names, lists and strings, into 0x178-byte sub-objects with the static modifier's assignment `0x329EE0`
+(`0x933C30` into `+0x4268`, `0x930410` into `+0xD70`, `0x92D9F0` into `+0x62C8`, `0x933D10` into `+0x43E0` and
+`+0x4558`), and modifiers with their names into 0xC0-byte sub-objects with the modifier's assignment `0x8EA2D0`
+(`+0x2488`, `+0x26C8`, `+0x2788`, `+0x2848` and the ones after it, `+0x6460`, ...). `0x8EA2D0` assigns the name, sets
+the entry count to 0, assigns the owned list and, when the destination's first flag is set, copies the entries;
+`0x329EE0` runs it (through `0x1E5130`) and then assigns the descriptive flag, the list at `+0xC8`, the string lists
+at `+0xE0` and `+0xF8`, the strings at `+0x110`, `+0x130` and `+0x158` and the bytes at `+0x150`. Both reuse the
+destination's heap blocks.
+
+**How.** Four call redirects. At a reset's destructor call the thread remembers the object and leaves the call
+out; at the constructor call that follows, for the same object, the module writes the five own fields as the
+constructor does; clears each sub-object's flags (first, so an assignment copies no entries), assigns it back from
+the pattern (`0x329EE0` for every 0x178-byte sub-object, `0x8EA2D0` for a 0xC0-byte one whose name differs from the
+pattern's) and calls `0x8E6190` on it; and last marks and empties the value array, as the constructor ends. The
+pattern is an object the game's constructor built on that thread at its first reset, kept for the process's life
+(one per thread that resets). The check below compares the result with a built object.
+`modifier_reset_once` redirects three of the same calls; its `[[modules]]` entry comes first in `plugin.toml`, and
+Anvil chains the redirects of one call in that order (the earliest outermost), so its redirects are the outer ones:
+when it leaves the second reset out, the calls never reach this module.
+
+**Check.** After the reset in place the module builds a second object beside it with the game's constructor and
+compares the two as the game reads them: each sub-object's vtable, token, flags, name, the length and contents of
+its lists, its entries up to the count, and the descriptive fields; not heap addresses or capacities. `verify`
+does that on every reset and then runs the game's destructor and constructor on the object, so the game goes on
+with its own reset; `on` compares every 64th and runs the game's reset for good after a difference. The counters
+(resets, in place, comparisons, differences, the first difference's sub-object and field) go to
+`modifier_reset_in_place.tsv` every 5 s.
+
 ### reform_validate (simulation, prototype)
 
 **What the game does.** `0x7B2940` takes out the government reforms a country no longer qualifies for. It runs
@@ -1919,6 +1970,54 @@ and the memo; its test runs them against a model of `0xA20CA0` on random worlds 
 counted recalculations (some of them while a province's power is computed) and whose node, controller, technology
 and trade company change freely.
 
+### cannon_merge (simulation)
+
+Off by default; the PR that adds it proposes it for the Default profile; M&T 3.0 does not take it (below).
+
+**What it solves.** The monthly country ranking (`0x763470`) scores every country, and the diplomatic score
+(`0x3BC640`) counts every fleet's cannons with `0xD54600` (the AI's naval barrage test `0x4038C0` calls it too).
+For each ship `0xD54600` builds a modifier list: the drill modifier (`0xAE7230`: a list that is not dense, 8 entries
+inline), the mercenary company's and the admiral's modifiers, then all of the country's cached modifiers (the merge
+`0x8EA420` called at `0xD54700`, hundreds of entries), then the flagship's. The ship's cannon read (`0xAEBEB0`,
+called with no description) then reads eight ids of that list, `0x15B`, `0x15C`, `0x1FA`, `0x201`–`0x204` and
+`0x23F` (the dense slot, else the first entry with the id), and the list is freed before the next ship. So each
+ship's list takes every country entry, is searched for each of them and grows several times, and the read then
+scans it for the eight ids.
+
+**What the module does.** It redirects the call at `0xD54700`. It collects the country's entries with the eight ids,
+in the list's order and with the value the game's merge adds for each (a dense country list gives the value of the
+id's slot), and hands the next merge in the chain (Bellows' `modifier_merge` or the game's `0x8EA420`) a list of only
+those entries. Every operation the game's merge does on an entry with one of the ids is then the same, in the same
+order, so each id's value in the ship's list is the game's; the other entries only add ids the read never looks at
+(`cannon_merge_core.hpp`). It leaves the call to the whole merge when one of the eight ids has a value object in
+the definitions table (`+0x40` of the id's 0x60-byte entry: `0xAEBEB0` hands that object the whole list), when the
+ship's list is dense with fewer than `0x286` entries (an appended entry then lands in a static id's slot), and when
+the country list has more than 32 matching entries or none. `0xD54600` up to the read and the whole read are pinned
+by their bytes, so a build where either reads or passes anything else does not load the module.
+
+**How it is checked.** `cannon_merge_check` (and every 1024th call in `"on"`): the game's merge of the whole list
+runs on the ship's list, the module's on a copy, and the eight values the read takes are compared; the game's list
+stays, and in `"on"` a difference turns the module off. The unit test compares the eight values after the whole
+merge and after the module's on 20,000 random ship and country lists (dense and not, repeated ids, the flagship's
+merge after it), and shows the cases the module refuses.
+
+**Where a gain is expected.** Every set, growing with the number of ships and of country modifiers: late saves,
+big navies, mods with many modifiers. The ranking runs on the first of each month.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target (condition 2) | Condition 3 | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game `ladder_base_1820_1_1`, Anbennar `ladder_anb_1700_1_1`, Ante Bellum `ladder_ab_1710_1_1` | the tick of each month's first day (the day the ranking runs) in `tick_profile_days.tsv`, summed over the 62-day stretch after the first day; lower | the work bench's whole tick over the stretch, at most 2 % slower | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 `ladder_mt_1570_1_1` | the same | the same | 4 per arm |
+
+Condition 1: `cannon_merge_check` over the same stretches finds 0 differences on each save. `monthly_probe` is not
+the target: it times the modifier merges itself, the calls the module changes.
+
+M&T 3.0 does not take it: on `ladder_mt_1570_1_1` the check found 0 differences, but the target was not shown faster
+(90 % interval −2.2 % to +4.2 %). The save makes about 4,750 of the module's calls in the 62 days, a gain of about
+0.2 % of the target, too small for 4 runs per arm to show.
+
 ### same_federation (simulation, prototype)
 
 `0x373DC0` answers whether a country and the country of a tag are in the same federation. A country's federation
@@ -1973,6 +2072,72 @@ list size and the graphical fields), and leaves the fresh copy to the caller, wh
 `building_modifier_share.tsv` gets the counters every 5 s and at exit. The module and `province_modifier_heap`
 combine: the cached copies come from whatever allocator the game's own call uses at that moment, and are freed, if
 ever, through the same ownership test.
+
+### main_affinity (simulation, prototype)
+
+Off by default. At the start of its main loop (`0x14C2D00`) the game pins
+its main thread with eu4.exe's only call of `SetThreadAffinityMask`
+(`0x14C2DB4`): with `n ≥ 2` CPUs in the process mask, the
+`(n / 2 + 1)`-th of them counted from CPU 0 (a 32-bit shift, so CPU 31 and
+above get a wrong mask; no 1.37.5 player has 61 CPUs in one group). Windows
+numbers an Intel hybrid CPU's performance cores and their second threads
+first, so with the whole machine in the mask the pick lands in the middle: on
+8 performance and 16 efficiency cores (32 CPUs) it is CPU 16, the first
+efficiency core, which then runs the daily tick's serial part.
+
+The module replaces eu4.exe's import of `SetThreadAffinityMask`. The first
+call for the calling thread whose mask is the game's pick for the current
+process mask is the pin (one per process). The module lists the CPUs of the
+thread's processor group (`GetThreadGroupAffinity`) with their level-3 cache
+sizes (`GetLogicalProcessorInformationEx`, `RelationCache`, level 3) and
+efficiency classes (`GetSystemCpuSetInformation`), and narrows the mask in
+two steps:
+
+1. Largest cache. When the mask's CPUs sit behind caches of different sizes,
+   it keeps the CPUs of the largest one. That is an AMD part with one
+   stacked-cache die (96 MB on die 0, 32 MB on die 1). The cache comes first
+   because such a part may give its higher-clocked small-cache die the
+   higher efficiency class. Equal caches, and a CPU whose size is unknown
+   (low-power efficiency cores without a level-3 cache), narrow nothing.
+2. Top class. Among those CPUs it keeps the ones of the top efficiency
+   class: the performance cores of a hybrid CPU, which share one cache.
+
+When the game's CPU is one of the narrowed CPUs, or nothing was narrowed, it
+passes the game's mask unchanged, so the call is the game's; the same when a
+CPU of the mask is missing from the list. Otherwise it passes the CPU the
+game's rule picks among the narrowed CPUs. With the whole machine in the
+mask: on 8 + 16 cores the game's CPU 16 (an efficiency core) becomes CPU 8,
+as the game picks on an 8-core, 16-thread CPU; on 4 + 8 cores CPU 8 becomes
+CPU 4; on 6 + 8 cores the game's CPU 10 is already a performance thread and
+stays; on 16 stacked-cache cores (32 CPUs) CPU 16 on the smaller die becomes
+CPU 8, and on 12 cores (24 CPUs) CPU 12 becomes CPU 6. With one class and one
+cache size in the mask (every symmetric CPU, and masks of performance cores
+only, such as the lab's `1-7` and `0-15`) the call is the game's. Every other
+call goes through as it is. `"verify"` always passes the game's mask and logs
+what `"on"` would use. The log names the process mask, the game's CPU and the
+chosen one. Thread placement changes no result.
+
+`main_affinity_core.hpp` holds the rule, the choice and the CPU list; its test
+covers the lab's masks, 8 + 16, 6 + 8 and 4 + 8 core hybrids, three classes
+with low-power cores, a symmetric 8-core CPU, stacked-cache parts (also one
+whose small-cache die reports the higher class), equal and unknown caches and
+incomplete information, and prints this machine's choices.
+
+Measured once, exploratory: on an i9-13900KF (8 + 16 cores) with the game on
+the whole mask (0xFFFFFFFF) and no affinity tool, the base game's Russia save
+of 17 March 1719 over 60 days, 4 interleaved runs per arm: the main thread on
+CPU 16 (off) or CPU 8 (on), and the main thread's work over the 41 common days
+at a median of 20930 ms (off) and 12040 ms (on). The planned verdict was
+inconclusive: without a tie-break the runs on the whole mask do not play the
+same days (the draw count differs within the off arm too), so the figures come
+from all runs, not from runs proven equal. The gain is this topology's: where
+the game's pin already lands on a performance core the module keeps the
+game's call and the gain is 0.
+
+Off in every profile. Missing before it can join one: a confirming series with
+a tie-break on the whole mask; Default's three sets (the base game, Anbennar,
+Ante Bellum) on such a mask; the fixed-seed pair of CONTRIBUTING.md
+(condition 1); and a stacked-cache part, which the lab does not have.
 
 ### knowledge_index (simulation, prototype)
 
@@ -2486,6 +2651,55 @@ In the game (the lab, 4 December 2026, Steam 1.37.5, the base game's 1719 compre
 0 differences; the module took 28 ms where the game's function took 148–151 ms. With the module on, every load took
 the module's path. Over 8 interleaved games per arm, the load's median went from 2.654 s off to 2.529 s on (a
 series verdict of faster, the slowdown at most −1.97 %), and the autosave was not slower.
+
+### save_wake (saving and loading)
+
+Off by default, on in the M&T 3.0 profile; Default does not take it (below).
+
+**What it solves.** The game runs a save (`0x5CDE60`), the load task (`0x5CDC60`), the cached-data rebuild
+(`0x776B90`) and the random new world generation (`0xD84490`) on the main thread and starts a helper thread (a tbb
+thread) for the loading screen. The helper calls `0x5C4460` in a loop until the main thread sets its stop byte:
+`0x5C4460` calls slot `0x40` of `[[functor] + 0x58]` with 0 and then sleeps 50 ms. When its own work is done, the
+main thread sets the stop byte and joins the helper (`0x5CE531`/`0x5CE559`, `0x5CDD66`/`0x5CDDB6`,
+`0x776C93`/`0x776CE3`, `0xD8475C`/`0xD848EC`: every join of the four follows the stop byte's write), so it waits
+for whatever is left of the helper's sleep: 0 to 50 ms, 25 ms on average, on every save, load and rebuild. In a save
+the join comes after the file is written and renamed, inside the frame that stops the game for the save.
+
+**What the module does.** It hooks `0x5C4460`: it makes the same call (the same object, slot and argument, read
+from the function's bytes) and then waits on a generation counter for at most the same 50 ms instead of sleeping. It
+replaces eu4.exe's import of the tbb thread join with one that bumps the counter and wakes the helper, then calls the
+real join. The helper then returns at once, its loop sees the stop byte and ends, and the join returns. A join that
+started before the helper read the counter is also seen: while one runs, the helper does not wait at all
+(`save_wake_core.hpp`). Without a join the wait ends after 50 ms, as the game's sleep does. The module reads and
+writes nothing of the game's state; it changes only how long the helper sleeps. Counters: updates, waits ended by a
+join, full waits, waits skipped during a join.
+
+**How it is checked.** No check mode (CONTRIBUTING.md's exemptions): the module calls the game's own update and
+only shortens a sleep. Condition 1's stand-in is a fixed-seed pair over a stretch with monthly autosaves (the same
+draw count and game checksum with the module and without it), and an autosave written with the module that the game
+loads back to the same checksum as the one written without it. The unit test checks the gate: a join wakes the
+waiting helper, no join waits the whole 50 ms, a join between the counter's read and the wait is not missed, and a
+join that began before the read skips the wait.
+
+**Where a gain is expected.** Every set and every game age, the same about 25 ms per stop (a fixed share of a
+sleep, not of the work). It matters most where stops are short and many: monthly autosaves, small saves, and every
+"Continue" and load. On late saves of big mods the save itself takes 1 s and more, so the share is smaller.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target (condition 2) | Condition 3 | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game `ladder_base_1820_1_1`, Anbennar `ladder_anb_1700_1_1`, Ante Bellum `ladder_ab_1710_1_1` | `save_stop_ms`: per monthly autosave, from `autosave.tmp` appearing to the first main frame after its rename; a run's median over its autosaves; lower | the stretch's days/s (it holds the days around every autosave) and the autosave write (`autosave.tmp` appearing to its rename), at most 2 % worse | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 `ladder_mt_1570_1_1` | the same | the same | 4 per arm |
+
+A private profile per set with `autosave="MONTHLY"`, `compress_autosave=no`, the save played at speed 5 as an
+observer, arm B the PR's build without the module, arm X the same build with it. The expected size of the gain
+(about 25 ms of a 0.5 to 2 s stop) is about 1 to 5 %; every set should resolve it.
+
+Default does not take it: the stop was faster on all three of its saves, and the tick passed on the base game and
+Ante Bellum, but on Anbennar the whole tick stayed inconclusive (n=11/10: −0.24..+2.83 %; a third series alone,
+n=5/4: −3.32..+2.29 %). M&T 3.0 passed all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick
+−1.80..+1.35 %).
 
 ### verifypath_session (loading)
 

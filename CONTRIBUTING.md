@@ -215,8 +215,9 @@ records:
   `tick_profile`, `army_search_profile`, `score_probe`, `monthly_probe`,
   `province_loop_probe`, `alloc_probe`, `stat_probe` and `parfor_probe`;
 - under Advanced, `<module>_check` ("Check: <name>") for every module except
-  `mimalloc`, `open_warmup`, `verifypath_session`, `frame_pacing` and
-  `never_throttle`. A check runs while Diagnostics and its module are on: the
+  `mimalloc`, `open_warmup`, `verifypath_session`, `frame_pacing`,
+  `never_throttle` and `save_wake` (it changes only how long a helper thread
+  sleeps, so its condition 1 is a fixed-seed pair). A check runs while Diagnostics and its module are on: the
   module also runs the game's own code, counts differences and gets slower.
   `"verify"` in the design notes and the measurement record means this check.
 
