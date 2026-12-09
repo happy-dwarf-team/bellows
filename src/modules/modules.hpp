@@ -5,6 +5,9 @@
 
 #include "symbols.gen.hpp"  // sym::<name>, written by anvil gen from plugin/symbols.toml
 
+#include <functional>
+#include <optional>
+
 namespace sb {
 
 // Each Install* requests its changes through the Anvil host and logs the
@@ -79,6 +82,9 @@ bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by 
 void ReportSameFederation();  // at exit: same_federation.tsv once more
 bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
 void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
+bool InstallRebelPickMemo(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportRebelPickMemo();  // at exit: rebel_pick_memo.tsv once more
+void NoteRebelPickMemoSession() noexcept;  // from anvil-game's session event: spans and kept answers start again
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -96,6 +102,8 @@ bool InstallIsNumber(anvil::Host& host, Mode mode);  // prototype, off by defaul
 bool InstallSaveChecksum(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveInflate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallSaveWake(anvil::Host& host, Mode mode);  // off by default, in the Default and M&T 3.0 profiles
+bool InstallTransferRead(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportTransferRead();  // at exit: transfer_read.tsv once more
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -124,7 +132,7 @@ void NoteStatProbeSession(bool ended) noexcept;
 
 // The day class in progress for the probes (day_clock.cpp, day_kind.hpp). The first call hooks the daily tick
 // (a refusal throws); every call may add a callback that runs on the main thread when a day starts, with its
-// kind and day index. Call it from an Install*, before the game runs.
+// kind and day index. Call it from an Install*, before the game runs. False when the callback list is full.
 bool InstallDayClock(anvil::Host& host, void (*on_day_start)(int kind, std::int64_t day));
 int CurrentDayKind() noexcept;        // DayKind; kOutside while no daily tick runs
 std::int64_t DaySerial() noexcept;    // +1 per daily tick
@@ -210,5 +218,22 @@ void ReportSaveWake();
 void ReportHistoryAdd();
 void ReportFixedRead();
 void ReportFramePacing();
+
+// The lab's in-process A/B switch (lab_ab.cpp, BELLOWS_LAB_AB): a module that can be switched off and on again while
+// the game runs, at the start of a day on the main thread. Only "on" (never verify); true once the module is in the
+// state asked for, an anvil::Error when Anvil refused a change.
+bool SwitchParforPool(anvil::Host& host, bool on);
+bool SwitchEtsLookup(anvil::Host& host, bool on);
+// One installed module, as plugin.cpp's table knows it.
+struct LabAbModule {
+    std::optional<anvil::Host> handle;
+    Mode mode = Mode::Off;
+    bool active = false;
+};
+// After every module's Install, in load(): reads BELLOWS_LAB_AB and, when it names a switchable module that is on,
+// switches it by blocks of days through the day clock (installed through `diagnostics`). `find` answers a module's
+// state by its plugin.toml id. Logs why when the variable is set but refused.
+void InstallLabAb(anvil::Host& diagnostics, const std::function<LabAbModule(const char*)>& find);
+void NoteLabAbSession() noexcept;  // from anvil-game's session event: the day count starts again
 
 }  // namespace sb

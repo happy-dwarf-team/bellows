@@ -62,8 +62,9 @@ jobs:
           } | Out-File (Join-Path $env:RUNNER_TEMP msvc.env) -Encoding utf8
 
       # A release build (release.yml passes a ref) neither reads nor writes the
-      # cache: its package is compiled from the sources alone.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # cache: its package is compiled from the sources alone. Restored here,
+      # saved after the build only when it compiled something (below).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: ${{ inputs.ref == '' }}
         with:
           path: ${{ runner.temp }}/sccache
@@ -71,7 +72,10 @@ jobs:
           restore-keys: sccache-${{ runner.os }}-
 
       # The sources FetchContent downloads and their sub-builds, keyed on the CMake
-      # files that pin them: Configure then skips the clones and downloads.
+      # files that pin them: Configure then skips the clones and downloads. Most
+      # pull requests change a CMakeLists.txt (a new module's sources), so the last
+      # cache is restored when the key misses: FetchContent fetches again only what
+      # its pins changed.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: ${{ inputs.ref == '' }}
         with:
@@ -79,6 +83,7 @@ jobs:
             build/_deps/*-src
             build/_deps/*-subbuild
           key: fetchcontent-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
+          restore-keys: fetchcontent-${{ runner.os }}-
 
       - name: Configure
         shell: pwsh
@@ -96,8 +101,37 @@ jobs:
           cmake --build build --config Release
           sccache --show-stats
 
+      # The compiler cache is saved when this run compiled something, and on every
+      # push to main, whose cache the pull requests restore. An entry is about 1 GB
+      # and the repository's 10 GB of Actions cache held 8-10 of them (December
+      # 2026): a run with every source a hit uploaded one more copy and evicted an
+      # older entry. Saved before the tests, so a red test keeps the objects.
+      - name: Compiler cache misses
+        id: sccache-misses
+        if: ${{ inputs.ref == '' }}
+        shell: pwsh
+        run: |
+          # -1 (unknown) saves too.
+          $misses = -1
+          try {
+            $info = sccache --show-stats --stats-format json | ConvertFrom-Json
+            $stats = if ($info.stats) { $info.stats } else { $info }
+            $misses = 0
+            foreach ($count in $stats.cache_misses.counts.PSObject.Properties) { $misses += [int]$count.Value }
+          } catch { Write-Host "sccache stats unreadable: $_" }
+          Write-Host "sccache misses: $misses"
+          "misses=$misses" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ inputs.ref == '' && (github.event_name == 'push' || steps.sccache-misses.outputs.misses != '0') }}
+        with:
+          path: ${{ runner.temp }}/sccache
+          key: sccache-${{ runner.os }}-${{ github.run_id }}
+
+      # In parallel, one test per core: each test keeps its files in a folder named
+      # after its process ID. One after another they took 40 s.
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure --parallel $env:NUMBER_OF_PROCESSORS
 
       # plugin.toml, symbols.toml and settings.toml against Anvil's schemas, every
       # text of them in all eight files of plugin/translations/ (--complete-translations),
