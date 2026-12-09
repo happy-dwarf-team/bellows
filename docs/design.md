@@ -27,7 +27,7 @@ code only.
 | `attr_cache` | Negative cache of `GetFileAttributesExW`/`A` for not-found paths during start-up (existing files always hit the real API) | part of the above |
 | `exists_index` | Answers the modifier-picture verifier's "file exists" queries from directory listings | 24.6 → 19.6 s |
 | `verifypath_listing` | Answers PhysFS `verifyPath` stats from directory listings | → 13.3 s |
-| `mimalloc` | Replaces the game's CRT heap with mimalloc until the main menu or for the whole session (`mimalloc_scope = "menu"` or `"session"`; the log calls them `startup` and `on`) | 13.8 → 11.8 s |
+| `mimalloc` | Replaces the game's CRT heap with mimalloc until the main menu or for the whole session (`mimalloc_scope = "menu"` or `"session"`; the log calls them `startup` and `on`); the M&T 3.0 profile uses `"session"` | 13.8 → 11.8 s |
 | `trigger_intern` | Looks each trigger up in the game's trigger profile at the end of loading: at once for an empty profile map, through a linear index otherwise | tail −0.8 s |
 | `metascript_subst` | Single-pass `$param$` substitution in scripted effects/triggers | −0.75 s |
 | `metascript_blocks` | Single-pass resolution of the `[[param] ...]` blocks of scripted effects/triggers | Anbennar: 34.4 → 24.0 s; lab playset: no change |
@@ -55,7 +55,7 @@ code only.
 | `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order; with the setting `province_flag_test` (on in the M&T 3.0 profile), any static province flag test answers false from a clear bit (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
-| `province_modifier_heap` | Simulation, prototype, off by default, on in the M&T 3.0 profile; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
+| `province_modifier_heap` | Simulation, prototype, off by default, in the M&T 3.0 profile, which since 6 December 2026 keeps mimalloc for the whole session, so there it stays off unless the player sets `menu`; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default, on in the Default profile: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | measured once, exploratory: main-thread work 20.9 s → 12.0 s on 8 + 16 cores with the whole mask; in no profile (§ main_affinity says what is missing) |
@@ -3615,4 +3615,8 @@ was not found. The question and the series:
   committed block and the event passed. Since then a block of 1 MiB or more,
   or a realloc to that size, goes to the Windows heap, so such tables keep the
   layout they have without Bellows. A read past a table can still fault there,
-  as it can without Bellows.
+  as it can without Bellows. A smaller table read past its end reads a
+  neighbouring mimalloc block where the Windows heap held its own neighbour:
+  both answers are wrong, but they differ. In `"menu"` this reaches only data
+  loaded at start-up; in `"session"` (the M&T 3.0 profile) it reaches the
+  loaded game state too.
