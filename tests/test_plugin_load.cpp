@@ -105,6 +105,15 @@ void Log(AnvilPlugin*, AnvilLogLevel level, const char* message) {
 const wchar_t* PluginDir(AnvilPlugin*) { return g_pluginDir.c_str(); }
 const wchar_t* DataDir(AnvilPlugin*) { return g_dataDir.c_str(); }
 
+// The test's data folder, removed at the end while Bellows' threads may still write into it: the ready report runs
+// on a thread of its own (the scenarios without the benchmark service do not wait for its end) and the writer
+// threads never end. A file written meanwhile makes the removal fail; the throwing overload then ends the test in
+// std::terminate (0xC0000409) after it passed. A folder left in %TEMP% is harmless.
+void RemoveDataDir(const std::filesystem::path& data) {
+    std::error_code error;
+    std::filesystem::remove_all(data, error);
+}
+
 AnvilResult HookFunction(AnvilPlugin* self, AnvilSymbol fn, void*, void** next, AnvilChange** out) {
     return Request(self, "hook_function " + std::to_string(fn), next, out);
 }
@@ -750,7 +759,7 @@ int main(int argc, char** argv) {
     if (g_scenario == "available") {
         const int code = CheckAvailable(fs::absolute(argv[2]) / "plugin.toml");
         std::fflush(stdout);
-        fs::remove_all(data);
+        RemoveDataDir(data);
         // open_warmup's and ram_prefetch's threads may still run: leave without waiting for them.
         TerminateProcess(GetCurrentProcess(), code);
     }
@@ -782,7 +791,7 @@ int main(int argc, char** argv) {
         }
         std::printf("plugin load (%s) ok\n", g_scenario.c_str());
         std::fflush(stdout);
-        fs::remove_all(data);
+        RemoveDataDir(data);
         TerminateProcess(GetCurrentProcess(), 0);
     }
 
@@ -815,7 +824,7 @@ int main(int argc, char** argv) {
         }
         std::printf("plugin load (%s) ok\n", g_scenario.c_str());
         std::fflush(stdout);
-        fs::remove_all(data);
+        RemoveDataDir(data);
         TerminateProcess(GetCurrentProcess(), 0);
     }
 
@@ -1063,7 +1072,7 @@ int main(int argc, char** argv) {
 
     std::printf("plugin load (%s) ok\n", g_scenario.c_str());
     std::fflush(stdout);
-    fs::remove_all(data);
+    RemoveDataDir(data);
     // The plugin's writer threads never end; leave without running its static destructors.
     TerminateProcess(GetCurrentProcess(), 0);
 }
