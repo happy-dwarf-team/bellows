@@ -260,6 +260,11 @@ public:
     }
 
     int used() const noexcept { return used_; }
+    // Every site's measured cost forgotten (the lab's in-process switch, lab_ab.cpp): the next loop of a site
+    // measures again, as in a new process. The counters stay.
+    void Forget() noexcept {
+        for (Site& s : sites_) s.nsPerItem = 0.0;
+    }
     const Site* begin() const noexcept { return sites_; }
     const Site* end() const noexcept { return sites_ + kSlots; }
 
