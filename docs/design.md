@@ -51,7 +51,7 @@ code only.
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `month_loops` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
-| `modifier_reset_in_place` | Simulation, prototype, off by default, on in the M&T 3.0 profile: resets a country's modifier object in place, keeping its heap blocks, instead of freeing it and building it again (§6a) | see §6a |
+| `modifier_reset_in_place` | Simulation, prototype, off by default: resets a country's modifier object in place, keeping its heap blocks, instead of freeing it and building it again (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
 | `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
@@ -1399,7 +1399,12 @@ pattern is an object the game's constructor built on that thread at its first re
 An object whose list at `+0x6440` is not empty is left to the game's destructor and constructor. The list holds
 the modifiers the country's subjects give it, and the destructor frees the list but leaks them. Hamweard hooks
 `0x93AE10` and deletes them first, so leaving that call out would bring the leak back for a player with both
-plugins; the counter file's `with_subjects` counts those resets.
+plugins; the counter file's `with_subjects` counts those resets (7 to 8 % of them on Meiou and Taxes 3.0).
+
+**Profiles.** Off in Default and, since 10 December 2026, in `mt3`. It was on in `mt3` after the series of 6 December
+2026, which measured the module resetting every object in place. The series repeated with the resets above left to the
+game did not show that the tick's work is not slower ([measurements](measurements.md)).
+
 `modifier_reset_once` redirects three of the same calls; its `[[modules]]` entry comes first in `plugin.toml`, and
 Anvil chains the redirects of one call in that order (the earliest outermost), so its redirects are the outer ones:
 when it leaves the second reset out, the calls never reach this module.

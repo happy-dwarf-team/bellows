@@ -164,15 +164,14 @@ int main() {
     assert(profiles["mt3"]["values"]["mimalloc_scope"].value<std::string>() == "session");
     assert(!profiles["default"]["values"].as_table()->contains("mimalloc_scope"));
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
-    // trigger_switch pulse, its province modifier recalculations, its government names and its country modifier
-    // resets (modifier_reset_in_place: series on M&T 1512; on Anbennar it stayed inconclusive, so not in Default).
-    // save_wake likewise: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only. save_checksum the other
+    // trigger_switch pulse, its province modifier recalculations and its government names. modifier_reset_in_place
+    // is in no profile: the whole tick stayed inconclusive on Anbennar and, after bellows#397, on M&T 1512.
+    // save_wake: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only. save_checksum the other
     // way round: its whole tick stayed inconclusive on M&T 1512, so Default only.
     // unit_name_index is in Default and, after its own M&T 1570 series, in M&T 3.0 too.
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
-                 "govname_select", "building_modifier_share", "modifier_reset_in_place", "save_wake",
-                 "unit_name_index"}),
+                 "govname_select", "building_modifier_share", "save_wake", "unit_name_index"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
