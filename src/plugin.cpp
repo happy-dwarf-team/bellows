@@ -69,6 +69,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"save_compress report", sb::ReportSaveCompress},
         {"transfer_skip report", sb::ReportTransferSkip},
         {"save_wake report", sb::ReportSaveWake},
+        {"save_parallel report", sb::ReportSaveParallel},
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
         {"ets_lookup report", sb::ReportEtsLookup},
@@ -211,6 +212,9 @@ struct Bellows : anvil::Plugin {
             Feature("province_modifier_heap", sb::InstallProvinceModifierHeap, &cfg::province_modifier_heap_check),
             // prototype, off by default: hooks the entry of 0xD7CE90.
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
+            // prototype, off by default: redirects eleven calls of 0x1FD1A0 (0xD7C330, 0xD7C3B0, 0xD7C450, 0xD7CE90
+            // and seven variable effects) and hooks the entry of 0x417110; variable_read's own lookups go through it.
+            Feature("variable_index", sb::InstallVariableIndex, &cfg::variable_index_check),
             // prototype, off by default: redirects the calls of 0xD7C450 in 0x6636D0, 0x663C40, 0x6641B0 and
             // 0x664740.
             Feature("variable_op", sb::InstallVariableOp, &cfg::variable_op_check),
@@ -260,6 +264,9 @@ struct Bellows : anvil::Plugin {
             Feature("save_wake", sb::InstallSaveWake),
             // prototype, off by default: replaces a 64-byte block of 0x170B150 at 0x170B456.
             Feature("transfer_read", sb::InstallTransferRead, &cfg::transfer_read_check),
+            // prototype, off by default: replaces the starts of the province and country loops of 0x74FF30 and
+            // five sites of inlined value holders, hooks the entries of 0x15BF70 and 0x2C59B0.
+            Feature("save_parallel", sb::InstallSaveParallel, &cfg::save_parallel_check),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -346,8 +353,11 @@ struct Bellows : anvil::Plugin {
         sb::SetModifierLookup(cfg::modifier_value_scan.get());
         sb::SetModifierMergeDense(cfg::modifier_merge_dense.get());
         sb::SetBorderPairs(cfg::border_distance_pairs.get());
+        sb::SetRouteWalk(cfg::army_route_walk.get());
         sb::SetProvinceFlagTest(cfg::province_flag_test.get());
+        sb::SetBorderScan(cfg::border_distance_scan.get());
         sb::SetVariableWriteThreads(cfg::variable_write_threads.get());
+        sb::SetSaveParallelAhead(cfg::save_parallel_ahead.get());
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
                                     : diagnostics && cfg::save_compress_check.get() ? 2
@@ -409,10 +419,12 @@ struct Bellows : anvil::Plugin {
             sb::NotePopsSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteNeverThrottleSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteFramePacingSession(session != nullptr && !ended && session->multiplayer != 0);
+            sb::NoteSaveParallelSession(session != nullptr && !ended, session != nullptr && session->multiplayer != 0);
             sb::NoteRangeWitnessSession();
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
+            sb::NoteVariableIndexSession();
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteTradePowerSkipSession();

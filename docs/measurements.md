@@ -348,10 +348,22 @@ runs are off / on.
 | `unit_name_index` | 90 days from the save: the whole tick per day | Ante Bellum, 1710 save, as above: not slower (at most +1.73 %) | 40.07 ms | 39.70 ms | 4 / 4 | 6 Dec 2026 | [design](design.md#unit_name_index-simulation-prototype) |
 | `unit_name_index` | 62 days from the save, serial AI with a fixed `-seed` and the AI tie-break, `tick_profile` on: the tick's work | Anbennar, 1700 save, as above (Bellows 2d64682 of the PR), the same random-draw count in every run: not slower (at most +0.13 %) | 8,828 ms | 8,577 ms | 6 / 6 | 7 Dec 2026 | [design](design.md#unit_name_index-simulation-prototype) |
 | `unit_name_index` | As above | Base game, 1720 save, as above: not slower (at most +1.87 %) | 4,677 ms | 4,700 ms | 22 / 22 | 7 Dec 2026 | [design](design.md#unit_name_index-simulation-prototype) |
+| `favors_scan` | A year from 11 November 1444, serial AI with a fixed `-seed`, `tick_profile` and `parfor_probe` on: the caller's time at the monthly favor loop's start `0x77EF61` (dispatch + wait, 12 loops a run) / the tick's work | Anbennar 1444 (932 live countries), Default's modules without `parfor_pool` (the probe and the pool hook the same start) against the same plus the module, interleaved; the lab's series rule: faster (at most −22.81 %) / not slower (at most +1.53 %) | 61.2 / 47,299 ms | **45.2 / 47,330 ms** | 4 / 4 | 5 Dec 2026 | [design](design.md#favors_scan-simulation-prototype) |
+| `favors_scan` | 60 days from the save, serial AI with a fixed `-seed` and the AI tie-break: the tick's work, as the guard of the row above | Ante Bellum, 1444 save, Default's modules without the module against Default's, `lab-tiebreak` (both arms play the same days), interleaved; `favors_scan_check` over 90 days: 2,133 checked calls and 8,168 checked loops, 0 mismatches; the lab's series rule: not slower (at most +1.97 %) | 4,341 ms | 4,342 ms | 8 / 8 | 9 Dec 2026 | [design](design.md#favors_scan-simulation-prototype) |
+| `favors_scan` | 60 days from the save, serial AI with a fixed `-seed` and the AI tie-break: the tick's work, as the guard of the row above | Base game, 1470 save, Default's modules without the module against Default's, `lab-tiebreak` (both arms play the same days), interleaved; `favors_scan_check` over 90 days: 1,565 checked calls and 5,579 checked loops, 0 mismatches; the lab's series rule: not slower (at most +1.16 %) | 3,054 ms | 3,055 ms | 20 / 20 | 9 Dec 2026 | [design](design.md#favors_scan-simulation-prototype) |
+| `favors_scan` | 60 days from the save, serial AI with a fixed `-seed` and the AI tie-break: the tick's work, as the guard of the row above | Anbennar, 1444 save, Default's modules without the module against Default's, `lab-tiebreak` (both arms play the same days), interleaved; `favors_scan_check` over 90 days: 2,785 checked calls and 14,721 checked loops, 0 mismatches; the lab's series rule: not slower (at most −0.42 %) | 7,038 ms | **6,906 ms** | 20 / 20 | 9 Dec 2026 | [design](design.md#favors_scan-simulation-prototype) |
+| `unit_name_index` | 58 days from the save, serial AI with a fixed `-seed` and the AI tie-break, `tick_profile` on: the tick's work / the serial province loop (segments from `0x75B414`) per ticked day | Meiou and Taxes 3.0, 1570 save, the `mt3` profile's modules and values (Bellows da8161d) against the same plus the module, interleaved; `"verify"` 0 mismatches in 440 walks; the lab's series rule: faster (at most −0.09 %) / not slower (at most +1.10 %) | 7,617 / 1.941 ms | **7,552** / 1.924 ms | 6 / 6 | 9 Dec 2026 | [design](design.md#unit_name_index-simulation-prototype) |
+| `border_distance_scan` (setting of `port_table`) | 15 days from the save: the load's two all-country passes (`pass_ms` of `border_pairs.tsv`) / the time from the process start to the loaded game / the tick's work | Anbennar, 1444 save, Default's modules against Default's plus the setting, `lab-tiebreak` (both arms play the same days), interleaved; the lab's series rule: faster (at most −17.76 %) / not slower (at most +0.59 %) / inconclusive (−0.80..+4.04 %) | 566.6 ms / 28.97 s / 911 ms | **462.4 ms** / 28.90 s / 929 ms | 8 / 8 | 9 Dec 2026 | [design](design.md#port_table-simulation) |
+| `border_distance_scan` | As above | Ante Bellum, 1444 save, as above: faster (at most −22.24 %) / not slower (at most +0.58 %) / inconclusive (−2.37..+2.60 %) | 398.6 ms / 19.91 s / 502 ms | **307.2 ms** / 19.86 s / 500 ms | 8 / 8 | 9 Dec 2026 | [design](design.md#port_table-simulation) |
+| `border_distance_scan` | As above | Base game, 1470 save, as above: faster (at most −13.80 %) / not slower (at most +1.31 %) / inconclusive (−6.74..+2.71 %); the setting's calls are nearly all in the load's passes (3,741 / 4,353 / 2,760 a run against the passes' 3,743 / 4,355 / 2,762), so the 15 days hold almost none of them; the tick's work is inconclusive on all three, so the setting stays out of Default | 269.5 ms / 16.31 s / 433 ms | **229.2 ms** / 16.20 s / 426 ms | 8 / 8 | 9 Dec 2026 | [design](design.md#port_table-simulation) |
+| `threat_table` | The whole tick, days per second at speed 5 / the ordinary days' time, 184 days from 17 March 1719 | Base game, Russia save, Default's modules of 3.0 in development (Bellows 591aa4a) without the module against the same plus it, interleaved, separate processes, threaded AI without `-seed`; the lab's series rule: faster / faster (at most -18.4 %) | 2.915 / 53.56 s | **3.577** / **42.79 s** | 4 / 5 | 9 Dec 2026 | [design](design.md#threat_table-simulation-prototype) |
+| `threat_table` | The whole tick, days per second at speed 5, 425 days from 11 November 1444 | Anbennar, as above: not slower (at most +0.97 %) | 9.097 | 9.190 | 11 / 12 | 10 Dec 2026 | [design](design.md#threat_table-simulation-prototype) |
+| `threat_table` | As above, 365 days from 11 November 1444 | Ante Bellum, as above: inconclusive after the one top-up (-0.68..+2.67 %), so the module stays out of Default | 16.051 | 15.816 | 13 / 13 | 10 Dec 2026 | [design](design.md#threat_table-simulation-prototype) |
+| `threat_table` | As above, 366 days from 1 January 1360 | Meiou and Taxes 3.0, as above (Default's modules, not `mt3`'s): not slower (at most +1.70 %). An earlier series there, whose starts held in the menu broke the interleaving, is left out; it read at most 1.7 % slower | 5.330 | 5.303 | 9 / 9 | 10 Dec 2026 | [design](design.md#threat_table-simulation-prototype) |
 
 The rows of 5 December 2026 put these modules in the profiles: `timed_modifier_skip`, `trade_power_skip`, `ets_lookup`,
 `month_loops`, `is_number`, `country_flag_scan` and `never_throttle` in Default and `mt3`, `trigger_switch_cache` and `province_modifier_heap` in `mt3`,
-`parfor_pool` in Default only (no series on Meiou and Taxes yet). An earlier year-long series of `parfor_pool` on Russia
+`parfor_pool` in Default only (no series on Meiou and Taxes yet). `favors_scan` joined Default after its row above (6 Dec 2026): its whole target is about 16 ms of the main thread a year on Anbennar 1444 and less on the base game, so the bar is the loop's own time, with the tick's work as the guard; its three guard rows of 9 Dec 2026 show the tick's work not slower on Ante Bellum, the base game and Anbennar. An earlier year-long series of `parfor_pool` on Russia
 1719 was inconclusive at n = 8 (runs spread about ±13 % in either arm); the 60-day bench from a fixed seed resolves it.
 The bar: the module's own function or segment faster on a save where it has work, each check 0 differences,
 and the whole tick not slower where a series could resolve it. The Anbennar whole-tick rows of
@@ -400,6 +412,47 @@ blocks compared with the game's `0xD7C500`, 0 mismatches, 29,960 of them built b
 | Normal days' ticks (not on a 1st, no save) | 17.99 s | 17.98 s | not slower, at most +1.31 % |
 | Days/s over the stretch | 4.494 | **5.059** | faster, by at least 11.7 % |
 
+`save_checksum` in the Default profile, 9–10 December 2026 (Bellows 48286ee with Default's modules, without and with
+the module; Anvil 1.28.0): 62 days from the save as an observer at speed 5, a fixed `-seed` and the AI tie-break (the
+same random-draw count in every run of a save), `autosave = MONTHLY`, uncompressed, two autosaves a game; one game
+per run, interleaved; per run the mean stop of its two autosaves (the main-thread frame that saves) and the work of
+its ticks, `tick_profile` on in both arms; the lab's series rule (90 % bootstrap, 2 % tolerance). The check
+(`save_checksum_check`, every call) on each save: 15 calls in all, 0 mismatches
+([design](design.md#save_checksum-saving-and-loading-prototype)):
+
+| Save | n off / on | Autosave stop, off | On | Verdict | Whole tick, off | On | Verdict |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | --- |
+| Base game, 17 March 1719 | 4 / 4 | 543.5 ms | **507.9 ms** | faster, by at least 3.83 % | 16,696 ms | 16,642 ms | not slower, at most +1.41 % |
+| Anbennar, 1700 | 30 / 30 | 1,136.5 ms | **1,037.2 ms** | faster, by at least 7.20 % | 8,509 ms | 8,556 ms | not slower, at most +1.42 % |
+| Ante Bellum, 1710 | 19 / 19 | 879.9 ms | **801.5 ms** | faster, by at least 8.49 % | 4,160 ms | 4,137 ms | not slower, at most +0.44 % |
+
+Anbennar's 30 are 8 and one top-up of 22, sized after the 8 were inconclusive (−4.63..+3.22 %). `save_wake` in the
+same Anbennar series (n = 17 / 17): the stop 1,142.3 → 1,109.9 ms, faster by at least 1.32 %, but the whole tick
+inconclusive (−2.88..+2.17 %), so it stays out of Default.
+
+`save_parallel` with `save_parallel_ahead` in the Default profile, 9–10 December 2026: the setting of the
+`save_checksum` series above (62 days, observer, speed 5, the same `-seed` and tie-break, two uncompressed monthly
+autosaves a game, one game per run, interleaved, `tick_profile` on in both arms, EU4 1.37.5 from Steam); Default
+without the module against Default with it. The month turn is the monthly ticks plus the autosave's stop. On Anbennar
+and Ante Bellum both arms have `save_checksum` (Bellows 09a541f); on the base game neither has (1e57021, before it
+joined Default). The check (`save_parallel_check`), four autosaves on each save, compares every byte from the
+provinces to the save's end with the game's: 0 differences. Every run of a save has the same random-draw count, and the last
+autosaves are byte for byte the same in both arms, the campaign's id and play time left out: 11 of 12 and 12 of 12 on
+Anbennar and Ante Bellum each. The twelfth ends in a state that games without the module reach now and then too, and
+the base game has six such states, five of them shared with its arm without the module
+([design](design.md#save_parallel-saving-prototype)):
+
+| Save | n off / on | Autosave stop | Month turn | Writing the file | Whole tick |
+| --- | ---: | --- | --- | --- | --- |
+| Base game, 17 March 1719 | 26 / 26 | 559.4 → **271.8 ms**, faster by at least 49.8 % | 1,200 → **918 ms**, by at least 22.7 % | 540.9 → **251.0 ms**, by at least 51.5 % | 15,770 → 15,800 ms, not slower, at most +1.84 % |
+| Anbennar, 1700 | 12 / 12 | 1,052 → **408 ms**, by at least 60.6 % | 1,614 → **961 ms**, by at least 39.3 % | 1,039 → **396 ms**, by at least 61.3 % | 8,893 → 8,746 ms, not slower, at most +0.94 % |
+| Ante Bellum, 1710 | 12 / 12 | 831.5 → **297.4 ms**, by at least 63.0 % | 1,214 → **672 ms**, by at least 42.7 % | 823.1 → **288.7 ms**, by at least 63.6 % | 4,249 → 4,210 ms, not slower, at most +1.36 % |
+
+The base game's 26 are 8 and two top-ups (10 and 8): after 8 and after 18 the whole tick was still inconclusive
+(−1.55..+4.45 %, −4.19..+2.45 %), with everything else as above. Without `save_parallel_ahead` (n = 8 / 8, the
+base game's first batch) the stop was 557.7 → 313.7 ms; the value's own part is 313.7 → 283.4 ms, faster by at least
+6.2 %.
+
 `transfer_skip`, 4 November 2026: Anvil 1.9.0, Tongs 0.26.0, the process on processors 1–7, a warm
 start per run, "Continue" clicked through Tongs; the time from the click to the game ready. Five
 interleaved runs per arm; Bellows defaults otherwise; "No Bellows" is Anvil, anvil-game and Tongs
@@ -438,6 +491,8 @@ Each check runs the game's own function on the same input and compares the answe
 | `parfor_pool` (each index of a loop run exactly once) | A year of the base game 1719, Meiou and Taxes 1360, Anbennar 1444 and Ante Bellum 1444 (4 Dec 2026); 60 days of the base game 1470 and Ante Bellum 1597 (5 Dec 2026) | 8,430 / 23,468 / 36,284 / 22,949 loops; 5,281–5,408 / 4,534–5,893 loops a run |
 | `province_flag_index` with `random_province` lists ([#314](https://github.com/happy-dwarf-team/bellows/pull/314)) | Meiou and Taxes 3.0, 1 January 1512 to 3 February 1513 | 47,341 walks, 13,373 of them lists |
 | `save_compress` | Autosaves of the 1719 save | 10 members |
+| `border_distance_scan` (four cells per country of each call) | A year of the base game 1719, Meiou and Taxes 1360, Anbennar 1444 and Ante Bellum 1444 (6 Dec 2026); 15 days of Anbennar 1444, Ante Bellum 1444 and the base game 1470 (9 Dec 2026) | 7.65 M / 7.80 M / 14.72 M / 19.22 M cells; 14.00 M / 18.96 M / 7.62 M cells |
+| `threat_table` (every query) | The base game 1719 (184 days), Anbennar 1444 (425), Ante Bellum 1444 (365) and Meiou and Taxes 3.0 1360 (366) (9-10 Dec 2026) | 11,807,917 / 872,409 / 303,116 / 1,093,150 answers |
 
 ## AI ties and multiplayer
 

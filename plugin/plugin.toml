@@ -314,6 +314,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "variable_index"
+name = "Script variable index"
+description = "Prototype: finds a province's script variables through an index, not the game's hash table walk. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "ets_lookup"
 name = "Per-thread slot lookup"
 description = "Prototype: finds a thread's slot without calling tbb.dll; reads country modifiers without it. Same values."
@@ -507,6 +515,14 @@ default = false
 id = "transfer_read"
 name = "Transfer chunk read"
 description = "Prototype: a joining player reads each chunk of the received save without copying it over and over. Same data."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "save_parallel"
+name = "Parallel save writing"
+description = "Prototype: writes a save's provinces and countries on several threads. Single player only. Same files."
 group = "Saving"
 affects_gameplay = false
 default = false
