@@ -3065,7 +3065,9 @@ real file through its own write slot (`+0x50`), sets the loop's registers to wha
 the last item) and resumes after the loop. Any refusal or failure before the first append (a run that raised, a
 run that still did not fit, an indent level that did not come back to the start, a worker whose locale was not the
 main thread's) leaves the loop to the game, which writes every item itself, so the file is the game's in every
-case.
+case. The append itself can fail too: past its buffer (94 MB) the file grows a vector, which throws when the system
+has no memory. The module then takes the file back to where it stood before the append (its position, its size and
+the vector's end), frees its own buffers and leaves the writing to the game as well.
 
 The text of one item is the game's: the module calls the same functions (`0x1708870` for the key, the equals
 token from the lexer's table, slot 8 of the province, `0x1707A20` for the country), and the only state they share
@@ -3097,7 +3099,7 @@ the pool gets both loops at the provinces' start, and the module points the game
 own, so the main thread writes those sections at the same time. A mid hook at `0x751BD3`, after the last section,
 helps with the runs left, waits, points the writer back at the game's file and appends: the provinces, what the game
 wrote between the loops, the countries, the rest. The game's file changes only in that append. When anything failed
-before it (a run, the rest not fitting its buffer), the module resumes at the provinces' start, and the game writes
+(a run, the rest not fitting its buffer, the append, which is taken back), the module resumes at the provinces' start, and the game writes
 both loops and the sections itself; so the save is the game's in every case. The same step is the check: with
 `save_parallel_check` on, the module always goes back, and at the end compares all the game's bytes from the
 provinces on with the pieces. The store census above, rooted at `0x74FF30` itself, adds no global the workers share.

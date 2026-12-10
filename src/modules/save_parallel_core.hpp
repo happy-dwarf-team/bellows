@@ -19,7 +19,6 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
-#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -75,8 +74,9 @@ public:
         threads_.reserve(workers);
         try {
             for (unsigned i = 0; i < workers; ++i) threads_.emplace_back([this, start] { Loop(start); });
-        } catch (const std::system_error&) {
-            // The system has no more threads: the pool works with those it got (none: the caller runs every task).
+        } catch (...) {
+            // No more threads or no memory for one: the pool works with those it got (none: the caller runs every
+            // task). Letting it out would destroy the threads already running.
         }
     }
     Pool(const Pool&) = delete;
@@ -203,6 +203,19 @@ void AppendAhead(const Runs& provinces, const Runs& countries, const char* rest,
     for (const auto& run : countries)
         if (run.size != 0) append(run.data(), run.size);
     if (restSize > split) append(rest + split, restSize - split);
+}
+
+// The append to the game's file: `append` writes the pieces, and when it throws (the game's file could not grow),
+// `undo` takes the file back to where it was. False then, and the game writes the same part itself.
+template <class Append, class Undo>
+bool AppendOrUndo(Append&& append, Undo&& undo) {
+    try {
+        append();
+        return true;
+    } catch (...) {
+        undo();
+        return false;
+    }
 }
 
 }  // namespace sb::save_parallel

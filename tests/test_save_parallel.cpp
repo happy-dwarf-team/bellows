@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <functional>
 #include <mutex>
+#include <new>
 #include <set>
 #include <string>
 #include <thread>
@@ -253,6 +254,29 @@ int main() {
         std::string file;
         sp::AppendAhead(one, one, nullptr, 0, 0, [&](const char* data, std::size_t size) { file.append(data, size); });
         assert(file == "xx");
+    }
+    // An append that throws midway (the game's file cannot grow) leaves the file as it was, so the game's own pass
+    // gives the whole save; one that does not throw keeps every piece.
+    {
+        std::string serial, file = "head\n";
+        const std::string before = file;
+        for (std::uint32_t i = 0; i < 50; ++i) serial += Item(i);
+        const auto append = [&](std::uint32_t failAt) {
+            return sp::AppendOrUndo(
+                [&] {
+                    for (std::uint32_t i = 0; i < 50; ++i) {
+                        if (i == failAt) throw std::bad_alloc();
+                        file += Item(i);
+                    }
+                },
+                [&] { file.resize(before.size()); });
+        };
+        for (const std::uint32_t failAt : {0u, 1u, 49u}) {
+            assert(!append(failAt));
+            assert(file == before);
+        }
+        assert(append(50));
+        assert(file == before + serial);
     }
     std::puts("save_parallel: ok");
     return 0;

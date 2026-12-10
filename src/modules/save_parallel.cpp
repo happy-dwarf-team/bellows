@@ -532,6 +532,36 @@ bool SameAgain(const Job& job, const Run& run) {
     return again.size == run.size && std::memcmp(again.buffer.data(), run.buffer.data(), run.size) == 0;
 }
 
+// Where the game's file stands: the position (all its bytes), the bytes of them in its buffer, and those in its blob
+// (a vector of bytes: begin, end, end of the storage).
+struct FileMark {
+    std::int32_t position, size;
+    std::ptrdiff_t blob;
+};
+
+FileMark MarkFile(std::uintptr_t file) {
+    const auto blob = At<std::uintptr_t>(file, g.fileBlob);
+    return {At<std::int32_t>(file, g.filePosition), At<std::int32_t>(file, g.fileSize),
+            At<const char*>(blob, 8) - At<const char*>(blob, 0)};
+}
+
+// Takes the file back to the mark: what was written since is cut off. The blob's storage may have moved meanwhile.
+void RewindFile(std::uintptr_t file, const FileMark& mark) {
+    auto* const self = reinterpret_cast<void*>(file);
+    Put<std::int32_t>(self, g.filePosition, mark.position);
+    Put<std::int32_t>(self, g.fileSize, mark.size);
+    const auto blob = At<std::uintptr_t>(file, g.fileBlob);
+    Put<const char*>(reinterpret_cast<void*>(blob), 8, At<const char*>(blob, 0) + mark.blob);
+}
+
+// Runs `append`, whose writes may throw (past its buffer the game's file grows a vector). Null when every byte is in
+// the file; else why not, with the file as it was.
+template <class Write>
+const char* AppendTo(std::uintptr_t file, Write&& append) {
+    const FileMark mark = MarkFile(file);
+    return sp::AppendOrUndo(append, [&] { RewindFile(file, mark); }) ? nullptr : "file could not grow";
+}
+
 void Append(std::uintptr_t file, const std::vector<Run>& runs) {
     for (const Run& run : runs)
         if (run.size != 0) g_dataWrite(reinterpret_cast<void*>(file), run.buffer.data(), run.size);
@@ -592,7 +622,8 @@ bool TryLoop(Kind kind, anvil::Cpu& cpu, std::uint32_t& count, Row& row) {
     }
     Job job;
     job.kind = kind;
-    // The game's file changes only in Append, the last step: every other answer leaves the loop to the game.
+    // The game's file changes only in Append, the last step, and is taken back when that fails: every answer but the
+    // module's leaves the loop to the game.
     const auto write = [&]() -> const char* {
         count = FindItems(job, state);
         row.items = count;
@@ -616,7 +647,7 @@ bool TryLoop(Kind kind, anvil::Cpu& cpu, std::uint32_t& count, Row& row) {
         }
         if (!SampleAgrees(job, runs, row)) return "sampled check differed";
         const LONG64 t0 = sb::Ticks();
-        Append(file, runs);
+        if (const char* why = AppendTo(file, [&] { Append(file, runs); })) return why;
         row.appendTicks = sb::Ticks() - t0;
         row.path = "module";
         return nullptr;
@@ -810,10 +841,12 @@ const char* JoinAhead(std::uintptr_t writer) {
     }
     if (why == nullptr) {
         const LONG64 t0 = sb::Ticks();
-        sp::AppendAhead(*runs[0], *runs[1], a.rest.data(), static_cast<std::size_t>(a.split),
-                        static_cast<std::size_t>(a.restSize), [&](const char* data, std::size_t size) {
-                            g_dataWrite(reinterpret_cast<void*>(a.file), data, size);
-                        });
+        why = AppendTo(a.file, [&] {
+            sp::AppendAhead(*runs[0], *runs[1], a.rest.data(), static_cast<std::size_t>(a.split),
+                            static_cast<std::size_t>(a.restSize), [&](const char* data, std::size_t size) {
+                                g_dataWrite(reinterpret_cast<void*>(a.file), data, size);
+                            });
+        });
         a.rows[0].appendTicks = sb::Ticks() - t0;  // all the pieces
     }
     for (Row* row : {&a.rows[0], &a.rows[1], &rest}) {
