@@ -148,10 +148,14 @@ int main() {
     // loop's own time on Anbennar, a guard on the tick's work on three saves; none on M&T 3.0 yet).
     // unit_name_index: Default only (its card proposes no other profile).
     // Default also sums saves on several threads (save_checksum: series on the base game, Anbennar and Ante Bellum).
-    expect("default", nullptr,
-           with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan", "save_checksum"}), defaultValues);
-    // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
+    // ... and writes their provinces and countries on several threads beside the rest (save_parallel, with
+    // save_parallel_ahead: a check and a series on the same three); M&T 3.0 leaves both out until its own.
     std::set<std::string> mt3Values = defaultValues;
+    defaultValues.insert("save_parallel_ahead");
+    expect("default", nullptr,
+           with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan", "save_checksum", "save_parallel"}),
+           defaultValues);
+    // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
     mt3Values.insert("province_flag_test");
     // ...and builds its saves' province variable blocks on worker threads (autosave series on M&T 1512).
     mt3Values.insert("variable_write_threads");

@@ -44,7 +44,7 @@ code only.
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
 | `save_wake` | Saving and loading, off by default, on in the M&T 3.0 profile: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | monthly autosave stop: M&T 3.0 1,642 → 1,600 ms, base game 625 → 593 ms (series, PR #370) |
 | `transfer_read` | Loading in multiplayer, prototype, off by default: a joining player's read of each received save chunk joins the chunk's text without copying everything read so far at every 510-character token (§6a) | not measured in a game; missing before a profile: a live join (§6a) |
-| `save_parallel` | Saving, prototype, off by default: the gamestate's province and country blocks written on several threads into private copies of the save's file and appended in order; single player, text saves (§6a) | not measured yet |
+| `save_parallel` | Saving, off by default, on in the Default profile (with `save_parallel_ahead`): the gamestate's province and country blocks written on several threads into private copies of the save's file, while the main thread writes the rest, and appended in order; single player, text saves (§6a) | monthly autosave stop: base game 559 → 272 ms, Anbennar 1,052 → 408 ms, Ante Bellum 832 → 297 ms ([measurements](measurements.md#saving-and-continue)) |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
@@ -3040,7 +3040,7 @@ chunk to the ready state, with the module and without it, interleaved, on the sa
 
 ### save_parallel (saving, prototype)
 
-Off by default and in every profile for now (below, "Before a profile entry").
+Off by default; on in the Default profile, with `save_parallel_ahead` (below, "Profiles").
 
 **What it solves.** `0x74FF30` writes the gamestate's text. Two loops in it write the bulk of a save one item after
 another on the main thread: the provinces (`0x75163A`..`0x75172F`: for each province of the array at `+0x1CA8` of
@@ -3091,7 +3091,7 @@ writer (ironman and binary saves; text only for now), a file whose write slots a
 without its overflow vector (the save's file always has one; the runs' appends go there) or with its bad flag set, fewer than two threads, and anything above not made
 yet. Each refusal is logged once with its reason; the loop then runs as the game's.
 
-**Beside the rest of the save** (`save_parallel_ahead`, a prototype value, off). After the two loops the game writes
+**Beside the rest of the save** (`save_parallel_ahead`, off by default, on in the Default profile). After the two loops the game writes
 about thirty more sections (wars, diplomacy, statistics, ...) on the main thread, 0x7517BC to 0x751BD3. With the value on,
 the pool gets both loops at the provinces' start, and the module points the game's writer at a memory file of its
 own, so the main thread writes those sections at the same time. A mid hook at `0x751BD3`, after the last section,
@@ -3112,15 +3112,23 @@ times, and the compared and different bytes. The unit test checks that the runs 
 order for any count and thread count, the buffer sizes, that the pool runs every task once with its per-thread
 preparation, and that runs written with growth on overflow and appended in order give the serial bytes.
 
-**Before a profile entry.** The binary writer, ironman, and Meiou and Taxes' variable writer (`variable_write` falls
-back to the game's function on a run's file, which is exact but loses its gain), and the profile evidence of
-CONTRIBUTING.md on the three Default sets.
+**Profiles.** Default takes the module with `save_parallel_ahead`: the check found 0 differences on the base game,
+Anbennar and Ante Bellum, and on all three the autosave stop, the month turn and the file's write are faster and the
+days' ticks not slower ([measurements](measurements.md#saving-and-continue)). Not in `mt3` for now: its check and
+series on a late Meiou and Taxes save are still to run. There `variable_write` falls back to the game's function on a
+run's file, which is exact but loses its gain. The binary writer (ironman and binary saves) and multiplayer stay with
+the game's loops in every profile.
 
 **Card (targets chosen before the runs).**
 
 | Profile | Saves | Target (condition 2) | Condition 3 | n |
 | --- | --- | --- | --- | --- |
-| none yet (prototype) | base game Russia 1719, a late Meiou and Taxes save | `save_stop_ms` (per monthly autosave, as in `save_wake`'s card), lower, by 220–280 ms on the base game | the stretch's days/s and the autosave write, at most 2 % worse | 4 interleaved runs per arm |
+| Default | base game Russia 1719, Anbennar 1700, Ante Bellum 1710 | the stop of each monthly autosave (as in `save_wake`'s card), lower; by 220–280 ms on the base game | the days' ticks, the month turn and the autosave write, at most 2 % worse | 8 interleaved runs per arm, with top-ups: 26, 12, 12 |
+| `mt3` (not run yet) | late Meiou and Taxes 3.0, 1570 | not slower | the same | 8 |
+
+**Stored zip blocks, not done.** Writing a compressed save's zip entries stored would skip the deflate, but only with
+`compress_autosave = yes`, it would change the file's bytes, and it would leave a file about seven times larger
+until something compressed it again. `save_compress_threads` already takes most of that time.
 
 ### verifypath_session (loading)
 
