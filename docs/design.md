@@ -1390,12 +1390,16 @@ at `+0xE0` and `+0xF8`, the strings at `+0x110`, `+0x130` and `+0x158` and the b
 destination's heap blocks.
 
 **How.** Four call redirects. At a reset's destructor call the thread remembers the object and leaves the call
-out; at the constructor call that follows, for the same object, the module writes the five own fields as the
-constructor does; clears each sub-object's flags (first, so an assignment copies no entries), assigns it back from
+out; at the constructor call that follows, for the same object, the module writes the own fields as the
+constructor does (the list at `+0x6440` is empty already, below); clears each sub-object's flags (first, so an assignment copies no entries), assigns it back from
 the pattern (`0x329EE0` for every 0x178-byte sub-object, `0x8EA2D0` for a 0xC0-byte one whose name differs from the
 pattern's) and calls `0x8E6190` on it; and last marks and empties the value array, as the constructor ends. The
 pattern is an object the game's constructor built on that thread at its first reset, kept for the process's life
 (one per thread that resets). The check below compares the result with a built object.
+An object whose list at `+0x6440` is not empty is left to the game's destructor and constructor. The list holds
+the modifiers the country's subjects give it, and the destructor frees the list but leaks them. Hamweard hooks
+`0x93AE10` and deletes them first, so leaving that call out would bring the leak back for a player with both
+plugins; the counter file's `with_subjects` counts those resets.
 `modifier_reset_once` redirects three of the same calls; its `[[modules]]` entry comes first in `plugin.toml`, and
 Anvil chains the redirects of one call in that order (the earliest outermost), so its redirects are the outer ones:
 when it leaves the second reset out, the calls never reach this module.
@@ -2854,7 +2858,12 @@ not affected.
 
 ### save_checksum (saving and loading, prototype)
 
-Off by default. `0x171F3F0` (slot `+0x98` of the memory file's vtable) is the save's 32-bit checksum. With count
+Off by default; on in the Default profile: the lab's series of 9–10 December 2026 with the module alone show the
+autosave's stop of the game faster and the whole tick not slower on the base game, Anbennar and Ante Bellum
+([measurements](measurements.md#saving-and-continue)). Not in `mt3`: on Meiou and Taxes 3.0 (1512) the whole tick
+stayed inconclusive in both series (n = 12: −1.61..+4.53 %; n = 8: −5.03..+3.80 %).
+
+`0x171F3F0` (slot `+0x98` of the memory file's vtable) is the save's 32-bit checksum. With count
 `-1` it covers the inline length (`+0x48`) plus the vector's (`+0x38`, `end - begin` in 32 bits). It rewinds the
 file through slot `+0x70`, then runs two 16-bit sums over the inline buffer (`+0x40`) and after it over the vector:
 per byte `a = a + x` and `b = b + a`, and a sum that passes `0xFFFF` becomes 1. It adds the bytes it summed to the
@@ -2989,8 +2998,8 @@ observer, arm B the PR's build without the module, arm X the same build with it.
 
 Default does not take it: the stop was faster on all three of its saves, and the tick passed on the base game and
 Ante Bellum, but on Anbennar the whole tick stayed inconclusive (n=11/10: −0.24..+2.83 %; a third series alone,
-n=5/4: −3.32..+2.29 %). M&T 3.0 passed all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick
-−1.80..+1.35 %).
+n=5/4: −3.32..+2.29 %; a fourth of 9–10 December 2026 with its top-up, n=17/17: −2.88..+2.17 %). M&T 3.0 passed
+all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick −1.80..+1.35 %).
 
 ### transfer_read (loading in multiplayer, prototype)
 

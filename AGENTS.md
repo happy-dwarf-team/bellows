@@ -16,8 +16,8 @@
   Default and in M&T (mt3), because …". A module goes on in a profile when it finds 0 differences
   against the game's own code, a fixed-seed pair with and without it comes out the same, and the
   whole tick is at most 2 % slower anywhere in its 90 % bootstrap interval, from interleaved runs or,
-  off the 1719 save, the in-process switch, on every save of that profile (Default: the base game,
-  Anbennar and Ante Bellum). A gain
+  off the 1719 save and for a module outside the threaded AI work, the in-process switch, on every
+  save of that profile (Default: the base game, Anbennar and Ante Bellum). A gain
   on its target is welcome and reported, not required. It stays off only for a named cost: not
   exact, a measured regression, an untested multiplayer or ironman risk, or lab-only code; then it
   merges off and docs/design.md says why (CONTRIBUTING.md, "A new module or value and its

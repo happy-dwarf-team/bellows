@@ -142,8 +142,8 @@ The price is that `-seed` runs the AI's daily work on one thread: such a series
 does not see what a module costs or gains through the AI's threads. Hence:
 
 - A module that acts on the threaded AI work has conditions 2 and 3 measured
-  without `-seed`, after a series without `-seed` on that save that switches
-  nothing.
+  without `-seed` and in separate game processes on every save: without the seed
+  the in-process switch is the less precise of the two.
 - Without `-seed` the counts differ by design, and Meiou and Taxes 3.0 games
   differ even with it. Those runs stay in, and the result says so; a Meiou and
   Taxes run more than 0.1 % from its series' median count is still left out.
@@ -172,6 +172,7 @@ condition 3 under these rules:
 - Load time, memory and start-up work come from separate processes.
 - A save gets its first verdict only after a series there that switches nothing
   (`none`) shows no difference.
+- A module that acts on the threaded AI work keeps separate processes (above).
 - Only a module that keeps nothing between calls, or drops it when switched, can
   be switched. Modules that work at a save, and targets that run only on 2 January
   or at the start of a month, keep separate processes.

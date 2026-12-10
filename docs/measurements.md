@@ -408,6 +408,24 @@ blocks compared with the game's `0xD7C500`, 0 mismatches, 29,960 of them built b
 | Normal days' ticks (not on a 1st, no save) | 17.99 s | 17.98 s | not slower, at most +1.31 % |
 | Days/s over the stretch | 4.494 | **5.059** | faster, by at least 11.7 % |
 
+`save_checksum` in the Default profile, 9–10 December 2026 (Bellows 48286ee with Default's modules, without and with
+the module; Anvil 1.28.0): 62 days from the save as an observer at speed 5, a fixed `-seed` and the AI tie-break (the
+same random-draw count in every run of a save), `autosave = MONTHLY`, uncompressed, two autosaves a game; one game
+per run, interleaved; per run the mean stop of its two autosaves (the main-thread frame that saves) and the work of
+its ticks, `tick_profile` on in both arms; the lab's series rule (90 % bootstrap, 2 % tolerance). The check
+(`save_checksum_check`, every call) on each save: 15 calls in all, 0 mismatches
+([design](design.md#save_checksum-saving-and-loading-prototype)):
+
+| Save | n off / on | Autosave stop, off | On | Verdict | Whole tick, off | On | Verdict |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | --- |
+| Base game, 17 March 1719 | 4 / 4 | 543.5 ms | **507.9 ms** | faster, by at least 3.83 % | 16,696 ms | 16,642 ms | not slower, at most +1.41 % |
+| Anbennar, 1700 | 30 / 30 | 1,136.5 ms | **1,037.2 ms** | faster, by at least 7.20 % | 8,509 ms | 8,556 ms | not slower, at most +1.42 % |
+| Ante Bellum, 1710 | 19 / 19 | 879.9 ms | **801.5 ms** | faster, by at least 8.49 % | 4,160 ms | 4,137 ms | not slower, at most +0.44 % |
+
+Anbennar's 30 are 8 and one top-up of 22, sized after the 8 were inconclusive (−4.63..+3.22 %). `save_wake` in the
+same Anbennar series (n = 17 / 17): the stop 1,142.3 → 1,109.9 ms, faster by at least 1.32 %, but the whole tick
+inconclusive (−2.88..+2.17 %), so it stays out of Default.
+
 `transfer_skip`, 4 November 2026: Anvil 1.9.0, Tongs 0.26.0, the process on processors 1–7, a warm
 start per run, "Continue" clicked through Tongs; the time from the click to the game ready. Five
 interleaved runs per arm; Bellows defaults otherwise; "No Bellows" is Anvil, anvil-game and Tongs
