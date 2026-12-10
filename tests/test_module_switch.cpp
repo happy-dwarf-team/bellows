@@ -147,7 +147,9 @@ int main() {
     // Default also answers the monthly favor update from favors_scan's list of live countries (a series on the
     // loop's own time on Anbennar, a guard on the tick's work on three saves; none on M&T 3.0 yet).
     // unit_name_index: Default only (its card proposes no other profile).
-    expect("default", nullptr, with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan"}), defaultValues);
+    // Default also sums saves on several threads (save_checksum: series on the base game, Anbennar and Ante Bellum).
+    expect("default", nullptr,
+           with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan", "save_checksum"}), defaultValues);
     // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
     std::set<std::string> mt3Values = defaultValues;
     mt3Values.insert("province_flag_test");
@@ -160,8 +162,9 @@ int main() {
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
     // trigger_switch pulse, its province modifier recalculations, its government names and its country modifier
     // resets (modifier_reset_in_place: series on M&T 1512; on Anbennar it stayed inconclusive, so not in Default).
-    // save_wake likewise: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only. unit_name_index is in
-    // Default and, after its own M&T 1570 series, in M&T 3.0 too.
+    // save_wake likewise: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only. save_checksum the other
+    // way round: its whole tick stayed inconclusive on M&T 1512, so Default only.
+    // unit_name_index is in Default and, after its own M&T 1570 series, in M&T 3.0 too.
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
                  "govname_select", "building_modifier_share", "modifier_reset_in_place", "save_wake",
