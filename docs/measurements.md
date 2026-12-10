@@ -426,6 +426,29 @@ Anbennar's 30 are 8 and one top-up of 22, sized after the 8 were inconclusive (�
 same Anbennar series (n = 17 / 17): the stop 1,142.3 → 1,109.9 ms, faster by at least 1.32 %, but the whole tick
 inconclusive (−2.88..+2.17 %), so it stays out of Default.
 
+`save_parallel` with `save_parallel_ahead` in the Default profile, 9–10 December 2026: the setting of the
+`save_checksum` series above (62 days, observer, speed 5, the same `-seed` and tie-break, two uncompressed monthly
+autosaves a game, one game per run, interleaved, `tick_profile` on in both arms, EU4 1.37.5 from Steam); Default
+without the module against Default with it. The month turn is the monthly ticks plus the autosave's stop. On Anbennar
+and Ante Bellum both arms have `save_checksum` (Bellows 09a541f); on the base game neither has (1e57021, before it
+joined Default). The check (`save_parallel_check`), four autosaves on each save, compares every byte from the
+provinces to the save's end with the game's: 0 differences. Every run of a save has the same random-draw count, and the last
+autosaves are byte for byte the same in both arms, the campaign's id and play time left out: 11 of 12 and 12 of 12 on
+Anbennar and Ante Bellum each. The twelfth ends in a state that games without the module reach now and then too, and
+the base game has six such states, five of them shared with its arm without the module
+([design](design.md#save_parallel-saving-prototype)):
+
+| Save | n off / on | Autosave stop | Month turn | Writing the file | Whole tick |
+| --- | ---: | --- | --- | --- | --- |
+| Base game, 17 March 1719 | 26 / 26 | 559.4 → **271.8 ms**, faster by at least 49.8 % | 1,200 → **918 ms**, by at least 22.7 % | 540.9 → **251.0 ms**, by at least 51.5 % | 15,770 → 15,800 ms, not slower, at most +1.84 % |
+| Anbennar, 1700 | 12 / 12 | 1,052 → **408 ms**, by at least 60.6 % | 1,614 → **961 ms**, by at least 39.3 % | 1,039 → **396 ms**, by at least 61.3 % | 8,893 → 8,746 ms, not slower, at most +0.94 % |
+| Ante Bellum, 1710 | 12 / 12 | 831.5 → **297.4 ms**, by at least 63.0 % | 1,214 → **672 ms**, by at least 42.7 % | 823.1 → **288.7 ms**, by at least 63.6 % | 4,249 → 4,210 ms, not slower, at most +1.36 % |
+
+The base game's 26 are 8 and two top-ups (10 and 8): after 8 and after 18 the whole tick was still inconclusive
+(−1.55..+4.45 %, −4.19..+2.45 %), with everything else as above. Without `save_parallel_ahead` (n = 8 / 8, the
+base game's first batch) the stop was 557.7 → 313.7 ms; the value's own part is 313.7 → 283.4 ms, faster by at least
+6.2 %.
+
 `transfer_skip`, 4 November 2026: Anvil 1.9.0, Tongs 0.26.0, the process on processors 1–7, a warm
 start per run, "Continue" clicked through Tongs; the time from the click to the game ready. Five
 interleaved runs per arm; Bellows defaults otherwise; "No Bellows" is Anvil, anvil-game and Tongs

@@ -111,6 +111,9 @@ bool InstallSaveInflate(anvil::Host& host, Mode mode);  // prototype, off by def
 bool InstallSaveWake(anvil::Host& host, Mode mode);  // off by default, in the Default and M&T 3.0 profiles
 bool InstallTransferRead(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportTransferRead();  // at exit: transfer_read.tsv once more
+void SetSaveParallelAhead(bool on);  // the value save_parallel_ahead, before InstallSaveParallel
+bool InstallSaveParallel(anvil::Host& host, Mode mode);  // prototype, off by default
+void NoteSaveParallelSession(bool active, bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -223,6 +226,7 @@ void ReportProvinceViewLeak();
 void ReportSaveCompress();
 void ReportTransferSkip();
 void ReportSaveWake();
+void ReportSaveParallel();
 void ReportHistoryAdd();
 void ReportFixedRead();
 void ReportFramePacing();
