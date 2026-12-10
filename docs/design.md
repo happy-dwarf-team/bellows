@@ -2719,7 +2719,7 @@ separate processes without `-seed`, change in days per second with its 90 % inte
 | --- | ---: | ---: | --- |
 | Base game, Russia 1719 | 4 / 5 | +22.7 % (+19.7 to +28.5) | faster |
 | Anbennar 1444 | 11 / 12 | +1.0 % (-1.0 to +3.5) | not slower |
-| Ante Bellum 1444 | 13 / 13 | -1.5 % (-2.7 to +0.7) | inconclusive |
+| Ante Bellum 1444 (the mod before its update of 10 December 2026) | 13 / 13 | -1.5 % (-2.7 to +0.7) | inconclusive |
 | Meiou and Taxes 3.0, 1360 | 9 / 9 | -0.5 % (-1.7 to +3.2) | not slower |
 
 The gain follows the number of queries: about 60,000 a day on the Russia save, 800 to 3,000 on the others.
