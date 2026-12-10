@@ -938,24 +938,192 @@ build."eu4-1.37.5.2-gog-win64" = { rva = 0x96EA90 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x96EA90 }
 
 [symbol.score_strength]
-sha256 = "882915236D9946FC33BD04F11A22C22DA77AF11348A01F2FC1A498C809D3BD21"
-size = 20
 memory = "code"
 signature = "float (uint64_t flag, uint64_t army, void* province, uint8_t a4, int a5)"
-note = "AI army strength against a province (0x198C70 on the per-province table 0x242BA00)"
-build."eu4-1.37.5-steam-win64" = { rva = 0x102140 }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x102170 }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x102170 }
+values.threat_map = { at = 0x10C, rip_relative = 0x110, type = "const unsigned char" }
+note = "AI army strength against a province (0x198C70 on the per-province table 0x242BA00); up to the load of that table's address (threat_table)"
+
+[symbol.score_strength.build."eu4-1.37.5-steam-win64"]
+rva = 0x102140
+sha256 = "DB4B9D2E2C0BFE1368BC05E9758DC7B20C9CBA651EDF3A9A72590F24BE76B4EC"
+size = 272
+
+[symbol.score_strength.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x102170
+sha256 = "7202C7F3C9D7BF604392EC43850E81E3C6AA1A9B9E4D7F0B8766FA345A1B3D91"
+size = 272
+
+[symbol.score_strength.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x102170
+sha256 = "7202C7F3C9D7BF604392EC43850E81E3C6AA1A9B9E4D7F0B8766FA345A1B3D91"
+size = 272
 
 [symbol.score_table]
-sha256 = "793549986F8B7FB7A2BE6C20F510C401220E2212326760D4BD7F7EA00FCEBE32"
-size = 20
 memory = "code"
 signature = "int* (int* out, int64_t* entry, int delta, int64_t table, int64_t* extra)"
-note = "value of a per-province table entry at a date delta (called from 0x198C70)"
-build."eu4-1.37.5-steam-win64" = { rva = 0x1998F0 }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x199920 }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x199920 }
+values.threat_half = { at = 0x33, rip_relative = 0x37, type = "const float" }
+values.threat_pirates = { at = 0x81, rip_relative = 0x85, type = "const int" }
+values.threat_natives = { at = 0x9A, rip_relative = 0x9E, type = "const int" }
+values.threat_rebels = { at = 0xB1, rip_relative = 0xB5, type = "const int" }
+values.threat_flag = { at = 0xD3, rip_relative = 0xD7, type = "const float" }
+values.threat_start = { at = 0xE5, rip_relative = 0xE9, type = "const float" }
+values.threat_base = { at = 0xF4, rip_relative = 0xF8, type = "const float" }
+values.threat_strength = { at = 0x103, rip_relative = 0x107, type = "const float" }
+values.threat_countries = { at = 0x231, rip_relative = 0x235, type = "const unsigned char* const" }
+values.threat_result = { at = 0x5B2, rip_relative = 0x5B6, type = "const float" }
+note = "the threat of a province's units against an asking unit (called from 0x198C70): walks the province's bucket of the threat map (16-byte entries), checks each id's stamp in the map's table at +0x30, looks the unit up (0x14CF730), and weighs its strength (the caller's evaluator, vtable +8) by distance, allegiance (vtable +0x138), enemies (country +0x1548/+0x1554), relations (+0x1510, 0x48 per country, +0x1C) and trust (0x197540). The whole function: threat_table answers it and relies on these offsets and constants"
+
+[symbol.score_table.build."eu4-1.37.5-steam-win64"]
+rva = 0x1998F0
+sha256 = "AE325E47EE98FDCB7A8BB6A91373953701BB47AC266BA8C2AD6201B03FD2F68B"
+size = 1530
+
+[symbol.score_table.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x199920
+sha256 = "FEAE4BA5842196819C8BC032F9B5CC548B6D2A072B4217D5B2A1ADF0E9FEBF5E"
+size = 1530
+
+[symbol.score_table.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x199920
+sha256 = "FEAE4BA5842196819C8BC032F9B5CC548B6D2A072B4217D5B2A1ADF0E9FEBF5E"
+size = 1530
+
+[symbol.threat_country]
+memory = "code"
+signature = "int* (int* out, int64_t* entry, int delta, int64_t table, int64_t* extra)"
+values.threat_country_scale = { at = 0xC6, rip_relative = 0xCA, type = "const float" }
+note = "the threat of a province's units against an asking country (called from 0x198B00): the same walk as 0x1998F0 with the country's tag at evaluator +4, no friends and no own strength. The whole function (threat_table)"
+
+[symbol.threat_country.build."eu4-1.37.5-steam-win64"]
+rva = 0x199500
+sha256 = "18B10A673BCCC705FF6505718BAAB6BAD6A130A82AB20ACFC195D0C158D1CAA3"
+size = 1005
+
+[symbol.threat_country.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x199530
+sha256 = "49B940A3321354AB2BF67DFD91EDF263408162BEA9DF1F56ED71171B8D62DEB3"
+size = 1005
+
+[symbol.threat_country.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x199530
+sha256 = "49B940A3321354AB2BF67DFD91EDF263408162BEA9DF1F56ED71171B8D62DEB3"
+size = 1005
+
+[symbol.unit_lookup]
+memory = "code"
+signature = "void* (const uint32_t* id)"
+note = "looks an object up by its two-part id (a type above 0x1268 in the dynamic hash table, else the type's own table); the threat walks call it with the entry's unit id and take the result - 0x10 as the unit"
+
+[symbol.unit_lookup.build."eu4-1.37.5-steam-win64"]
+rva = 0x14CF730
+sha256 = "518ED2C689EF4A48C75D0F7868D9CB6FDFB6F3FA47730BC26BB954FCAE5FFC5C"
+size = 22
+
+[symbol.unit_lookup.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x14C92A0
+sha256 = "69A86BE9AF17B51AB7EDD6D504C3812CCE2E8D1D2A8392C11448AC8449950C40"
+size = 22
+
+[symbol.unit_lookup.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x14C92A0
+sha256 = "69A86BE9AF17B51AB7EDD6D504C3812CCE2E8D1D2A8392C11448AC8449950C40"
+size = 22
+
+[symbol.trust_country]
+memory = "code"
+signature = "uint8_t (void* country, void* other)"
+note = "whether the AI country trusts another (the threat walks' last test)"
+
+[symbol.trust_country.build."eu4-1.37.5-steam-win64"]
+rva = 0x197540
+sha256 = "7A96345BC15D924D2E51EA41BBDD109682160DFBF9469A81D0913BD658813F77"
+size = 22
+
+[symbol.trust_country.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x197570
+sha256 = "7A96345BC15D924D2E51EA41BBDD109682160DFBF9469A81D0913BD658813F77"
+size = 22
+
+[symbol.trust_country.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x197570
+sha256 = "7A96345BC15D924D2E51EA41BBDD109682160DFBF9469A81D0913BD658813F77"
+size = 22
+
+[symbol.army_allegiance]
+memory = "code"
+note = "an army's allegiance (vtable +0x138): the hiring country when 0x1A8B00 says condottiero, else the 8 bytes at +0xD0. The whole function; pinned, not hooked (threat_table compares vtable slots with it)"
+
+[symbol.army_allegiance.build."eu4-1.37.5-steam-win64"]
+rva = 0x1A8D20
+sha256 = "9BB1FA2DE72D6D94DC0D38156FAC1DC8C82FDD1E4ECAA685470487545DC5DA6D"
+size = 74
+
+[symbol.army_allegiance.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1A8D50
+sha256 = "9BB1FA2DE72D6D94DC0D38156FAC1DC8C82FDD1E4ECAA685470487545DC5DA6D"
+size = 74
+
+[symbol.army_allegiance.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1A8D50
+sha256 = "9BB1FA2DE72D6D94DC0D38156FAC1DC8C82FDD1E4ECAA685470487545DC5DA6D"
+size = 74
+
+[symbol.army_condottiero]
+memory = "code"
+note = "whether an army is a condottiero: false when the army's byte +0x227 is 0, whatever the DLC and thread state. The whole function; pinned, not hooked (threat_table)"
+
+[symbol.army_condottiero.build."eu4-1.37.5-steam-win64"]
+rva = 0x1A8B00
+sha256 = "26FFE9C004155D3D99B274568406D1A0C8D65C714E891CD61F3E258024C6A0DD"
+size = 101
+
+[symbol.army_condottiero.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x1A8B30
+sha256 = "C25C8871E696D214BC07BBB7E9FC5C03E12BB011C27B6575620AF3B7BBA58D93"
+size = 101
+
+[symbol.army_condottiero.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x1A8B30
+sha256 = "C25C8871E696D214BC07BBB7E9FC5C03E12BB011C27B6575620AF3B7BBA58D93"
+size = 101
+
+[symbol.plain_allegiance]
+memory = "code"
+note = "a getter of the 8 bytes at +0xD0, the allegiance (vtable +0x138) of the units that are not armies. The whole function; pinned, not hooked (threat_table compares vtable slots with it)"
+
+[symbol.plain_allegiance.build."eu4-1.37.5-steam-win64"]
+rva = 0xD0120
+sha256 = "849C0AF903769A068F4EC5AB30C7CF7156D52026CC5CA4749D132ECB538A7EC8"
+size = 14
+
+[symbol.plain_allegiance.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xD0150
+sha256 = "849C0AF903769A068F4EC5AB30C7CF7156D52026CC5CA4749D132ECB538A7EC8"
+size = 14
+
+[symbol.plain_allegiance.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xD0150
+sha256 = "849C0AF903769A068F4EC5AB30C7CF7156D52026CC5CA4749D132ECB538A7EC8"
+size = 14
+
+[symbol.strength_factor]
+memory = "code"
+note = "the per-thread strength cache's getter (vtable +8 of the threat queries' evaluator): one value per unit for the AI stage. The prologue; pinned, not hooked (threat_table keeps its answer memo only for evaluators whose slot is this)"
+
+[symbol.strength_factor.build."eu4-1.37.5-steam-win64"]
+rva = 0x177DF0
+sha256 = "B3D1E53E541793A95B5745FCCE45B9E1D553E5F671A961B064C55C672BB22569"
+size = 36
+
+[symbol.strength_factor.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x177E20
+sha256 = "B3D1E53E541793A95B5745FCCE45B9E1D553E5F671A961B064C55C672BB22569"
+size = 36
+
+[symbol.strength_factor.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x177E20
+sha256 = "B3D1E53E541793A95B5745FCCE45B9E1D553E5F671A961B064C55C672BB22569"
+size = 36
 
 # --- monthly_probe (modifier_merge also hooks 0x8EA420) ---------------------------
 
