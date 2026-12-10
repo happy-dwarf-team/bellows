@@ -2610,6 +2610,66 @@ Off in every profile. Missing for Default: a whole tick shown at most 2 % slower
 the series with that profile's own modules; the one above had Default's, whose `parfor_pool` runs the same stage's
 workers and is not in `mt3`.
 
+### stage_units (simulation, prototype)
+
+**What it solves.** In the AI stage `0x77D8A0` the army code asks the same things about units over and over, on
+every worker thread. Two of them have one answer for the whole stage:
+
+- *How strong is a unit* (`0x177DF0`). The game keeps the answer per thread, so each worker works out the units it
+  meets again. Here the first thread that asks works it out and the others read it.
+- *Is anybody in this province* (`0xEDD00`, the hostile army there or on its way in; `0xED7F0`, the days until one
+  arrives; `0x10D600` and its fixed-point twin `0x971B60`, the units standing there). All four walk the province's
+  unit list (`+0x350`), the first two the neighbours' lists as well. Most provinces are empty.
+
+In stack samples of AI-heavy days of Russia 1719 the self and callee time of these was 4.9 to 6.1 % (`0x177DF0`),
+2 % (`0xEDD00`), 0 to 0.8 % (`0xED7F0`) and 1.2 to 2.5 % (`0x10D600`) of the AI's samples.
+
+**The look.** A hook on the stage opens it. The first hooked call in it reads every province's unit list once
+(`stage_units_core.hpp`, `Build`): each unit goes into a table by address, and for each land unit (vtable `+0x88`
+says no) the province it stands in is noted, and the first province of its path (`+0x100`, count `+0x110`) as one
+it is on its way into. A province keeps "none", "one" (which) or "several" for each. Until the look is ready, and
+outside the stage, every call is the game's.
+
+**The answers.**
+
+| Function | Answered when | Answer |
+| --- | --- | --- |
+| `0x177DF0` | the unit is in the table and its strength is known | the strength; the caller's last argument is raised to the unit's pips, as the game does |
+| `0xEDD00` | no land unit but the asker stands there or is on its way in | the tag is left as it is |
+| `0xED7F0` | no land unit but the asker is on its way in | 10000 |
+| `0x10D600`, `0x971B60` | no land unit but the asker stands there | nothing is written |
+
+Everything else goes to the game's function. The look's answers are conservative: "on its way in" counts a unit
+anywhere on the map, where the game only looks at the neighbours.
+
+**What each answer depends on** (every field the game's function reads up to the answer):
+
+| Function | Reads | Kept as |
+| --- | --- | --- |
+| `0x177DF0` | its thread's map (by the unit's address, for the stage); the unit, and through it its country | the unit's address, for the stage |
+| `0xEDD00` | the province's list and its neighbours'; per unit its kind (`+0x88`), whether it is the asker, its path's first province; the rest only for a unit that passes those | province, asker, stage |
+| `0xED7F0` | the neighbours' lists, the same per unit; the sought size (its answer is 10000 at either outcome of that test when no unit was met) | province, asker, stage |
+| `0x10D600`, `0x971B60` | before the list: the asker's path and dates, for a value only the list's units use; then per unit its kind and whether it is the asker | province, asker, stage |
+
+**Writers.** The answers hold for the stage only if nothing the stage runs moves or changes a unit. The reachability
+scan of the threat table's section (5,864 functions) found no reachable writer of a province's unit list
+(`+0x350..+0x360`), of a unit's path (`+0x100`, `+0x108`, `+0x110`) or of the byte `+0x203`; the writers it lists
+are constructors, interface classes and destructors of other classes. The strength is the game's own claim: its
+map keeps a value for the stage without checking it. The scan does not cover indirect calls outside the listed
+vtables, nor mods; `"verify"` does.
+
+**Not taken, after the same reading.** `0x368560` reads relations, not units, and is 0.1 % of the AI's samples.
+`0x1A2280` (an army's access) needs a key of its own: the army's hiring country, its cargo, the country's access and
+an optional cache of flags. `0x10E140` writes values from the neighbours whatever units they hold, so an empty
+province does not end it.
+
+**Checks.** `"verify"` runs the game's function for every answer and compares: for `0x10D600` and `0x971B60` all 18
+outputs before and after. `"on"` does so for every 1024th answer of a thread and goes back to the game's functions
+for good after a difference. `stage_units.tsv` every 5 s: stages, looks taken and their time, units, calls,
+answers and checks per function, differences; `stage_units_diffs.tsv` the first 200 differences.
+
+Off in every profile until it has the runs CONTRIBUTING.md asks for.
+
 ### province_view_leak (interface)
 
 The province view's modifier list `0x13483B0` (view, modifiers, statics, triggered, with_box) fills three lists and,

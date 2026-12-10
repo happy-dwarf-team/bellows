@@ -1108,22 +1108,108 @@ size = 14
 
 [symbol.strength_factor]
 memory = "code"
-note = "the per-thread strength cache's getter (vtable +8 of the threat queries' evaluator): one value per unit for the AI stage. The prologue; pinned, not hooked (threat_table keeps its answer memo only for evaluators whose slot is this)"
+signature = "int64_t* (void* cache, int64_t* out, void* unit, int* most)"
+note = "the per-thread strength cache's getter (vtable +8 of the threat queries' evaluator): one value per unit for the AI stage, kept in the cache's map by the unit's address; raises *most to the unit's pips. What it answers depends on the unit only. The whole function: stage_units keeps one value per unit for all threads; threat_table only compares evaluators' slots with it"
 
 [symbol.strength_factor.build."eu4-1.37.5-steam-win64"]
 rva = 0x177DF0
-sha256 = "B3D1E53E541793A95B5745FCCE45B9E1D553E5F671A961B064C55C672BB22569"
-size = 36
+sha256 = "4AEE5EE9C4A05969929BFE66067D0F298A8B8BF48F53E272E8211FA4FAD1BB05"
+size = 748
 
 [symbol.strength_factor.build."eu4-1.37.5.2-gog-win64"]
 rva = 0x177E20
-sha256 = "B3D1E53E541793A95B5745FCCE45B9E1D553E5F671A961B064C55C672BB22569"
-size = 36
+sha256 = "E529EAF6474C78450652EEC7BC4CF8A5195ED91096BCF5C957143C292635DCEA"
+size = 748
 
 [symbol.strength_factor.build."eu4-1.37.5.0-gog-win64"]
 rva = 0x177E20
-sha256 = "B3D1E53E541793A95B5745FCCE45B9E1D553E5F671A961B064C55C672BB22569"
-size = 36
+sha256 = "E529EAF6474C78450652EEC7BC4CF8A5195ED91096BCF5C957143C292635DCEA"
+size = 748
+
+[symbol.enemy_at]
+memory = "code"
+signature = "void (uint64_t* tag, void* army, uint64_t country, const void* province)"
+note = "the tag of a hostile army in a province or on its way into it from a neighbour: walks the province's unit list (+0x350; nodes {unit, , next}) and every neighbour's, leaves out fleets (vtable +0x88) and the asking army, and from the neighbours takes only units whose path (+0x100, count +0x110) starts with the province. Writes the tag only for a unit it takes. The whole function: stage_units leaves it out where no such unit can be"
+
+[symbol.enemy_at.build."eu4-1.37.5-steam-win64"]
+rva = 0xEDD00
+sha256 = "A1F179EBA1DB374FFBB59B551D54280F64B8F510E61DD8B811AEC233220026D0"
+size = 1539
+
+[symbol.enemy_at.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xEDD30
+sha256 = "9C50E90A9C741FEE577983818A5E353E3A440CC47D840E8CCB856982FC4D9724"
+size = 1539
+
+[symbol.enemy_at.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xEDD30
+sha256 = "9C50E90A9C741FEE577983818A5E353E3A440CC47D840E8CCB856982FC4D9724"
+size = 1539
+
+[symbol.enemy_arrival]
+memory = "code"
+signature = "int (void* army, const void* province, int regiments)"
+values.stage_world = { at = 0x13A, rip_relative = 0x13E, type = "const unsigned char* const" }
+values.provinces_offset = { at = 0x141, size = 4, is = 0x1CA8 }
+values.province_size = { at = 0x133, size = 4, is = 0x2E10 }
+values.province_units_offset = { at = 0x149, size = 4, is = 0x350 }
+note = "the days until a hostile army enters a province from a neighbour, 10000 when none does: the neighbour walk of enemy_at. The whole function (stage_units)"
+
+[symbol.enemy_arrival.build."eu4-1.37.5-steam-win64"]
+rva = 0xED7F0
+sha256 = "796A7F94142EFCCD65ECB6C1BA59DAA6062EE6484295E46E14361E667C5C84D7"
+size = 1290
+
+[symbol.enemy_arrival.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xED820
+sha256 = "63869CFF24C20793A42BB3E55D0E898EF9FDB2DEA9FE4556B4C70059D4BC9199"
+size = 1290
+
+[symbol.enemy_arrival.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xED820
+sha256 = "63869CFF24C20793A42BB3E55D0E898EF9FDB2DEA9FE4556B4C70059D4BC9199"
+size = 1290
+
+[symbol.units_in_province]
+memory = "code"
+signature = "void (uint64_t province, uint64_t army, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7, uint64_t a8, uint64_t a9, uint64_t a10, uint64_t a11, uint64_t a12, uint64_t a13, uint64_t a14, uint64_t a15, uint64_t a16, uint64_t a17, uint64_t a18, uint64_t a19, uint64_t a20, uint64_t a21, uint64_t a22, uint64_t a23)"
+values.stage_map = { at = 0x205, rip_relative = 0x209, type = "const unsigned char* const" }
+note = "counts the units that stand in a province for the army AI (23 arguments, floats): walks its unit list and leaves out fleets and the asking army; writes nothing when no other unit stands there. The whole function (stage_units)"
+
+[symbol.units_in_province.build."eu4-1.37.5-steam-win64"]
+rva = 0x10D600
+sha256 = "DAFE813CEFC1D54A6227473A511F89E73CD5DE8081FF1E3DBE1E0419C4DDA092"
+size = 2872
+
+[symbol.units_in_province.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x10D630
+sha256 = "B1A4EA110FD09C43379A54B7662308AE5A95E9475A910BC6125D9F012EA8AABC"
+size = 2872
+
+[symbol.units_in_province.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x10D630
+sha256 = "B1A4EA110FD09C43379A54B7662308AE5A95E9475A910BC6125D9F012EA8AABC"
+size = 2872
+
+[symbol.units_in_province_fixed]
+memory = "code"
+signature = "void (uint64_t province, uint64_t army, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7, uint64_t a8, uint64_t a9, uint64_t a10, uint64_t a11, uint64_t a12, uint64_t a13, uint64_t a14, uint64_t a15, uint64_t a16, uint64_t a17, uint64_t a18, uint64_t a19, uint64_t a20, uint64_t a21, uint64_t a22, uint64_t a23)"
+note = "units_in_province with fixed-point sums. The whole function (stage_units)"
+
+[symbol.units_in_province_fixed.build."eu4-1.37.5-steam-win64"]
+rva = 0x971B60
+sha256 = "F9B2EABC6147716E5D3D5358B15CA550E227BD54377234A31A2F26C23478851D"
+size = 2752
+
+[symbol.units_in_province_fixed.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x970D90
+sha256 = "C96F7569BE0498DB8B4E8FA01AD8D28BE968E60E7CFCEC013A86CCC6022DCA4A"
+size = 2752
+
+[symbol.units_in_province_fixed.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x970D90
+sha256 = "C96F7569BE0498DB8B4E8FA01AD8D28BE968E60E7CFCEC013A86CCC6022DCA4A"
+size = 2752
 
 # --- monthly_probe (modifier_merge also hooks 0x8EA420) ---------------------------
 
