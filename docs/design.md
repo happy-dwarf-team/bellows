@@ -3005,9 +3005,9 @@ and a difference is put in one class: the memo (the stored answer's reads differ
 read named), the copy (a fresh copy differs, first differing entry and field named), the walk (the live walk differs
 from the game's) or other. `threat_table_diffs.tsv` has the counts per class and the first 400 differences.
 
-**Results** (9-10 December 2026, [measurements](measurements.md#module-by-module)). `"verify"`: 0 differences on all four
+**Results** (9-11 December 2026, [measurements](measurements.md#module-by-module)). `"verify"`: 0 differences on all four
 saves: 11,807,917 queries on the base game's Russia save of 1719, 872,409 on Anbennar, 303,116 on Ante Bellum and
-1,093,150 on Meiou and Taxes 3.0. Whole tick with the module against without it, Default's modules in both arms,
+1,093,150 on Meiou and Taxes 3.0 (1,120,854 with the `mt3` profile's modules). Whole tick with the module against without it, Default's modules in both arms,
 separate processes without `-seed`, change in days per second with its 90 % interval:
 
 | Save | Runs off / on | Change | Verdict at 2 % |
@@ -3016,6 +3016,7 @@ separate processes without `-seed`, change in days per second with its 90 % inte
 | Anbennar 1444 | 11 / 12 | +1.0 % (-1.0 to +3.5) | not slower |
 | Ante Bellum 1444 (the mod before its update of 10 December 2026) | 13 / 13 | -1.5 % (-2.7 to +0.7) | inconclusive |
 | Meiou and Taxes 3.0, 1360 | 9 / 9 | -0.5 % (-1.7 to +3.2) | not slower |
+| The same with the `mt3` profile's modules | 9 / 8 | +0.5 % (-5.7 to +3.2) | inconclusive |
 
 The gain follows the number of queries: about 60,000 a day on the Russia save, 800 to 3,000 on the others.
 
