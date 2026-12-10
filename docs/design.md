@@ -2857,7 +2857,12 @@ not affected.
 
 ### save_checksum (saving and loading, prototype)
 
-Off by default. `0x171F3F0` (slot `+0x98` of the memory file's vtable) is the save's 32-bit checksum. With count
+Off by default; on in the Default profile: the lab's series of 9–10 December 2026 with the module alone show the
+autosave's stop of the game faster and the whole tick not slower on the base game, Anbennar and Ante Bellum
+([measurements](measurements.md#saving-and-continue)). Not in `mt3`: on Meiou and Taxes 3.0 (1512) the whole tick
+stayed inconclusive in both series (n = 12: −1.61..+4.53 %; n = 8: −5.03..+3.80 %).
+
+`0x171F3F0` (slot `+0x98` of the memory file's vtable) is the save's 32-bit checksum. With count
 `-1` it covers the inline length (`+0x48`) plus the vector's (`+0x38`, `end - begin` in 32 bits). It rewinds the
 file through slot `+0x70`, then runs two 16-bit sums over the inline buffer (`+0x40`) and after it over the vector:
 per byte `a = a + x` and `b = b + a`, and a sum that passes `0xFFFF` becomes 1. It adds the bytes it summed to the
@@ -2992,8 +2997,8 @@ observer, arm B the PR's build without the module, arm X the same build with it.
 
 Default does not take it: the stop was faster on all three of its saves, and the tick passed on the base game and
 Ante Bellum, but on Anbennar the whole tick stayed inconclusive (n=11/10: −0.24..+2.83 %; a third series alone,
-n=5/4: −3.32..+2.29 %). M&T 3.0 passed all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick
-−1.80..+1.35 %).
+n=5/4: −3.32..+2.29 %; a fourth of 9–10 December 2026 with its top-up, n=17/17: −2.88..+2.17 %). M&T 3.0 passed
+all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick −1.80..+1.35 %).
 
 ### transfer_read (loading in multiplayer, prototype)
 

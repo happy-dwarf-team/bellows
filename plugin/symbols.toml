@@ -5148,7 +5148,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x179F1E }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x179F4E }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x179F4E }
 
-# --- save_checksum (prototype, off by default) ------------------------------------------------
+# --- save_checksum (prototype, on in the Default profile) -------------------------------------
 
 [symbol.save_checksum]
 sha256 = "176D175FDE7FF4E6C11B3522ACC7F73F284AB1A4E63B1515B97E2F044332D9ED"
