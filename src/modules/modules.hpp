@@ -58,10 +58,6 @@ bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by def
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
 // The game's bucket walk of a string-keyed map (0x1FD1A0): out[1] = the node with the name or null.
-using FindFn = void** (*)(void* map, void** out, const void* name, std::uint64_t hash);
-extern FindFn g_variableIndexFind;  // variable_index's lookup while it is on, for variable_read; else null
-bool InstallVariableIndex(anvil::Host& host, Mode mode);  // prototype, off by default
-void NoteVariableIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -91,9 +87,6 @@ bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in th
 void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
 bool InstallModifierAddCalcOnce(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportModifierAddCalcOnce();  // at exit: modifier_add_calc_once.tsv once more
-bool InstallRebelPickMemo(anvil::Host& host, Mode mode);  // prototype, off by default
-void ReportRebelPickMemo();  // at exit: rebel_pick_memo.tsv once more
-void NoteRebelPickMemoSession() noexcept;  // from anvil-game's session event: spans and kept answers start again
 bool InstallArmyPowerMemo(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportArmyPowerMemo();  // at exit: army_power_memo.tsv once more
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
@@ -104,7 +97,6 @@ bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by d
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallModifierResetInPlace(anvil::Host& host, Mode mode);  // prototype, off by default
-bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallGovnameSelect(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallTriggerSwitchCache(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteTriggerSwitchCacheSession() noexcept;  // from anvil-game's session event: the kept objects are freed

@@ -498,15 +498,6 @@ module = "diagnostics"
 advanced = true
 restart = true
 
-[setting.reform_validate_check]
-type = "bool"
-default = false
-label = "Check: Single reform potential check"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
 [setting.govname_select_check]
 type = "bool"
 default = false
@@ -664,24 +655,6 @@ restart = true
 type = "bool"
 default = false
 label = "Check: Single add recalculation"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
-[setting.variable_index_check]
-type = "bool"
-default = false
-label = "Check: Script variable index"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
-[setting.rebel_pick_memo_check]
-type = "bool"
-default = false
-label = "Check: Rebel type memo"
 description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true

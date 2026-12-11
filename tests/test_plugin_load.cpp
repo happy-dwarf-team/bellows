@@ -186,7 +186,6 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"month_loops", CFG_MONTH_LOOPS_CHECK},
     {"modifier_reset_once", CFG_MODIFIER_RESET_ONCE_CHECK},
     {"modifier_reset_in_place", CFG_MODIFIER_RESET_IN_PLACE_CHECK},
-    {"reform_validate", CFG_REFORM_VALIDATE_CHECK},
     {"govname_select", CFG_GOVNAME_SELECT_CHECK},
     {"trigger_switch_cache", CFG_TRIGGER_SWITCH_CACHE_CHECK},
     {"parfor_tasks", CFG_PARFOR_TASKS_CHECK},
@@ -196,7 +195,6 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"is_number", CFG_IS_NUMBER_CHECK},
     {"province_modifier_heap", CFG_PROVINCE_MODIFIER_HEAP_CHECK},
     {"variable_read", CFG_VARIABLE_READ_CHECK},
-    {"variable_index", CFG_VARIABLE_INDEX_CHECK},
     {"variable_op", CFG_VARIABLE_OP_CHECK},
     {"province_view_leak", CFG_PROVINCE_VIEW_LEAK_CHECK},
     {"knowledge_index", CFG_KNOWLEDGE_INDEX_CHECK},
@@ -210,7 +208,6 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"fixed_read", CFG_FIXED_READ_CHECK},
     {"checksum_defer", CFG_CHECKSUM_DEFER_CHECK},
     {"unit_name_index", CFG_UNIT_NAME_INDEX_CHECK},
-    {"rebel_pick_memo", CFG_REBEL_PICK_MEMO_CHECK},
     {"core_expiry", CFG_CORE_EXPIRY_CHECK},
     {"trade_access", CFG_TRADE_ACCESS_CHECK},
 };
@@ -297,7 +294,7 @@ constexpr const char* kShippedSlots[] = {
     "same_federation", "building_modifier_share", "province_view_leak", "knowledge_index", "save_compress",
     "variable_write", "transfer_skip", "save_checksum", "save_inflate", "diagnostics"};
 // Modules removed from plugin.toml since: their slots stay and read "off".
-const std::set<std::string> kRemovedModules = {};
+const std::set<std::string> kRemovedModules = {"reform_validate", "rebel_pick_memo", "variable_index"};
 
 // src/mode_slots.hpp against plugin.toml: append-only, one slot per module, no slot for a name that is not one.
 void CheckModeSlots(const std::vector<std::string>& manifest) {
@@ -918,10 +915,6 @@ int main(int argc, char** argv) {
                    SYM_BUILDING_MODIFIER_COPY_B, SYM_BUILDING_MODIFIER_MERGE, SYM_BUILDING_MODIFIER_ADD}) {
         assert(Live("redirect_call " + std::to_string(s)));
     }
-    // rebel_pick_memo: the call of the rebel type pick redirected, the two loop effects it alone hooks.
-    assert(Live("redirect_call " + std::to_string(SYM_REBEL_PICK_CALL)));
-    assert(Live("hook_function " + std::to_string(SYM_TRADE_NODE_MEMBER_EFFECT)));
-    assert(Live("hook_function " + std::to_string(SYM_REGION_EFFECT)));
     // unit_name_index: a hook of 0x2CE9D0 and its two unit walks replaced; with its check on, mid hooks at the
     // walks instead, so the game's own walks run.
     {
