@@ -458,6 +458,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "separatism_end"
+name = "Separatism end"
+description = "Prototype: the day a province's separatism ends is found without searching its owner's history. Same days."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "core_expiry"
 name = "Core expiry"
 description = "Prototype: the monthly check of cores skips a province's history when the core stays anyway. Same cores."

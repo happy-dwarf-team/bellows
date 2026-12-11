@@ -7355,6 +7355,125 @@ rva = 0x16F4D70
 sha256 = "CCD4C2FCA7475F4F1B4E5DB8904ED5E9C226F3C57E345560CC1D4A67D3E9D341"
 size = 1596
 
+# --- separatism_end (prototype, off by default) -----------------------------------------------
+# The day a province's separatism ends (0xA08C10). The module hooks the function for its check, and the place before
+# its walk over the owner's history; it forgets what it knows where the game makes an entry for a change of tag.
+
+[symbol.separatism_end]
+memory = "code"
+signature = "int* (void* province, int* day, const int* years, bool withSeparatism, bool log)"
+values.owner_offset = { at = 0x52, size = 4, is = 0x468 }
+values.history_offset = { at = 0x27c, size = 4, is = 0x11C8 }
+values.next_offset = { at = 0x28b, size = 1, is = 0x10 }
+values.kind_slot = { at = 0x294, size = 4, is = 0x80 }
+values.tag_change_kind = { at = 0x299, size = 4, is = 0x2D1F }
+values.list_offset = { at = 0x2ad, size = 1, is = 0x20 }
+values.cores_end_offset = { at = 0x304, size = 4, is = 0x498 }
+values.cores_offset = { at = 0x30b, size = 4, is = 0x490 }
+values.separatism_country_db = { at = 510, rip_relative = 514, type = "const unsigned char* const" }
+values.countries_offset = { at = 0x20d, size = 4, is = 0x118 }
+note = "the day a province's separatism ends (0x29C77F8 when it has no end); the whole function"
+
+[symbol.separatism_end.build."eu4-1.37.5-steam-win64"]
+rva = 0xA08C10
+sha256 = "465A314D89D3866C6D514EECED8779E3DCC1036A739EDE5C349FFB1CDF087F06"
+size = 1132
+
+[symbol.separatism_end.build."eu4-1.37.5.2-gog-win64"]
+rva = 0xA07BF0
+sha256 = "1A24FE031FF5156A81F9786E56FE5E2DB9093192EB9FC8900673AB66924419C3"
+size = 1132
+
+[symbol.separatism_end.build."eu4-1.37.5.0-gog-win64"]
+rva = 0xA07BF0
+sha256 = "1A24FE031FF5156A81F9786E56FE5E2DB9093192EB9FC8900673AB66924419C3"
+size = 1132
+
+[symbol.separatism_choice]
+sha256 = "EB178584F11176AFD53BC2A17B3A6407234B4452857C9F83C829060822FEB563"
+size = 7
+memory = "code"
+note = "0xA08C10, right before the lookup of the core's day and the walk over the owner's history: mov r8, [r15+0x468] (r15 = province, edi = the day its owner got it); hooked, the module may resume at separatism_years or separatism_no_end"
+build."eu4-1.37.5-steam-win64" = { rva = 0xA08E58 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA07E38 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA07E38 }
+
+[symbol.separatism_years]
+sha256 = "9F6D99E84C4332CDBDB5A16886C8DBFC9867D250F785930AFB7BCA25E5D9F058"
+size = 8
+memory = "code"
+note = "0xA08C10, the end is the owner's day plus the years: mov r13d, [rsp+0xA0]"
+build."eu4-1.37.5-steam-win64" = { rva = 0xA08F49 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA07F29 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA07F29 }
+
+[symbol.separatism_no_end]
+sha256 = "9B2204B435831DD6F40A0D7DDC0EA2C31D60CAA2F8070C5D6B51C6CBF48AD1F0"
+size = 8
+memory = "code"
+note = "0xA08C10, no end: movzx esi, byte ptr [rsp+0xB8], then the last register loads"
+build."eu4-1.37.5-steam-win64" = { rva = 0xA08FD8 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA07FB8 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA07FB8 }
+
+[symbol.separatism_core_added]
+memory = "code"
+signature = "int* (const void* province, int* day, unsigned long long tag)"
+note = "the day a tag's core on a province was added, from the province's core vector (+0xA0); the whole function"
+
+[symbol.separatism_core_added.build."eu4-1.37.5-steam-win64"]
+rva = 0x9FA1A0
+sha256 = "EB547B46F05731BA3EFCE54279D0BB49037F7F8431F7B3DE7B6A234BA9154636"
+size = 133
+
+[symbol.separatism_core_added.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x9F9180
+sha256 = "8CE5335D389A874FC72B316182AA6C11DA167E870DCEF244F5BC8DC06EF24125"
+size = 133
+
+[symbol.separatism_core_added.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x9F9180
+sha256 = "8CE5335D389A874FC72B316182AA6C11DA167E870DCEF244F5BC8DC06EF24125"
+size = 133
+
+[symbol.separatism_tag_changed]
+memory = "code"
+note = "0x763B70 (a country changes its tag): the vtable of the new history entry, lea rax, [rip+...]; hooked"
+
+[symbol.separatism_tag_changed.build."eu4-1.37.5-steam-win64"]
+rva = 0x766169
+sha256 = "5CD9E11210C9B1ECA15F582E0798FDC6C8E09FFB61A4837024E990F899165443"
+size = 7
+
+[symbol.separatism_tag_changed.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x765329
+sha256 = "D058DABF0E3BB799C9BA42AF5005A67C93C37B2DCEFF7BD7B78D0A1ABE1BF7E0"
+size = 7
+
+[symbol.separatism_tag_changed.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x765329
+sha256 = "D058DABF0E3BB799C9BA42AF5005A67C93C37B2DCEFF7BD7B78D0A1ABE1BF7E0"
+size = 7
+
+[symbol.separatism_tag_read]
+memory = "code"
+note = "0x2976F0 (a country's history is read): the vtable of a new entry for a change of tag, lea rax, [rip+...]; hooked. With separatism_tag_changed the only code that makes one"
+
+[symbol.separatism_tag_read.build."eu4-1.37.5-steam-win64"]
+rva = 0x298A35
+sha256 = "9CF9D1643CE937CFD0E88229EEECB617685F6F740B0EB7D9CFF7F23E2CC564D2"
+size = 7
+
+[symbol.separatism_tag_read.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x2989E5
+sha256 = "0C6A13B98552DABAA228C51C7D95180D75726DD53E5B0502767C5087FF3581AE"
+size = 7
+
+[symbol.separatism_tag_read.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x2989E5
+sha256 = "0C6A13B98552DABAA228C51C7D95180D75726DD53E5B0502767C5087FF3581AE"
+size = 7
+
 # --- core_expiry (prototype, off by default) --------------------------------------------------
 # The monthly check of a country's cores on foreign provinces (0x302EE0), pinned whole with the functions whose reads
 # core_expiry_core.hpp writes out. The module replaces the first instruction of the history scans and resumes at the

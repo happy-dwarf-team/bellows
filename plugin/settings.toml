@@ -804,6 +804,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.separatism_end_check]
+type = "bool"
+default = false
+label = "Check: Separatism end"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.core_expiry_check]
 type = "bool"
 default = false
