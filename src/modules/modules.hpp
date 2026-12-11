@@ -52,6 +52,8 @@ bool InstallProvinceModifierView(anvil::Host& host, Mode mode);
 bool InstallArmySearchMemo(anvil::Host& host, Mode mode);
 bool InstallNavalBases(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
 bool InstallRoughTravel(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
+void SetRouteWalk(bool on);  // army_route_walk: whether InstallArmySearchMemo also installs the route walk
+bool InstallRouteWalk(anvil::Host& host, Mode mode);  // from InstallArmySearchMemo, its switch
 bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -87,11 +89,17 @@ bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by 
 void ReportSameFederation();  // at exit: same_federation.tsv once more
 bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
 void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
+bool InstallModifierAddCalcOnce(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportModifierAddCalcOnce();  // at exit: modifier_add_calc_once.tsv once more
 bool InstallRebelPickMemo(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportRebelPickMemo();  // at exit: rebel_pick_memo.tsv once more
 void NoteRebelPickMemoSession() noexcept;  // from anvil-game's session event: spans and kept answers start again
+bool InstallArmyPowerMemo(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportArmyPowerMemo();  // at exit: army_power_memo.tsv once more
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
+bool InstallCoreExpiry(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallTradeAccess(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -109,8 +117,12 @@ bool InstallSaveInflate(anvil::Host& host, Mode mode);  // prototype, off by def
 bool InstallSaveWake(anvil::Host& host, Mode mode);  // off by default, in the Default and M&T 3.0 profiles
 bool InstallTransferRead(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportTransferRead();  // at exit: transfer_read.tsv once more
+void SetSaveParallelAhead(bool on);  // the value save_parallel_ahead, before InstallSaveParallel
+bool InstallSaveParallel(anvil::Host& host, Mode mode);  // prototype, off by default
+void NoteSaveParallelSession(bool active, bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallThreatTable(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallVariableWrite(anvil::Host& host, Mode mode);  // prototype, off by default
 void SetVariableWriteThreads(bool on);  // the value variable_write_threads, before InstallVariableWrite
 void NoteKnowledgeIndexSession() noexcept;  // from anvil-game's session event: the indexes are rebuilt
@@ -214,12 +226,14 @@ void ReportProvinceModifierView();
 void ReportArmySearchMemo();
 void ReportNavalBases();  // from ReportArmySearchMemo
 void ReportRoughTravel();  // from ReportArmySearchMemo
+void ReportRouteWalk();  // from ReportArmySearchMemo
 void ReportPopsPacing();
 void ReportNeverThrottle();
 void ReportProvinceViewLeak();
 void ReportSaveCompress();
 void ReportTransferSkip();
 void ReportSaveWake();
+void ReportSaveParallel();
 void ReportHistoryAdd();
 void ReportFixedRead();
 void ReportFramePacing();
@@ -229,6 +243,8 @@ void ReportFramePacing();
 // state asked for, an anvil::Error when Anvil refused a change.
 bool SwitchParforPool(anvil::Host& host, bool on);
 bool SwitchEtsLookup(anvil::Host& host, bool on);
+bool SwitchCoreExpiry(anvil::Host& host, bool on);
+bool SwitchTradeAccess(anvil::Host& host, bool on);
 bool SwitchModifierResetOnce(anvil::Host& host, bool on);
 bool SwitchModifierResetFresh(anvil::Host& host, bool on);  // the first reset alone
 // One installed module, as plugin.cpp's table knows it.
