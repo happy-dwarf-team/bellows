@@ -255,6 +255,8 @@ struct Bellows : anvil::Plugin {
             Feature("modifier_add_calc_once", sb::InstallModifierAddCalcOnce, &cfg::modifier_add_calc_once_check),
             // prototype, off by default: a redirect of the call at 0xA257F0, hooks of six loop effects.
             Feature("rebel_pick_memo", sb::InstallRebelPickMemo, &cfg::rebel_pick_memo_check),
+            // prototype, off by default: a block of 0x302EE0 and, for its check, one or two sites of it.
+            Feature("core_expiry", sb::InstallCoreExpiry, &cfg::core_expiry_check),
             // prototype, off by default: 0x38B070.
             Feature("trade_access", sb::InstallTradeAccess, &cfg::trade_access_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and

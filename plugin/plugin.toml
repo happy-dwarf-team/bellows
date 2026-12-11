@@ -458,6 +458,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "core_expiry"
+name = "Core expiry"
+description = "Prototype: the monthly check of cores skips a province's history when the core stays anyway. Same cores."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "trade_access"
 name = "Trade node access"
 description = "Prototype: a country's list of trade nodes is made with one look at its agreements. Same lists."
