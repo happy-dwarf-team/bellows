@@ -42,7 +42,7 @@ code only.
 | `never_throttle` | Simulation, off by default, on in the Default and M&T 3.0 profiles: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
-| `save_wake` | Saving and loading, off by default, on in the M&T 3.0 profile: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | monthly autosave stop: M&T 3.0 1,642 → 1,600 ms, base game 625 → 593 ms (series, PR #370) |
+| `save_wake` | Saving and loading, off by default, on in the Default and M&T 3.0 profiles: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | monthly autosave stop: M&T 3.0 1,642 → 1,600 ms, base game 625 → 593 ms (series, PR #370) |
 | `transfer_read` | Loading in multiplayer, prototype, off by default, on in the Default and M&T 3.0 profiles: a joining player's read of each received save chunk joins the chunk's text without copying everything read so far at every 510-character token (§6a) | ten joins of a 1795 save, six with the module: no text cut, 1.15 GB not copied, the join not slower (§6a) |
 | `save_parallel` | Saving, off by default, on in the Default and M&T 3.0 profiles (with `save_parallel_ahead`): the gamestate's province and country blocks written on several threads into private copies of the save's file, while the main thread writes the rest, and appended in order; single player, text saves (§6a) | monthly autosave stop: base game 559 → 272 ms, Anbennar 1,052 → 408 ms, Ante Bellum 832 → 297 ms, Meiou and Taxes 1,589 → 1,111 ms ([measurements](measurements.md#saving-and-continue)) |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
@@ -3281,7 +3281,7 @@ arm after one top-up) and the peak memory not higher (at most +0.12 %).
 
 ### save_wake (saving and loading)
 
-Off by default, on in the M&T 3.0 profile; Default does not take it (below).
+Off by default, on in the Default and M&T 3.0 profiles.
 
 **What it solves.** The game runs a save (`0x5CDE60`), the load task (`0x5CDC60`), the cached-data rebuild
 (`0x776B90`) and the random new world generation (`0xD84490`) on the main thread and starts a helper thread (a tbb
@@ -3323,10 +3323,14 @@ A private profile per set with `autosave="MONTHLY"`, `compress_autosave=no`, the
 observer, arm B the PR's build without the module, arm X the same build with it. The expected size of the gain
 (about 25 ms of a 0.5 to 2 s stop) is about 1 to 5 %; every set should resolve it.
 
-Default does not take it: the stop was faster on all three of its saves, and the tick passed on the base game and
-Ante Bellum, but on Anbennar the whole tick stayed inconclusive (n=11/10: −0.24..+2.83 %; a third series alone,
-n=5/4: −3.32..+2.29 %; a fourth of 9–10 December 2026 with its top-up, n=17/17: −2.88..+2.17 %). M&T 3.0 passed
-all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick −1.80..+1.35 %).
+M&T 3.0 passed all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick −1.80..+1.35 %). Default took it on
+11 December 2026. Until then it was left out for Anbennar's days: the stop was faster on all three of its saves, but
+the whole tick there stayed inconclusive (n=11/10: −0.24..+2.83 %; a third series alone, n=5/4: −3.32..+2.29 %; a
+fourth with its top-up, n=17/17: −2.88..+2.17 %). No day's work calls what the module changes, so the bar of the
+last series, set before it ran, was the stop and the autosave's write; the days only had to be not shown slower.
+Default by now has `save_parallel` and `save_checksum`, which makes the rest of the stop shorter. With 6 games per
+arm the stop was faster on the base game 1719 (−15.80..−5.63 %), Anbennar 1700 (−10.69..−1.89 %) and Ante Bellum
+1710 (at most −4.18 %) ([measurements](measurements.md#saving-and-continue)).
 
 ### transfer_read (loading in multiplayer, prototype)
 

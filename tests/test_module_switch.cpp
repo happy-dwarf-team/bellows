@@ -149,6 +149,8 @@ int main() {
     // loop's own time on Anbennar, a guard on the tick's work on three saves); on M&T 3.0 it has too little to save.
     // unit_name_index: Default only (its card proposes no other profile).
     // Default also sums saves on several threads (save_checksum: series on the base game, Anbennar and Ante Bellum).
+    // Both wake the loading screen's helper at the end of a save (save_wake: series on the autosave's stop on the same
+    // three and on M&T 1570).
     // Both write their saves' provinces and countries on several threads beside the rest (save_parallel, with
     // save_parallel_ahead: a check and a series on the same three and on M&T 1570).
     defaultValues.insert("save_parallel_ahead");
@@ -156,8 +158,8 @@ int main() {
     // Both move the main thread off an efficiency core (main_affinity: a series on the whole mask of a hybrid CPU
     // on the same three and on M&T 1570).
     expect("default", nullptr,
-           with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan", "save_checksum", "save_parallel",
-                 "main_affinity"}),
+           with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan", "save_checksum",
+                 "save_wake", "save_parallel", "main_affinity"}),
            defaultValues);
     // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
     mt3Values.insert("province_flag_test");
@@ -170,8 +172,7 @@ int main() {
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
     // trigger_switch pulse, its province modifier recalculations and its government names. modifier_reset_in_place
     // is in no profile: the whole tick stayed inconclusive on Anbennar and, after bellows#397, on M&T 1512.
-    // save_wake: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only. save_checksum the other
-    // way round: its whole tick stayed inconclusive on M&T 1512, so Default only.
+    // save_checksum: its whole tick stayed inconclusive on M&T 1512, so Default only.
     // unit_name_index is in Default and, after its own M&T 1570 series, in M&T 3.0 too.
     // variable_op: its check's timer and a switched series on M&T 1570.
     expect("mt3", "2630437525",
