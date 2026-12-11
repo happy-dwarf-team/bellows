@@ -13,12 +13,20 @@
 // tracker remembers, per thread, the object the last first reset left; the next second reset may be left out only
 // for that object, and it consumes the mark. A nested recalculation consumes the mark with its own second reset,
 // so the outer one runs the game's reset.
+//
+// The first reset can go too when the object already is what the constructor leaves. 0x327DC0 resets the object
+// before it looks at the country, and leaves at once for one that no longer exists, so such a country's object is
+// reset over and over without anything in between. Fresh proves it from the object itself: its own fields and all of
+// its 109 sub-objects compare equal, as the game reads them, with an object the constructor built (the pattern), and
+// its value array with the pattern's (modifier_reset_in_place_core.hpp has the layout and the comparison).
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <vector>
+
+#include "modifier_reset_in_place_core.hpp"
 
 namespace sb::reset_once {
 
@@ -41,6 +49,17 @@ inline bool Claim(Tracker& tracker, const void* object) noexcept {
     const bool fresh = tracker.fresh == object;
     tracker.fresh = nullptr;
     return fresh;
+}
+
+// Whether the object of `country` is as the constructor leaves it. `pattern` is an object the constructor built, for
+// any country; nothing else uses it, so its parent field is set here. The state (0 once built, 2 once the
+// contributions are in) answers for nearly every living country.
+inline bool Fresh(const void* object, const void* country, void* pattern) noexcept {
+    const auto* o = static_cast<const std::uint8_t*>(object);
+    if (reset_in_place::U32(o + reset_in_place::kState) != 0) return false;
+    if (reset_in_place::Ptr(o + reset_in_place::kParent) != country) return false;
+    std::memcpy(static_cast<std::uint8_t*>(pattern) + reset_in_place::kParent, &country, sizeof country);
+    return reset_in_place::Compare(object, pattern).Same();
 }
 
 // The check: the object's bytes and its value array right after the first reset, compared at the second.

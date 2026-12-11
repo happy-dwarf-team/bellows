@@ -7901,3 +7901,45 @@ size = 855
 rva = 0x28A620
 sha256 = "D51E5E67791EFDD5850AFCE9905EB0F2D8A3C88420E417136623A397BF1F7971"
 size = 855
+
+# modifier_reset_once's first reset: the object's constructor and destructor.
+
+[symbol.modifier_object_destroy]
+memory = "code"
+signature = "void (void* object)"
+note = "the destructor of a country's modifier object (country + 0x28C8, 0x6DF8 bytes); the whole function"
+
+[symbol.modifier_object_destroy.build."eu4-1.37.5-steam-win64"]
+rva = 0x93AE10
+sha256 = "F84DC986127360291E9E3652846CCAB58E99738F1A4D8BCAD5B250A80160872A"
+size = 1251
+
+[symbol.modifier_object_destroy.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x93A040
+sha256 = "C95DA561DBA9D62A0E2B8F9FF21BEB9832C6506AFD4AF91523612856A07BEFC4"
+size = 1251
+
+[symbol.modifier_object_destroy.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x93A040
+sha256 = "C95DA561DBA9D62A0E2B8F9FF21BEB9832C6506AFD4AF91523612856A07BEFC4"
+size = 1251
+
+[symbol.modifier_object_construct]
+memory = "code"
+signature = "void* (void* object, void* country)"
+note = "the constructor of a country's modifier object; the whole function"
+
+[symbol.modifier_object_construct.build."eu4-1.37.5-steam-win64"]
+rva = 0x939EF0
+sha256 = "3D355961ED2CC8CED32D5DC558E3DEBEF467E67D5DD8D337FD5CF66CB49EC0D8"
+size = 3668
+
+[symbol.modifier_object_construct.build."eu4-1.37.5.2-gog-win64"]
+rva = 0x939120
+sha256 = "4DA2C898B0877AA9C0830C83672623D76AD64B0E52C0DE9F2F1F54D53FDF5FDA"
+size = 3668
+
+[symbol.modifier_object_construct.build."eu4-1.37.5.0-gog-win64"]
+rva = 0x939120
+sha256 = "4DA2C898B0877AA9C0830C83672623D76AD64B0E52C0DE9F2F1F54D53FDF5FDA"
+size = 3668
