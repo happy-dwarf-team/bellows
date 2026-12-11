@@ -173,9 +173,9 @@ int main() {
     // save_wake: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only. save_checksum the other
     // way round: its whole tick stayed inconclusive on M&T 1512, so Default only.
     // unit_name_index is in Default and, after its own M&T 1570 series, in M&T 3.0 too.
-    // save_inflate: a load series on M&T 1512.
+    // save_inflate: a load series on M&T 1512. variable_op: its check's timer and a switched series on M&T 1570.
     expect("mt3", "2630437525",
-           with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
+           with({"province_flag_index", "variable_read", "variable_op", "trigger_switch_cache", "province_modifier_heap",
                  "govname_select", "building_modifier_share", "save_wake", "unit_name_index",
                  "save_parallel", "main_affinity", "save_inflate"}),
            mt3Values);
