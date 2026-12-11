@@ -39,9 +39,6 @@ std::vector<std::wstring> BuildAllList(const std::wstring& gameDir, const std::w
 // Profile key for a mod set: "<build>-<16 hex digits of FNV-1a(dlc_load.json)>".
 std::wstring ProfileKey(const char* buildId, const std::string& dlcLoadJson);
 
-// Folders of the enabled mods (descriptor "path", or the folder holding "archive").
-std::vector<std::wstring> ModFolders(const std::wstring& userDir, const std::vector<std::string>& enabledMods);
-
 // True when Windows answers that the file or a folder on its path does not exist. Any other failure
 // (no access, a name it refuses) says nothing about the file.
 bool FileGone(const std::wstring& path);

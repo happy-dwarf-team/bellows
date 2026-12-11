@@ -98,7 +98,8 @@ Cell* Find(Cell* cells, int size, const Key& key) noexcept {
 }
 
 // The first `want` return addresses on this thread's stack that are inside eu4.exe. Frames in other modules are
-// skipped: this probe's own, and Bellows' links that pass a call on (the call-site redirects of verifypath_listing and listing_lookup), so the key names the game's callers.
+// skipped: this probe's own, and Bellows' links that pass a call on (the call-site redirects of
+// verifypath_listing and listing_lookup), so the key names the game's callers.
 void ImageCallers(std::uint32_t* out, int want, void* fallback) noexcept {
     void* frames[10] = {};
     const USHORT n = RtlCaptureStackBackTrace(0, 10, frames, nullptr);
