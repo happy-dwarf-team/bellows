@@ -410,6 +410,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "army_power_memo"
+name = "Army strength sums"
+description = "Prototype: computes armies' daily strength in parallel before the country loop and reuses it. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "building_modifier_share"
 name = "Building modifier sharing"
 description = "Prototype: shares one copy of each building's modifier instead of copying it per recalculation. Same values."
@@ -429,6 +437,14 @@ default = false
 id = "unit_name_index"
 name = "Unit name index"
 description = "Prototype: checks a new unit's name against a set of the country's unit names, not every unit. Same names."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "modifier_add_calc_once"
+name = "Single add recalculation"
+description = "Prototype: leaves out a province modifier recalculation that repeats the one just done. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -461,6 +477,14 @@ default = false
 id = "knowledge_index"
 name = "Knowledge refresh index"
 description = "Prototype: the daily knowledge refresh reads cores, claims and culture from indexes, not every province."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "threat_table"
+name = "Unit threat table"
+description = "Prototype: the AI's unit threat queries read a copy of the army positions taken once per day. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -515,6 +539,14 @@ default = false
 id = "transfer_read"
 name = "Transfer chunk read"
 description = "Prototype: a joining player reads each chunk of the received save without copying it over and over. Same data."
+group = "Saving"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "save_parallel"
+name = "Parallel save writing"
+description = "Prototype: writes a save's provinces and countries on several threads. Single player only. Same files."
 group = "Saving"
 affects_gameplay = false
 default = false
