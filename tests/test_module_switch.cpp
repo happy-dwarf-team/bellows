@@ -153,8 +153,11 @@ int main() {
     // save_parallel_ahead: a check and a series on the same three and on M&T 1570).
     defaultValues.insert("save_parallel_ahead");
     std::set<std::string> mt3Values = defaultValues;
+    // Both move the main thread off an efficiency core (main_affinity: a series on the whole mask of a hybrid CPU
+    // on the same three and on M&T 1570).
     expect("default", nullptr,
-           with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan", "save_checksum", "save_parallel"}),
+           with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan", "save_checksum", "save_parallel",
+                 "main_affinity"}),
            defaultValues);
     // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
     mt3Values.insert("province_flag_test");
@@ -173,7 +176,7 @@ int main() {
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
                  "govname_select", "building_modifier_share", "save_wake", "unit_name_index",
-                 "save_parallel"}),
+                 "save_parallel", "main_affinity"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {

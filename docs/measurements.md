@@ -386,6 +386,11 @@ runs are off / on.
 | `core_expiry` | As above, 181 days from 1 January 1700 | Anbennar, as above, with the game's stale byte of `0xBCB50` cleared: not slower (at most +0.33 %) | 140.3 ms | 140.3 ms | 8 | 11 Dec 2026 | [design](design.md#core_expiry-simulation-prototype) |
 | `core_expiry` | As above, 181 days from 1 January 1710 | Ante Bellum after its update of 10 December, as above, the byte left alone: not slower (at most +0.29 %) | 66.6 ms | 66.6 ms | 8 | 11 Dec 2026 | [design](design.md#core_expiry-simulation-prototype) |
 | `core_expiry` | As above, 181 days from 1 January 1570 | Meiou and Taxes 3.0, the `mt3` profile's modules (less `province_modifier_heap`, with `modifier_reset_in_place`), the random-draw counts within 0.01 %: not slower (at most +0.78 %) | 98.7 ms | 98.9 ms | 8 | 11 Dec 2026 | [design](design.md#core_expiry-simulation-prototype) |
+| `main_affinity` | 60 days from 17 March 1719 at speed 5, serial AI with a fixed `-seed` and the AI tie-break, `tick_profile` on, the first five days after the load left out: the tick's work, on an 8 + 16 core CPU (i9-13900KF) with the game on all 32 CPUs, as without an affinity tool (the other rows of this table run on performance cores only, where the module changes nothing) | Base game, Default's modules of 3.0 in development (main fdb1c28) without the module against the same with it, interleaved, separate processes, the same random-draw count in all 8; the lab's series rule: faster (at most −42.54 %) | 26,990 ms | **15,021 ms** | 4 / 4 | 11 Dec 2026 | [design](design.md#main_affinity-simulation) |
+| `main_affinity` | As above, 60 days from 1 January 1710 | Ante Bellum, as above: faster (at most −39.40 %) | 6,176 ms | **3,678 ms** | 4 / 4 | 11 Dec 2026 | [design](design.md#main_affinity-simulation) |
+| `main_affinity` | As above, 60 days from 1 January 1700 | Anbennar, as above: faster (at most −42.59 %) | 13,943 ms | **7,841 ms** | 4 / 4 | 11 Dec 2026 | [design](design.md#main_affinity-simulation) |
+| `main_affinity` | As above, 60 days from 1 January 1570 | Meiou and Taxes 3.0, the `mt3` profile's modules, the random-draw counts within 0.01 %: faster (at most −36.76 %) | 10,875 ms | **6,760 ms** | 4 / 4 | 11 Dec 2026 | [design](design.md#main_affinity-simulation) |
+| `main_affinity` | As the first of these rows, without `-seed`: the AI on the worker threads, as a player has it | Base game, the games play different days: not slower (at most +0.52 %) | 13,177 ms | 11,933 ms | 4 / 4 | 11 Dec 2026 | [design](design.md#main_affinity-simulation) |
 
 The rows of 5 December 2026 put these modules in the profiles: `timed_modifier_skip`, `trade_power_skip`, `ets_lookup`,
 `month_loops`, `is_number`, `country_flag_scan` and `never_throttle` in Default and `mt3`, `trigger_switch_cache` and `province_modifier_heap` in `mt3`,
@@ -495,8 +500,11 @@ n = 32 / 32:
 The 32 are 8 and one top-up of 24: after 8 the whole tick was inconclusive (−1.27..+2.89 %). Games of this mod draw
 a slightly different number of random numbers even without the module (435,405 to 435,451 here). The last autosave
 was the same in 30 of 32 games of each arm, the campaign's id and length left out; in the other two of each arm the
-draws at the save differ. On Anbennar the same build gives the stop 1,050 → 394 ms, with a check of 0 differences,
-but its whole tick is inconclusive at n = 8 / 8 (−1.47..+5.56 %).
+draws at the save differ. On Anbennar the same build, Default without the module against Default with it, gives the
+stop 1,040 → 393 ms, with a check of 0 differences, and the whole tick not slower, at most −0.13 % (n = 24 / 24 in
+three batches; 8 and one top-up of 16). The batches disagree by more than the games inside one: on the days before the
+first autosave, when the module runs nothing, the arm with it was 1.4 % slower in one batch and 1.4 and 2.9 % faster in
+the others. The work after the first autosave divided by the work before it, per game, is at most +1.00 %.
 
 `transfer_skip`, 4 November 2026: Anvil 1.9.0, Tongs 0.26.0, the process on processors 1–7, a warm
 start per run, "Continue" clicked through Tongs; the time from the click to the game ready. Five
