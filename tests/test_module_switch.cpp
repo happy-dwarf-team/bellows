@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 70 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 69 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -234,7 +234,7 @@ int main() {
                                           "unit_name_index", "rebel_pick_memo", "transfer_read", "variable_index",
                                           "save_parallel", "threat_table", "modifier_add_calc_once",
                                           "army_power_memo", "trade_access", "core_expiry"};
-    assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
+    assert(checks.size() == 19 + since2.size());  // 19: frame_pacing_check (the outer cadence) since 3.0, attr_cache_check gone
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
     // Each module but Diagnostics and the modules new since 2.0 was a mode setting of 1.x (verifypath_session
@@ -257,7 +257,7 @@ int main() {
     }
     // A module off by default whose 1.x setting had a "verify" mode is turned on by it too, so a
     // player who chose verify keeps the module; never_throttle had no verify mode.
-    for (const char* id : {"attr_cache", "checksum_defer"}) {
+    for (const char* id : {"checksum_defer"}) {
         assert(Strings(retired[id]["on"]) == (std::set<std::string>{"on", "verify"}));
     }
     assert(Strings(retired["never_throttle"]["on"]) == std::set<std::string>{"on"});

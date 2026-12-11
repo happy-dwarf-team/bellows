@@ -49,7 +49,6 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"metascript_subst report", sb::ReportMetascriptSubst},
         {"metascript_blocks report", sb::ReportMetascriptBlocks},
         {"open_warmup report", sb::ReportOpenWarmup},
-        {"attr_cache report", sb::ReportAttrCache},
         {"ram_prefetch report", sb::ReportRamPrefetch},
         {"zip_profile report", sb::ReportZipProfile},
         {"token_dict_profile report", sb::ReportTokenDictProfile},
@@ -160,7 +159,6 @@ struct Bellows : anvil::Plugin {
             Feature("trigger_intern", sb::InstallTriggerIntern, &cfg::trigger_intern_check),
             Feature("metascript_subst", sb::InstallMetascriptSubst, &cfg::metascript_subst_check),
             Feature("metascript_blocks", sb::InstallMetascriptBlocks, &cfg::metascript_blocks_check),
-            Feature("attr_cache", sb::InstallAttrCache, &cfg::attr_cache_check),
             Profile("zip_profile", sb::InstallZipProfile, cfg::zip_profile),
             // token_dict_cache and token_dict_profile redirect the same call: both chain, the profile then counts
             // only the cache's misses.
