@@ -4795,7 +4795,6 @@ values.function_impl_offset = { at = 42, size = 1, is = 0x38 }
 values.finished_count_offset = { at = 64, size = 1, is = 0x48 }
 values.last_index_offset = { at = 74, size = 4, is = 0xA8 }
 values.task_count_offset = { at = 310, size = 4, is = 0xB8 }
-values.abort_offset = { at = 196, size = 1, is = 0x60 }
 note = "the waiting caller of a behaviour-2 loop (the whole function): locks the work set; until the finished count (a pointer at work data + 0x48) reaches the last index, claims and runs items as the tasks do, and once every index is claimed spins on that test without a pause; with an end function it also counts itself as a task"
 build."eu4-1.37.5-steam-win64" = { rva = 0x179E90 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x179EC0 }
@@ -5297,36 +5296,6 @@ size = 1196
 rva = 0x77F500
 sha256 = "2C99589C0F4C4D63022F5CD890711799521B852C65BFD2823B81A00560550CC9"
 size = 1196
-# --- parfor_tasks ---------------------------------------------------------------------------------------------------
-# The start's work data comes from 0x17A070, which only the start calls: it sets the task count the start then
-# queues (the int it points to; 0 on entry: the machine's threads - 1, +1 for behaviour 1) and stores it in the work
-# data at +0xB8. A behaviour 2 loop needs no more tasks than items - 1 (the caller claims items too); fewer tasks
-# is a schedule the pool already produces when its workers wake late, and the work data's count is read only by a
-# loop with an end function.
-
-[symbol.workset_init]
-sha256 = "19CEDBED0B132AF427A0946CC13549548D219860654D0833B8C91841222B7B95"
-size = 393
-any = [46, 47, 48, 49, 93, 94, 95, 96, 101, 102, 103, 104, 120, 121, 122, 123, 145, 146, 147, 148, 165, 166, 167, 168, 199, 200, 201, 202, 239, 240, 241, 242]
-memory = "code"
-signature = "void* (void* out, int32_t behaviour, int32_t* tasks, int32_t start, int32_t count)"
-values.task_count_offset = { at = 345, size = 4, is = 0xB8 }
-note = "the start's work data: allocates it (the pointer in out[0], its control block in out[1]), sets *tasks to the machine's threads - 1 when it is 0 (+1 for behaviour 1) and stores it at task_count_offset; only the start calls it"
-build."eu4-1.37.5-steam-win64" = { rva = 0x17A070 }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x17A0A0 }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x17A0A0 }
-
-# In the wait 0x179E90, once every index is claimed (`cmp al, 1; jne <claim>` just before): `jmp <release the work
-# data copy and loop>`, then 13 bytes of alignment padding up to the claim loop's head. The loop spins without a pause.
-[symbol.workset_wait_spin]
-sha256 = "34F1474E34AF7A208C77C2EF4E3A081D60D1149047DB52CE4433BA1294B08E08"
-size = 18
-memory = "code"
-values.release_jump = { at = 1, size = 4, is = 0xE4 }
-note = "0x179E90 after the all-claimed test: jmp release_jump to the copy's release and the next round; the bytes after the jmp are padding no branch reaches"
-build."eu4-1.37.5-steam-win64" = { rva = 0x179F1E }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x179F4E }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x179F4E }
 
 # --- save_checksum (prototype, off by default) ------------------------------------------------
 

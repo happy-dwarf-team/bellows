@@ -1,7 +1,7 @@
 #pragma once
 
 // The item function of the game's parallel loops (0x1798A0's fifth argument), shared by parfor_probe and
-// parfor_tasks: both hand the start a function of their own that keeps a copy of the game's and calls it.
+// parfor_pool: the probe hands the start a function of its own that keeps a copy of the game's and calls it.
 //
 // MSVC's std::function: 0x40 bytes, the callable's object at +0x38 (the game's own code reads it there,
 // symbols.toml's function_impl_offset), and its calls through slots 0 (copy), 2 (call) and 4 (destroy).

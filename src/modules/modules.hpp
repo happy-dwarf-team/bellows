@@ -63,7 +63,6 @@ extern FindFn g_variableIndexFind;  // variable_index's lookup while it is on, f
 bool InstallVariableIndex(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteVariableIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
-bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMainAffinity(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)

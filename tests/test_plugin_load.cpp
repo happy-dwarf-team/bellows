@@ -189,7 +189,6 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"reform_validate", CFG_REFORM_VALIDATE_CHECK},
     {"govname_select", CFG_GOVNAME_SELECT_CHECK},
     {"trigger_switch_cache", CFG_TRIGGER_SWITCH_CACHE_CHECK},
-    {"parfor_tasks", CFG_PARFOR_TASKS_CHECK},
     {"parfor_pool", CFG_PARFOR_POOL_CHECK},
     {"main_affinity", CFG_MAIN_AFFINITY_CHECK},
     {"province_flag_index", CFG_PROVINCE_FLAG_INDEX_CHECK},
@@ -297,7 +296,7 @@ constexpr const char* kShippedSlots[] = {
     "same_federation", "building_modifier_share", "province_view_leak", "knowledge_index", "save_compress",
     "variable_write", "transfer_skip", "save_checksum", "save_inflate", "diagnostics"};
 // Modules removed from plugin.toml since: their slots stay and read "off".
-const std::set<std::string> kRemovedModules = {};
+const std::set<std::string> kRemovedModules = {"parfor_tasks"};
 
 // src/mode_slots.hpp against plugin.toml: append-only, one slot per module, no slot for a name that is not one.
 void CheckModeSlots(const std::vector<std::string>& manifest) {
