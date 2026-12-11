@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 68 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 69 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -133,7 +133,7 @@ int main() {
                                         "knowledge_index", "loc_index", "variable_write", "province_view_leak",
                                         "modifier_reset_once", "checksum_defer", "timed_modifier_skip", "modifier_add_calc_once",
                                         "army_power_memo",
-                                        "trade_power_skip", "ets_lookup", "month_loops", "is_number",
+                                        "trade_power_skip", "ets_lookup", "month_loops", "is_number", "trade_access",
                                         "country_flag_scan", "never_throttle"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
@@ -227,7 +227,7 @@ int main() {
                                           "main_affinity", "cannon_merge",
                                           "unit_name_index", "rebel_pick_memo", "transfer_read", "variable_index",
                                           "save_parallel", "threat_table", "modifier_add_calc_once",
-                                          "army_power_memo"};
+                                          "army_power_memo", "trade_access"};
     assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 

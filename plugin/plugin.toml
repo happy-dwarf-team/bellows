@@ -458,6 +458,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "trade_access"
+name = "Trade node access"
+description = "Prototype: a country's list of trade nodes is made with one look at its agreements. Same lists."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "province_view_leak"
 name = "Province view icon leak"
 description = "Deletes the hidden modifier icons the province view drops every update; paused frames stop slowing down."
