@@ -59,7 +59,7 @@ code only.
 | `is_number` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default, in the M&T 3.0 profile, which since 6 December 2026 keeps mimalloc for the whole session, so there it stays off unless the player sets `menu`; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
-| `parfor_pool` | Simulation, prototype, off by default, on in the Default profile: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
+| `parfor_pool` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `main_affinity` | Simulation, off by default, on in the Default and `mt3` profiles: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | on 8 + 16 cores with the game on every CPU: the tick's work about 40 % less (AI on one thread); 0 where the game's pin is already on a performance core ([measurements](measurements.md)) |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
@@ -2139,7 +2139,9 @@ the queued task sums, loops checked, differences.
 
 Off by default; on in the Default profile since the lab's series of 5 December 2026: the work outside the AI and
 the whole tick faster on the base game's 1470 save and Ante Bellum 1597, after a faster year on Anbennar 1444
-([measurements](measurements.md)). Not in `mt3`: its check passed on Meiou and Taxes 1360, but no series ran there.
+([measurements](measurements.md)). On in the M&T 3.0
+profile since 11 December 2026: its check passed on Meiou and Taxes 1360 and 1570, and with the module switched off
+and on every 5 days inside 8 games of 181 days from 1570 the tick's work was faster (−1.4 %, at most −0.85 %).
 
 The template's start `0x1798A0` allocates the work data and,
 for each of the machine's threads − 1 tasks, a few heap objects, a lock of the
@@ -3178,7 +3180,9 @@ not affected.
 Off by default; on in the Default profile: the lab's series of 9–10 December 2026 with the module alone show the
 autosave's stop of the game faster and the whole tick not slower on the base game, Anbennar and Ante Bellum
 ([measurements](measurements.md#saving-and-continue)). Not in `mt3`: on Meiou and Taxes 3.0 (1512) the whole tick
-stayed inconclusive in both series (n = 12: −1.61..+4.53 %; n = 8: −5.03..+3.80 %).
+stayed inconclusive in both series (n = 12: −1.61..+4.53 %; n = 8: −5.03..+3.80 %), and on 1570 (11 December 2026,
+6 games each, two monthly autosaves in 62 days) an autosave stopped the game 14–17 % shorter, but the days' tick
+took more work (+1.68..+5.62 %, the cause not looked for).
 
 `0x171F3F0` (slot `+0x98` of the memory file's vtable) is the save's 32-bit checksum. With count
 `-1` it covers the inline length (`+0x48`) plus the vector's (`+0x38`, `end - begin` in 32 bits). It rewinds the
