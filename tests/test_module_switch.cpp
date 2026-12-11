@@ -153,8 +153,11 @@ int main() {
     // save_parallel_ahead: a check and a series on the same three); M&T 3.0 leaves both out until its own.
     std::set<std::string> mt3Values = defaultValues;
     defaultValues.insert("save_parallel_ahead");
+    // Default also moves the main thread off an efficiency core (main_affinity: a series on the whole mask of a
+    // hybrid CPU on the same three; none on M&T 3.0 yet).
     expect("default", nullptr,
-           with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan", "save_checksum", "save_parallel"}),
+           with({"parfor_pool", "cannon_merge", "unit_name_index", "favors_scan", "save_checksum", "save_parallel",
+                 "main_affinity"}),
            defaultValues);
     // M&T 3.0 also answers province flag tests from province_flag_index's bitsets (2 January series on M&T 1512).
     mt3Values.insert("province_flag_test");
