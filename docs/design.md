@@ -70,6 +70,7 @@ code only.
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
+| `army_power_memo` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the serial daily country phase's army strength sums (`0x93C790`) computed on Bellows' threads before its loop and answered from the inputs they were read from, compared word by word (§6a) | see §6a |
 | `modifier_add_calc_once` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the add-province-modifier effect `0x60C230` leaves out its second recalculation of the province's modifiers when it repeats the one just done (§6a) | M&T 1512: the ticks of 1 and 2 January −4.0 %; elsewhere not slower |
 
 The table's start-up modules are in the order they were ported; §6a has the
@@ -2180,6 +2181,47 @@ the target: it times the modifier merges itself, the calls the module changes.
 M&T 3.0 does not take it: on `ladder_mt_1570_1_1` the check found 0 differences, but the target was not shown faster
 (90 % interval −2.2 % to +4.2 %). The save makes about 4,750 of the module's calls in the 62 days, a gain of about
 0.2 % of the target, too small for 4 runs per arm to show.
+
+### army_power_memo (simulation, prototype)
+
+Off by default, on in the Default and M&T 3.0 profiles: it gives the game's sums, and the whole tick is not slower
+on any of the four saves measured ([measurements](measurements.md)).
+
+**What it solves.** The serial daily country phase (`0x75B0D0`) runs every country's daily update (`0x2EE280`) in
+turn on the main thread. Each update asks its country's army strength sum (`0x93C790` on country `+0x28C0`, called
+at `0x2EE4E6`; it writes the country's `+0x6E00`): for every army, `0xD46800` sums its regiments' strength
+(`0xAE0F00`), which reads the regiment, its type, the country's technology, its modifier list, its special units and
+the army's leader and company. Nothing in it writes the game's state, and the game already calls it from its worker
+threads during the AI stage. On the main thread it runs once per country and day, one country after another.
+
+**What the module does.** A mid-hook at `0x75B1F3` (after the unit manager's update, before the country loop) walks
+the countries that have units on its own pool (`parfor_pool_core.hpp`, at most 7 workers; fewer than 16 such
+countries and it does nothing that day). For each country a worker keeps every word the sum reads
+(`army_power_memo_core.hpp`, `Walk`: the country's tag word, technology words, the whole modifier list with its
+dense word, the special units and hired entries, each army's leader, company and condottieri words, and each regiment's type,
+strength, drill, unit, category (`+0x60`) and used category) and then runs the game's `0x93C790` on that country. The workers run with
+the main thread's MXCSR and the DLC override byte of its thread block, inside the game's parallel-loop state (a
+random draw there is the game's own error, as in its parallel loops). A country the walk refuses gets no sum: the
+calculating state set, a regiment whose unit is not its army, a tag that does not lead back to the country, the
+rebel tag, or a list or unit count above the walk's bounds.
+
+A call of `0x93C790` on the main thread, while the day's sums are kept, for a country with a sum, is answered with
+that sum when the day's other inputs (date, rebel tag index, MXCSR, DLC override byte) are the same and the same walk
+over live memory finds every kept word unchanged. There is no hash: any difference runs the game's function. Calls
+on other threads, and every call after `0x75B0D0` returns, run the game's function too. The walk that records and
+the walk that compares are one template with two sinks, so the words compared are the words recorded.
+
+**How it is checked.** `army_power_memo_check` (and every 1024th answer in `"on"`): the game's function runs as well
+and its sum is compared with the kept one; the game's sum is returned, and in `"on"` a difference turns the module
+off for the session. `army_power_memo.tsv` counts the days, the countries walked, the sums kept and refused, the
+requests, answers (hits), misses (an input changed), countries without a sum, checks and differences. The unit test
+builds a country with armies, regiments, a navy, special units and a modifier list, records it, and shows that
+changing any one of about 25 inputs makes the compare fail and restoring it makes it pass, that words the sum does
+not read (morale, a navy's company) do not matter, and the cases the walk refuses.
+
+**Where a gain is expected.** Every set with the AI on, growing with the number of countries with armies and of
+regiments: late saves and large mods. The main thread's serial sum becomes a compare of the same words, and the
+sums themselves move to the workers while the main thread waits for them only once a day.
 
 ### same_federation (simulation, prototype)
 

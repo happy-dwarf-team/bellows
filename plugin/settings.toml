@@ -624,6 +624,15 @@ module = "diagnostics"
 advanced = true
 restart = true
 
+[setting.army_power_memo_check]
+type = "bool"
+default = false
+label = "Check: Army strength sums"
+description = "Runs the game's own code as well and counts differences. Slower."
+module = "diagnostics"
+advanced = true
+restart = true
+
 [setting.building_modifier_share_check]
 type = "bool"
 default = false
@@ -935,7 +944,7 @@ off = ["off"]
 [profile.default]
 label = "Default"
 description = "For the base game and any mod without a profile of its own."
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true, modifier_reset_once = true, checksum_defer = true, timed_modifier_skip = true, modifier_add_calc_once = true, trade_power_skip = true, ets_lookup = true, month_loops = true, is_number = true, country_flag_scan = true, never_throttle = true, parfor_pool = true, cannon_merge = true, unit_name_index = true, favors_scan = true, save_checksum = true, save_parallel = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, loc_index = true, variable_write = true, province_view_leak = true, modifier_reset_once = true, checksum_defer = true, timed_modifier_skip = true, modifier_add_calc_once = true, army_power_memo = true, trade_power_skip = true, ets_lookup = true, month_loops = true, is_number = true, country_flag_scan = true, never_throttle = true, parfor_pool = true, cannon_merge = true, unit_name_index = true, favors_scan = true, save_checksum = true, save_parallel = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true, save_parallel_ahead = true }
 
 # Meiou and Taxes 3.0 (Workshop 2630437525, whose descriptor says version "v3.0"): Default (less
@@ -950,6 +959,6 @@ values = { border_distance_pairs = true, modifier_merge_dense = true, save_compr
 label = "M&T 3.0"
 description = "For Meiou and Taxes 3.0: Default plus the modules for its script variables, province flags and modifier reads."
 match = [{ workshop_id = "2630437525", version = ">=3.0, <4" }]
-modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, govname_select = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true, timed_modifier_skip = true, modifier_add_calc_once = true, checksum_defer = true, trade_power_skip = true, month_loops = true, trigger_switch_cache = true, province_modifier_heap = true, country_flag_scan = true, never_throttle = true, building_modifier_share = true, save_wake = true, unit_name_index = true }
+modules = { text_lexer = true, fixed_read = true, conquer_scan = true, diplo_scan = true, relation_month = true, knowledge_index = true, province_flag_index = true, variable_read = true, is_number = true, govname_select = true, loc_index = true, variable_write = true, ets_lookup = true, province_view_leak = true, modifier_reset_once = true, timed_modifier_skip = true, modifier_add_calc_once = true, army_power_memo = true, checksum_defer = true, trade_power_skip = true, month_loops = true, trigger_switch_cache = true, province_modifier_heap = true, country_flag_scan = true, never_throttle = true, building_modifier_share = true, save_wake = true, unit_name_index = true }
 values = { border_distance_pairs = true, modifier_merge_dense = true, save_compress_threads = true, province_flag_test = true, variable_write_threads = true, mimalloc_scope = "session" }
 
