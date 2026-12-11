@@ -3180,9 +3180,7 @@ not affected.
 Off by default; on in the Default profile: the lab's series of 9–10 December 2026 with the module alone show the
 autosave's stop of the game faster and the whole tick not slower on the base game, Anbennar and Ante Bellum
 ([measurements](measurements.md#saving-and-continue)). Not in `mt3`: on Meiou and Taxes 3.0 (1512) the whole tick
-stayed inconclusive in both series (n = 12: −1.61..+4.53 %; n = 8: −5.03..+3.80 %), and on 1570 (11 December 2026,
-6 games each, two monthly autosaves in 62 days) an autosave stopped the game 14–17 % shorter, but the days' tick
-took more work (+1.68..+5.62 %, the cause not looked for).
+stayed inconclusive in both series (n = 12: −1.61..+4.53 %; n = 8: −5.03..+3.80 %).
 
 `0x171F3F0` (slot `+0x98` of the memory file's vtable) is the save's 32-bit checksum. With count
 `-1` it covers the inline length (`+0x48`) plus the vector's (`+0x38`, `end - begin` in 32 bits). It rewinds the

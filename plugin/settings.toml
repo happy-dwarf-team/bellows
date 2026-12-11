@@ -954,7 +954,7 @@ off = ["off"]
 # modifier_reset_in_place is in no profile: its series passed on the base game and Ante Bellum, but on
 # Anbennar the work of the measured days stayed inconclusive after the one top-up (bellows#364), and on
 # Meiou and Taxes 3.0 it stayed inconclusive once bellows#397 left some resets to the game.
-# save_checksum is in Default only: on Meiou and Taxes 3.0 the days between the saves ran slower with it. save_wake is
+# save_checksum is in Default only: on Meiou and Taxes 3.0 its whole tick stayed inconclusive. save_wake is
 # not in Default: its whole tick stayed inconclusive on Anbennar after the top-up. save_parallel and
 # save_parallel_ahead are in both profiles (their check and series ran on the saves of each).
 # favors_scan is in Default only: its series on the monthly loop's own time ran on Anbennar, and its guard on

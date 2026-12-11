@@ -171,7 +171,7 @@ int main() {
     // trigger_switch pulse, its province modifier recalculations and its government names. modifier_reset_in_place
     // is in no profile: the whole tick stayed inconclusive on Anbennar and, after bellows#397, on M&T 1512.
     // save_wake: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only. save_checksum the other
-    // way round: M&T 1570's days between the saves ran slower with it, so Default only.
+    // way round: its whole tick stayed inconclusive on M&T 1512, so Default only.
     // unit_name_index is in Default and, after its own M&T 1570 series, in M&T 3.0 too.
     // variable_op: its check's timer and a switched series on M&T 1570.
     expect("mt3", "2630437525",
