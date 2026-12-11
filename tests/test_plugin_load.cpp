@@ -203,6 +203,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"save_compress", CFG_SAVE_COMPRESS_CHECK},
     {"transfer_skip", CFG_TRANSFER_SKIP_CHECK},
     {"save_checksum", CFG_SAVE_CHECKSUM_CHECK},
+    {"save_parallel", CFG_SAVE_PARALLEL_CHECK},
     {"save_inflate", CFG_SAVE_INFLATE_CHECK},
     {"variable_write", CFG_VARIABLE_WRITE_CHECK},
     {"history_add", CFG_HISTORY_ADD_CHECK},
@@ -211,6 +212,8 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"unit_name_index", CFG_UNIT_NAME_INDEX_CHECK},
     {"rebel_pick_memo", CFG_REBEL_PICK_MEMO_CHECK},
     {"land_maintenance", CFG_LAND_MAINTENANCE_CHECK},
+    {"core_expiry", CFG_CORE_EXPIRY_CHECK},
+    {"trade_access", CFG_TRADE_ACCESS_CHECK},
 };
 int ChecksBit() { return g_scenario.starts_with("checks") ? g_scenario.back() - '0' : -1; }
 bool CheckOn(std::size_t index, int bit) { return (((index + 1) >> bit) & 1) != 0; }
@@ -265,7 +268,7 @@ AnvilResult SubscribeSetting(AnvilPlugin*, AnvilSetting, AnvilSettingCallback, v
 // --- the stand-in module() of Anvil 1.22 and later ----------------------------
 std::vector<std::string> g_moduleCalls;
 std::set<std::string> g_manifestModules;  // the ids of plugin.toml's [[modules]], as Anvil knows them
-unsigned char g_moduleHandles[128] = {};  // a distinct address per module; the stand-in calls ignore `self`
+unsigned char g_moduleHandles[128] = {};  // a distinct address per module (Anvil allows 128); the calls ignore `self`
 
 // The `id` of each [[modules]] table of the built plugin's plugin.toml, in its order.
 std::vector<std::string> ManifestModuleList(const fs::path& manifest) {
@@ -898,6 +901,16 @@ int main(int argc, char** argv) {
     assert(Live("hook_function_innermost " + std::to_string(SYM_SAME_FEDERATION)));
     // cannon_merge: the country merge of the fleet cannon count redirected.
     assert(Live("redirect_call " + std::to_string(SYM_CANNON_COUNTRY_MERGE_CALL)));
+    // save_parallel: the two loop starts, the inlined holder sites and the two holders; the mid hook at the end of
+    // the game state, and its check's.
+    for (auto s : {SYM_SAVE_PARALLEL_PROVINCES, SYM_SAVE_PARALLEL_COUNTRIES, SYM_SAVE_DATE_HOLDER_COOLDOWN_STORE,
+                   SYM_SAVE_DATE_HOLDER_COOLDOWN_OBJECT, SYM_SAVE_DATE_HOLDER_COUNTRY_COOLDOWN,
+                   SYM_SAVE_DATE_HOLDER_IDEA_DATES_STORE, SYM_SAVE_DATE_HOLDER_IDEA_DATES_OBJECT}) {
+        assert(Live("replace_block " + std::to_string(s)));
+    }
+    assert(Live("mid_hook " + std::to_string(SYM_SAVE_PARALLEL_JOIN)));
+    assert(Live("hook_function " + std::to_string(SYM_SAVE_DATE_HOLDER)));
+    assert(Live("hook_function " + std::to_string(SYM_SAVE_STATUS_HOLDER)));
     // save_wake: the helper's update function and the tbb thread join.
     assert(Live("hook_function " + std::to_string(SYM_SAVE_UPDATE_FUNC)));
     assert(Live("replace_import ?join@tbb_thread_v3@internal@tbb@@QEAAXXZ"));
@@ -923,6 +936,10 @@ int main(int argc, char** argv) {
         assert(Live(walk + std::to_string(SYM_UNIT_NAME_WALK1)) && Live(walk + std::to_string(SYM_UNIT_NAME_WALK2)));
         assert(!Live(other + std::to_string(SYM_UNIT_NAME_WALK1)) && !Live(other + std::to_string(SYM_UNIT_NAME_WALK2)));
     }
+    // modifier_add_calc_once: redirects of steps 1 and 3 of the add effect (the two recalculations are hooked by
+    // other modules too).
+    assert(Live("redirect_call " + std::to_string(SYM_MODIFIER_ADD_CALC_ONCE_ADD_CALL)));
+    assert(Live("redirect_call " + std::to_string(SYM_MODIFIER_ADD_CALC_ONCE_RECALC_CALL)));
     if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));
@@ -971,6 +988,8 @@ int main(int argc, char** argv) {
         assert(!Live("hook_function " + std::to_string(SYM_MODIFIER_VALUE)));
         // The border distance pass is a prototype behind border_distance_pairs, off as well.
         assert(!Live("hook_function " + std::to_string(SYM_BORDER_DISTANCE_UPDATE)));
+        // The fort test's route walk is a prototype behind army_route_walk, off as well.
+        assert(!Live("mid_hook " + std::to_string(SYM_ROUTE_WALK)));
         assert(OwnedBy("swap_pointer " + std::to_string(SYM_ZIP_IO_READ_SLOT), "diagnostics"));
         for (auto s : {SYM_ARMY_SEARCH, SYM_SCORE_MOVE, SYM_MONTHLY_TICK, SYM_COUNTRY_MONTH, SYM_RANGE_MIN_DISTANCE}) {
             assert(OwnedBy("hook_function " + std::to_string(s), "diagnostics"));

@@ -62,7 +62,8 @@ The draft opens with a module card:
   units or script data), player actions (open views, the ledger, map modes),
   weaker computers (fewer cores).
 - **How it is checked:** the module's own check, or the stand-in of condition 1
-  below.
+  below. A module that keeps answers lists every field the replaced function
+  reads, and for each the field of its key that covers it.
 - **Per profile:** the saves, the target measurement chosen before any run, and
   the number of runs per side. Plan wide from the start: add a late save when
   the gain should grow with game age, and a run on fewer cores when the module
@@ -76,8 +77,7 @@ slower. A gain on its target (condition 2) is welcome and reported, but not
 required: a module that costs nothing goes on even where its gain is too small
 to measure. A module is off in a profile only for a named cost:
 
-- it is not exact (its check finds a difference, or it has neither a check nor
-  the stand-in of condition 1);
+- it is not exact (condition 1 finds a difference, or cannot be shown);
 - a measured regression: condition 3 or the target is slower on some save;
 - an untested risk in multiplayer or ironman;
 - lab-only code: a diagnostic or a probe.
@@ -85,23 +85,36 @@ to measure. A module is off in a profile only for a named cost:
 An off module merges off, and the body and its section in
 [docs/design.md](docs/design.md) name the cost. The conditions:
 
-1. **Exact:** the module's check, comparing each of its answers with the game's
-   own code over the save's load and the measured days, finds 0 differences.
-   Where a module has no such check (a start-up, loading or save-time module, or
-   a value that changes only timing), the stand-in is a fixed-seed pair: the same
-   save played with the same `-seed` and the same commands, with the module and
-   without it, ends every measured span with the same random draw count and the
-   same game checksum. A save-time module also writes a save that the game loads
-   back to the same checksum as the save written without it.
+1. **Exact:** the game comes out the same, shown twice.
+   - The module's check, comparing each of its answers with the game's own code
+     over the save's load and the measured days, finds 0 differences.
+   - A fixed-seed pair: the same save played with the same `-seed` and the same
+     commands, with the module and without it, draws the same random numbers,
+     line by line, and ends with the same game checksum. `-seed` runs the AI's
+     daily work on one thread, so a module in that work has its check as the
+     proof. Where a module has no check (a start-up, loading or save-time
+     module, or a value that changes only timing), the pair stands in for it. A
+     save-time module also writes a save that the game loads back to the same
+     checksum as the save written without it.
 2. **Its target (reported):** the measurement named in the card, with its
    verdict: faster (the whole interval of the difference below zero, not only
    the median), not slower, or inconclusive. Slower is a regression and keeps
-   the module off.
+   the module off. Where the target hardly runs on a save, the card says so and
+   the target is not judged there.
 3. **Not slower overall:** the whole daily tick over the measured days is at
-   most 2 % slower anywhere in its interval. A start-up module is also judged on
+   most 2 % slower anywhere in its interval. On the Russia save of 17 March 1719
+   the arms run in separate game processes; on the other saves the in-process
+   switch below may take their place. A start-up module is also judged on
    the start-up time to the main menu, a loading module on the load time, and a
    save-time module on the whole save (from the save command until the file is
    written) and on the days around an autosave.
+
+Each module gets its own answer: an arm with several new modules on shows
+progress and decides nothing. Whether the modules add up to a slowdown is a
+question for the release: its Default against the last release's, in separate
+processes with every module on from the start and without `-seed`, at most 2 %
+slower anywhere in the interval. When it is slower, switch the new modules off by
+halves to find which.
 
 **Saves for `default`.** Default has to hold for any mod, so its evidence covers
 at least three sets: the base game, Anbennar and Ante Bellum. Conditions 1 and 3
@@ -114,16 +127,55 @@ save.
 …, never more than two runs of one arm in a row) on one computer, with at least
 four valid runs per arm. The difference is X's median against B's median, in %
 of B's median, with a 90 % bootstrap interval. Faster: the whole interval is
-below 0. Not slower: the interval's upper end is at most +2 %. Anything else is
+below 0. Not slower: the interval's upper end is at most +2 %. A whole-tick
+interval entirely above +2 % rejects the module. Anything else is
 inconclusive: add runs, and never call it "in the noise". A profile whose
 condition 1 or 3 is still not shown after the added runs stays off, and the body
 says which measurement is missing.
+
+**The seed.** Every run of a module's series loads the same save with the same
+`-seed`, with the AI's ties broken by a fixed rule, and records the random draw
+count at its end. So both arms play the same game, and the count shows it: a run
+whose count differs from the others of its series is left out, and on a save where
+the runs without the module agree, it is a sign that the module changes the game.
+The price is that `-seed` runs the AI's daily work on one thread: such a series
+does not see what a module costs or gains through the AI's threads. Hence:
+
+- A module that acts on the threaded AI work has conditions 2 and 3 measured
+  without `-seed` and in separate game processes on every save: without the seed
+  the in-process switch is the less precise of the two.
+- Without `-seed` the counts differ by design, and Meiou and Taxes 3.0 games
+  differ even with it. Those runs stay in, and the result says so; a Meiou and
+  Taxes run more than 0.1 % from its series' median count is still left out.
 
 The evidence, with n per arm and each interval, is in the pull request's body
 and in a row of [docs/measurements.md](docs/measurements.md). A profile that is
 off is left out of `plugin/settings.toml` in that pull request, and the module's
 section in docs/design.md says which profile and why: the named cost, or the
 measurement still missing.
+
+**The in-process switch.** `BELLOWS_LAB_AB` ([Diagnostics](#diagnostics)) turns
+one module off and on by blocks of 5 game days inside one game; half the games
+start with it on, half off. Differences between two games last the whole game, so
+a comparison inside one needs far fewer of them. Its interval counts for
+condition 3 under these rules:
+
+- Both arms leave out the heavy days: the first day after the load, every day
+  that enters or leaves 1 or 2 January, and every switch day. They are reported
+  on their own. Days into the 1st of a month stay in, in a column of their own.
+- A game runs 181 days, clear of the next new year. Start with 8 games per module
+  and save.
+- What a module leaves behind (a warm cache, memory) reaches the days with it off
+  and hides part of a slowdown. So a module's first switched series is on the
+  1719 save, next to its series in separate processes: when the two intervals do
+  not overlap, the switch does not measure that module.
+- Load time, memory and start-up work come from separate processes.
+- A save gets its first verdict only after a series there that switches nothing
+  (`none`) shows no difference.
+- A module that acts on the threaded AI work keeps separate processes (above).
+- Only a module that keeps nothing between calls, or drops it when switched, can
+  be switched. Modules that work at a save, and targets that run only on 2 January
+  or at the start of a month, keep separate processes.
 
 ## Versions and releases
 
@@ -233,19 +285,18 @@ records:
   `"verify"` in the design notes and the measurement record means this check.
 
 One lab tool has no setting, since the settings are at Anvil's limit: the
-in-process A/B switch (`src/modules/lab_ab.cpp`), an experiment. With
+in-process A/B switch (`src/modules/lab_ab.cpp`). With
 Diagnostics on and `BELLOWS_LAB_AB=<module>:<block days>:<phase>` in the game's
 environment, it switches one module off and on again by blocks of game days at
 the start of a day, so one game process measures both arms; phase 0 starts with
 the module on, phase 1 with it off, and a batch alternates the phase between
-processes. Only `none` (switches nothing, for an A/A), `ets_lookup`, `land_maintenance` and
+processes. Only `none` (switches nothing, for an A/A), `ets_lookup`, `trade_access`, `core_expiry`, `land_maintenance` and
 `parfor_pool` (which forgets its measured costs at each switch) can be switched;
 any other name, a module that is off or runs its check, or `parfor_pool` with
 `parfor_tasks` or `parfor_probe` on is refused with a warning. `lab_ab.tsv`
 lists the first day and every switch day (the arm from that day on, the time the
-change took); a switch day belongs to neither arm. No result of this design
-counts for a profile entry: those keep the interleaved runs of separate
-processes above.
+change took); a switch day belongs to neither arm. What its results count for is
+in [A new module or value and its profiles](#a-new-module-or-value-and-its-profiles).
 
 ## Game addresses
 
