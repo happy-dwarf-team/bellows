@@ -428,7 +428,7 @@ default = false
 [[modules]]
 id = "main_affinity"
 name = "Main thread core"
-description = "Prototype: puts the game's main thread on a performance core or the larger-cache die, by the game's own rule."
+description = "Puts the game's main thread on a performance core or the larger-cache die, by the game's own rule."
 group = "Simulation"
 affects_gameplay = false
 default = false
