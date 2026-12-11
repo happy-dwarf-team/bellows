@@ -1,5 +1,5 @@
-// main_affinity (off by default, on in the Default profile): on a hybrid CPU the main thread goes to a performance
-// core, by the game's own rule.
+// main_affinity (off by default, on in the Default and mt3 profiles): on a hybrid CPU the main thread goes to a
+// performance core, by the game's own rule.
 //
 // At the start of its main loop the game pins the main thread with eu4.exe's only call of SetThreadAffinityMask (the
 // rule and why it lands on an efficiency core of an 8 + 16 core CPU are in main_affinity_core.hpp). The module
