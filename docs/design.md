@@ -44,7 +44,7 @@ code only.
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
 | `save_wake` | Saving and loading, off by default, on in the M&T 3.0 profile: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | monthly autosave stop: M&T 3.0 1,642 → 1,600 ms, base game 625 → 593 ms (series, PR #370) |
 | `transfer_read` | Loading in multiplayer, prototype, off by default: a joining player's read of each received save chunk joins the chunk's text without copying everything read so far at every 510-character token (§6a) | not measured in a game; missing before a profile: a live join (§6a) |
-| `save_parallel` | Saving, off by default, on in the Default profile (with `save_parallel_ahead`): the gamestate's province and country blocks written on several threads into private copies of the save's file, while the main thread writes the rest, and appended in order; single player, text saves (§6a) | monthly autosave stop: base game 559 → 272 ms, Anbennar 1,052 → 408 ms, Ante Bellum 832 → 297 ms ([measurements](measurements.md#saving-and-continue)) |
+| `save_parallel` | Saving, off by default, on in the Default and M&T 3.0 profiles (with `save_parallel_ahead`): the gamestate's province and country blocks written on several threads into private copies of the save's file, while the main thread writes the rest, and appended in order; single player, text saves (§6a) | monthly autosave stop: base game 559 → 272 ms, Anbennar 1,052 → 408 ms, Ante Bellum 832 → 297 ms, Meiou and Taxes 1,589 → 1,111 ms ([measurements](measurements.md#saving-and-continue)) |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
@@ -3039,7 +3039,9 @@ copies at the file's position, below the capacity into the arena buffer and abov
 writes. The pairs' copies are freed at the end.
 
 The module hooks `0xD7C500`. For a text writer (`+0x18` clear) whose file (`+0x10`) has the memory file's
-vtable, is not of type 2 (a string stream) and has its blob (without one a write past the buffer is dropped),
+vtable, is not of type 2 (a string stream) and has its blob (without one a write past the buffer is dropped; a run
+of `save_parallel` has none and is taken all the same, since that module then writes the item again in a larger
+buffer),
 once the lexer and both static tokens are set up (their thread-safe guards neither 0 nor -1), it reads the pieces
 on every call, collects 24-byte entries (an eight-byte big-endian prefix of the name, the game's name pointer, its
 `strlen`, the value), sorts them with the game's order (prefix, then `memcmp` past it, then length, then value;
@@ -3069,9 +3071,11 @@ pending one, waits for one in progress), the first call outside the list (the fi
 waits for the workers, and a worker starts a block only within 100 ms of the main thread's last take. A session
 ends at the next save and after 60 s. A call with other pieces, a failure in a worker and every country block are
 built on the main thread as before; `"verify"` and the sampled check compare taken blocks with the game's bytes as
-for the others. `variable_write.tsv` adds threads, sessions, listed blocks, blocks taken ready or after a wait (and
-the wait), blocks built on the main thread, blocks outside the list, calls with other pieces, cancelled blocks and
-the time to list the provinces. `test_variable_write` runs the session against random orders, skips, failures, thread
+for the others. In a run of `save_parallel` no session is used: its own threads build the blocks they write.
+`variable_write.tsv` adds threads, sessions, listed blocks, blocks taken ready or after a wait (and
+the wait), blocks built on the main thread, blocks outside the list, calls with other pieces, cancelled blocks,
+the time to list the provinces and the blocks written into `save_parallel`'s runs (`run_blocks`; `module_ms` is
+then the sum over its threads). `test_variable_write` runs the session against random orders, skips, failures, thread
 counts and windows, and checks that no worker builds a block after the drain.
 
 Offline: `test_variable_write` compares the formatter with the game's `snprintf` way over every value in
@@ -3340,7 +3344,7 @@ chunk to the ready state, with the module and without it, interleaved, on the sa
 
 ### save_parallel (saving, prototype)
 
-Off by default; on in the Default profile, with `save_parallel_ahead` (below, "Profiles").
+Off by default; on in the Default and M&T 3.0 profiles, with `save_parallel_ahead` (below, "Profiles").
 
 **What it solves.** `0x74FF30` writes the gamestate's text. Two loops in it write the bulk of a save one item after
 another on the main thread: the provinces (`0x75163A`..`0x75172F`: for each province of the array at `+0x1CA8` of
@@ -3393,7 +3397,7 @@ writer (ironman and binary saves; text only for now), a file whose write slots a
 without its overflow vector (the save's file always has one; the runs' appends go there) or with its bad flag set, fewer than two threads, and anything above not made
 yet. Each refusal is logged once with its reason; the loop then runs as the game's.
 
-**Beside the rest of the save** (`save_parallel_ahead`, off by default, on in the Default profile). After the two loops the game writes
+**Beside the rest of the save** (`save_parallel_ahead`, off by default, on in both profiles). After the two loops the game writes
 about thirty more sections (wars, diplomacy, statistics, ...) on the main thread, 0x7517BC to 0x751BD3. With the value on,
 the pool gets both loops at the provinces' start, and the module points the game's writer at a memory file of its
 own, so the main thread writes those sections at the same time. A mid hook at `0x751BD3`, after the last section,
@@ -3414,11 +3418,11 @@ times, and the compared and different bytes. The unit test checks that the runs 
 order for any count and thread count, the buffer sizes, that the pool runs every task once with its per-thread
 preparation, and that runs written with growth on overflow and appended in order give the serial bytes.
 
-**Profiles.** Default takes the module with `save_parallel_ahead`: the check found 0 differences on the base game,
-Anbennar and Ante Bellum, and on all three the autosave stop, the month turn and the file's write are faster and the
-days' ticks not slower ([measurements](measurements.md#saving-and-continue)). Not in `mt3` for now: its check and
-series on a late Meiou and Taxes save are still to run. There `variable_write` falls back to the game's function on a
-run's file, which is exact but loses its gain. The binary writer (ironman and binary saves) and multiplayer stay with
+**Profiles.** Default and `mt3` take the module with `save_parallel_ahead`: the check found 0 differences on the base game,
+Anbennar, Ante Bellum and Meiou and Taxes 3.0, and on all four the autosave stop, the month turn and the file's write are faster and the
+days' ticks not slower ([measurements](measurements.md#saving-and-continue)). A run's script
+variables are written by `variable_write` there too; it left them to the game's function until it took a run's file,
+which has no overflow vector. The binary writer (ironman and binary saves) and multiplayer stay with
 the game's loops in every profile.
 
 **Card (targets chosen before the runs).**
@@ -3426,7 +3430,7 @@ the game's loops in every profile.
 | Profile | Saves | Target (condition 2) | Condition 3 | n |
 | --- | --- | --- | --- | --- |
 | Default | base game Russia 1719, Anbennar 1700, Ante Bellum 1710 | the stop of each monthly autosave (as in `save_wake`'s card), lower; by 220–280 ms on the base game | the days' ticks, the month turn and the autosave write, at most 2 % worse | 8 interleaved runs per arm, with top-ups: 26, 12, 12 |
-| `mt3` (not run yet) | late Meiou and Taxes 3.0, 1570 | not slower | the same | 8 |
+| `mt3` | late Meiou and Taxes 3.0, 1570 | not slower | the same | 8, with one top-up: 32 |
 
 **Stored zip blocks, not done.** Writing a compressed save's zip entries stored would skip the deflate, but only with
 `compress_autosave = yes`, it would change the file's bytes, and it would leave a file about seven times larger
