@@ -69,6 +69,7 @@ code only.
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
 | `core_expiry` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the monthly check of cores on foreign provinces leaves out the walk over a province's history when a cheaper date already keeps the core (§6a) | see §6a |
+| `variable_op` | Simulation, prototype, off by default, on in the M&T 3.0 profile: the script effects that change, subtract, multiply and divide a variable write the entry they found, without the store's second lookup (§6a) | M&T 1570: the stores −27.5 % or more; the whole tick not slower |
 | `trade_access` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: a country's list of trade nodes, made with one pass over its agreements instead of a search for every country in every node (§6a) | see §6a |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
@@ -1840,6 +1841,13 @@ What it can take [H]: a static count of MEIOU and Taxes 3.0's census events (`SY
 110,000 variable effects, 59,000 of them of these four kinds, so about a quarter of the variable effects' lookups;
 the M&T 2 January pulse spends roughly a sixth of its main-thread samples in the bucket walk. `set_variable` does
 one lookup and is not touched. Other mods run few variable effects.
+
+It is on in the M&T 3.0 profile since 11 December 2026. On the 1570 save its 36.5 million stores of 62 days, each
+timed once in the module's code and once in the game's `0xD7C450` (which one goes first alternates), took 555 ms
+against 767 ms, the clock's own cost in both; and with the module switched off and on every 5 days inside 8 games
+of 181 days the tick's work was not slower (at most +0.01 %). An earlier series on 1512 took whole 1st and 2nd of
+the month days as its target, which is too coarse for a saving of about 6 ns a store. Default leaves it off: the
+other mod sets checked run between 1,500 and 470,000 of these stores a year, against 70 million on M&T.
 
 Other modules on the same path: `variable_read` replaces reads (`0xD7CE90`'s callers), not the store, and
 `variable_write` touches only the save writer (`0xD7C500`), so both compose with it. A module that replaces the
