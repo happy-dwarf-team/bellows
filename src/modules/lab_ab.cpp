@@ -1,6 +1,6 @@
 // The lab's in-process A/B switch (lab only, no setting): BELLOWS_LAB_AB=<module>:<block days>:<phase> switches one
 // module off and on again by blocks of game days inside one game process, so one process measures both arms
-// (lab_ab_core.hpp). An experiment of the lab: no verdict of this design counts for a profile entry yet.
+// (lab_ab_core.hpp). CONTRIBUTING.md, "The in-process switch", says what its results count for.
 //
 // It runs only with the Diagnostics module on, like the lab's other tools, and only for a module of the table below
 // that the core turned on and that runs "on" (not its check). At the start of a day (the day clock's callback, on

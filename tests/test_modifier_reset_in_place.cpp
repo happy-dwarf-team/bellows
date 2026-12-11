@@ -193,7 +193,7 @@ void Use(std::vector<std::uint8_t>& o) {
         PutList(p + at + kAdded, pointers, sizeof(pointers), 32);
         Put32(p + at + kCount, 3);
     }
-    PutList(p + kSubjectList, pointers, sizeof(pointers), 64);
+    PutList(p + kSubjectList, nullptr, 0, 64);  // no subjects, the block of an earlier list kept
     p[kFlag] = 1;
     Put32(p + kUnrest, 1234);
     // Modifiers copied in with their names (0x8EA2D0 into 0xC0-byte sub-objects, the value array included) and a
@@ -295,6 +295,25 @@ void SeesDifferences() {
     }
 }
 
+// An object that holds modifiers of the country's subjects is left to the game's destructor, which other plugins hook;
+// a list with a block but no entry, or none at all, is not. A reset in place never drops an entry unseen.
+void LeavesSubjectModifiersToTheGame() {
+    int country = 0;
+    std::vector<std::uint8_t> o = Built(&country);
+    assert(CanResetInPlace(o.data()));
+    Use(o);
+    assert(CanResetInPlace(o.data()));
+    const std::uint64_t modifiers[2] = {0x10, 0x20};
+    PutList(o.data() + kSubjectList, modifiers, 8, 8);
+    assert(!CanResetInPlace(o.data()));
+    PutList(o.data() + kSubjectList, modifiers, sizeof(modifiers), 64);
+    assert(!CanResetInPlace(o.data()));
+    const std::vector<std::uint8_t> pattern = Built(&country);
+    ResetInPlace(o.data(), &country, pattern.data(), Clear, Assign, AssignStatic);
+    assert(!CanResetInPlace(o.data()));
+    assert(Compare(o.data(), Built(&country).data()).at == kSubjectList);
+}
+
 // The tables cover the object: no two sub-objects overlap and the object's own fields lie outside them.
 void TablesCover() {
     std::vector<int> owner(kObjectBytes, 0);
@@ -323,6 +342,7 @@ int main() {
     ResetMatchesBuilt();
     ResetWithoutAssignDiffers();
     SeesDifferences();
+    LeavesSubjectModifiersToTheGame();
     TablesCover();
     std::puts("modifier_reset_in_place: ok");
     return 0;

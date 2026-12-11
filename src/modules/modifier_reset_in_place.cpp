@@ -17,6 +17,8 @@
 // (modifier_reset_in_place_core.hpp Compare) and frees the built one; then it runs the game's destructor and
 // constructor on the object, so the game goes on with the game's own reset. "on" resets in place and makes the same
 // comparison for every 64th reset; after a difference it runs the game's reset on that object and on every later one.
+// An object that holds modifiers of the country's subjects gets the game's reset in every mode, so that a plugin's hook
+// on the destructor (Hamweard deletes those modifiers there, which the game leaks) runs for it.
 // A background thread writes the counters every 5 s to modifier_reset_in_place.tsv in the data directory.
 #include "modifier_reset_in_place_core.hpp"
 #include "../file_write.hpp"
@@ -53,6 +55,7 @@ bool g_verifyOnly = false;
 volatile LONG64 g_checkSequence = 0;
 volatile LONG g_firstDifference = -1;  // the sub-object offset of the first difference, -1 for none
 volatile LONG g_firstDifferenceField = 0;
+volatile LONG64 g_withSubjects = 0;  // resets left to the game for the subjects' modifiers in the object
 std::wstring* g_dir = nullptr;
 constexpr DWORD kWriteEveryMs = 5000;
 constexpr LONG64 kCheckEvery = 64;
@@ -72,6 +75,11 @@ bool Disabled() {
 void DestroyCall(void* object, void (*next)(void*)) {
     InterlockedIncrement64(&EU4SB_ModifierResetInPlaceStats.requests);
     if (Disabled() || t_pending != nullptr) {
+        next(object);
+        return;
+    }
+    if (!rip::CanResetInPlace(object)) {
+        InterlockedIncrement64(&g_withSubjects);
         next(object);
         return;
     }
@@ -138,14 +146,16 @@ void WriteFile() {
     const sb::Stats& s = EU4SB_ModifierResetInPlaceStats;
     try {
         std::ostringstream out;
-        out << "mode\tresets\tin_place\tverifications\tmismatches\tdisabled\tfirst_difference\tfield\n"
+        out << "mode\tresets\tin_place\tverifications\tmismatches\tdisabled\tfirst_difference\tfield\twith_subjects\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << s.hits << "\t" << s.verifications
             << "\t" << s.mismatches << "\t" << s.cacheDisabled << "\t";
         if (g_firstDifference < 0) {
-            out << "-\t-\n";
+            out << "-\t-";
         } else {
-            out << "0x" << std::hex << std::uppercase << g_firstDifference << "\t0x" << g_firstDifferenceField << "\n";
+            out << "0x" << std::hex << std::uppercase << g_firstDifference << "\t0x" << g_firstDifferenceField
+                << std::dec;
         }
+        out << "\t" << g_withSubjects << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\modifier_reset_in_place.tsv", out.str());
     } catch (...) {
     }

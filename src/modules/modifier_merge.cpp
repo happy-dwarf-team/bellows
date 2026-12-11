@@ -10,6 +10,9 @@
 // way 0x8EA420 and 0x8EA730 end. A null list, a negative source id, a dense destination whose buffer cannot hold the
 // static slots, and a list merged into itself go to the game's function.
 //
+// 0x8EA730 is hooked only in "verify": in the saves measured it was called 24 times, each with an empty source, so its
+// code has no proof from the game yet. "on" leaves it to the game.
+//
 // "verify" never changes a list: the game's function runs, and the module's merge runs on a copy, which must end
 // with the same entries, count and capacity. "on" checks every 1024th call of a thread the same way (the game's
 // function on the real list, the module's on the copy) and goes back to the game's functions for good after a
@@ -54,7 +57,7 @@ MergeFn g_next[2] = {nullptr, nullptr};  // [kSub]: 0x8EA420, 0x8EA730
 NewFn g_new = nullptr;
 EmplaceFn g_emplace = nullptr;
 bool g_verifyOnly = false;
-bool g_subtract = false;  // the 0x8EA730 hook is in
+bool g_subtract = false;  // the 0x8EA730 hook is in ("verify" only)
 thread_local sb::ModIndex* t_index = nullptr;
 // Time of the MergeFast calls: in the game's function (verify, checks) and in MergeFast on the real list.
 volatile LONG64 g_gameTicks = 0, g_fastTicks = 0;
@@ -356,13 +359,15 @@ bool InstallModifierMerge(anvil::Host& host, Mode mode) {
     g_emplace = host.function(sym::pointer_vector_emplace);
     host.hook(g_hook, sym::modifier_merge, &Detour);
     g_next[0] = g_hook.next_pointer();
-    // The subtraction shares the module; the addition works without it.
-    try {
-        host.hook(g_subtractHook, sym::modifier_subtract, &SubtractDetour);
-        g_next[1] = g_subtractHook.next_pointer();
-        g_subtract = true;
-    } catch (...) {
-        Log(ANVIL_LOG_WARNING, "modifier_merge: the subtraction stays the game's (its hook was refused)");
+    // The subtraction, in "verify" only (the comment at the top); the addition works without it.
+    if (g_verifyOnly) {
+        try {
+            host.hook(g_subtractHook, sym::modifier_subtract, &SubtractDetour);
+            g_next[1] = g_subtractHook.next_pointer();
+            g_subtract = true;
+        } catch (...) {
+            Log(ANVIL_LOG_WARNING, "modifier_merge: the subtraction stays the game's (its hook was refused)");
+        }
     }
     InterlockedExchange(&EU4SB_ModifierMergeStats.mode, g_verifyOnly ? 2 : 1);
     InterlockedExchange(&EU4SB_ModifierMergeStats.initialized, 1);
