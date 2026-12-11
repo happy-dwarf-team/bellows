@@ -484,6 +484,28 @@ The base game's 26 are 8 and two top-ups (10 and 8): after 8 and after 18 the wh
 base game's first batch) the stop was 557.7 → 313.7 ms; the value's own part is 313.7 → 283.4 ms, faster by at least
 6.2 %.
 
+`save_parallel` with `save_parallel_ahead` in the `mt3` profile, 10–11 December 2026 (Bellows b97e405, with
+`variable_write` taking its blocks): the Meiou and Taxes 3.0 save of 1570, 58 days a game, otherwise the setting
+above; `mt3` without the module against `mt3` with it, in both arms without `province_modifier_heap`, which turns
+itself off there. Check mode first: every byte of four autosaves and 24,522 script variable blocks, 0 differences.
+n = 32 / 32:
+
+| Metric | Off | On | Verdict |
+| --- | ---: | ---: | --- |
+| Autosave stop | 1,589 ms | **1,111 ms** | faster, by at least 29.1 % |
+| Month turn | 2,851 ms | **2,379 ms** | faster, by at least 15.4 % |
+| Writing the file | 1,576 ms | **1,095 ms** | faster, by at least 29.5 % |
+| Whole tick | 7,535 ms | 7,550 ms | not slower, at most +1.46 % |
+
+The 32 are 8 and one top-up of 24: after 8 the whole tick was inconclusive (−1.27..+2.89 %). Games of this mod draw
+a slightly different number of random numbers even without the module (435,405 to 435,451 here). The last autosave
+was the same in 30 of 32 games of each arm, the campaign's id and length left out; in the other two of each arm the
+draws at the save differ. On Anbennar the same build, Default without the module against Default with it, gives the
+stop 1,040 → 393 ms, with a check of 0 differences, and the whole tick not slower, at most −0.13 % (n = 24 / 24 in
+three batches; 8 and one top-up of 16). The batches disagree by more than the games inside one: on the days before the
+first autosave, when the module runs nothing, the arm with it was 1.4 % slower in one batch and 1.4 and 2.9 % faster in
+the others. The work after the first autosave divided by the work before it, per game, is at most +1.00 %.
+
 `transfer_skip`, 4 November 2026: Anvil 1.9.0, Tongs 0.26.0, the process on processors 1–7, a warm
 start per run, "Continue" clicked through Tongs; the time from the click to the game ready. Five
 interleaved runs per arm; Bellows defaults otherwise; "No Bellows" is Anvil, anvil-game and Tongs

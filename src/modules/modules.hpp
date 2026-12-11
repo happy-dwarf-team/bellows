@@ -119,6 +119,9 @@ bool InstallTransferRead(anvil::Host& host, Mode mode);  // prototype, off by de
 void ReportTransferRead();  // at exit: transfer_read.tsv once more
 void SetSaveParallelAhead(bool on);  // the value save_parallel_ahead, before InstallSaveParallel
 bool InstallSaveParallel(anvil::Host& host, Mode mode);  // prototype, off by default
+// The private file of the run of items this thread is writing for save_parallel, null outside one: a write that does
+// not fit it marks it bad, and save_parallel then writes the item again.
+const void* SaveParallelRunFile() noexcept;
 void NoteSaveParallelSession(bool active, bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default

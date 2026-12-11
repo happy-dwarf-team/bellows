@@ -149,10 +149,10 @@ int main() {
     // loop's own time on Anbennar, a guard on the tick's work on three saves; none on M&T 3.0 yet).
     // unit_name_index: Default only (its card proposes no other profile).
     // Default also sums saves on several threads (save_checksum: series on the base game, Anbennar and Ante Bellum).
-    // ... and writes their provinces and countries on several threads beside the rest (save_parallel, with
-    // save_parallel_ahead: a check and a series on the same three); M&T 3.0 leaves both out until its own.
-    std::set<std::string> mt3Values = defaultValues;
+    // Both write their saves' provinces and countries on several threads beside the rest (save_parallel, with
+    // save_parallel_ahead: a check and a series on the same three and on M&T 1570).
     defaultValues.insert("save_parallel_ahead");
+    std::set<std::string> mt3Values = defaultValues;
     // Both move the main thread off an efficiency core (main_affinity: a series on the whole mask of a hybrid CPU
     // on the same three and on M&T 1570).
     expect("default", nullptr,
@@ -176,7 +176,7 @@ int main() {
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "trigger_switch_cache", "province_modifier_heap",
                  "govname_select", "building_modifier_share", "save_wake", "unit_name_index",
-                 "main_affinity"}),
+                 "save_parallel", "main_affinity"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
