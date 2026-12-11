@@ -68,8 +68,12 @@ code only.
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
+| `core_expiry` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the monthly check of cores on foreign provinces leaves out the walk over a province's history when a cheaper date already keeps the core (§6a) | see §6a |
+| `trade_access` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: a country's list of trade nodes, made with one pass over its agreements instead of a search for every country in every node (§6a) | see §6a |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
+| `army_power_memo` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the serial daily country phase's army strength sums (`0x93C790`) computed on Bellows' threads before its loop and answered from the inputs they were read from, compared word by word (§6a) | see §6a |
+| `modifier_add_calc_once` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the add-province-modifier effect `0x60C230` leaves out its second recalculation of the province's modifiers when it repeats the one just done (§6a) | M&T 1512: the ticks of 1 and 2 January −4.0 %; elsewhere not slower |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -767,21 +771,45 @@ the source is recorded in the destination's vector at `+0x38`. The monthly
 unit update adds each country's dense list (about 700 entries) to every unit's
 sparse list, about 44,000 compared entries a call, 4,850 calls a month.
 
-The hook takes the calls whose scans would compare at least 4,096 entries
-(counting the entries appended during the call) and merges with an index of
-the destination's ids (a stamped array per thread), then records the source the
-way the game does. The result is the same entries in the same order with the
-same values, count and capacity; the buffer grows at the same points with the
-game's operator new and the list's own release call. Calls outside what the
-index covers (ids outside `0..65535`, a dense list with a dynamic id in a static
-slot, the source being the destination, a null list) and small calls go to the
-game's function. A null list is the caller's fault and faults in the game's
-function too, so the crash report names the game's code, not Bellows. `modifier_merge_core.hpp` has the game's loop written out
-(`MergeReference`); the test compares it with `MergeFast` on 4,000 random
-merges of every shape. `"verify"` runs the game's merge and compares a copy
-merged by `MergeFast`; `"on"` does that for every 1,024th call and goes back to
-the game's function for good after a mismatch. Counters and the time of both
-paths: `modifier_merge.tsv` every 5 s.
+`0x8EA730`, its twin, subtracts one list from another with the same loop: the
+value read from the source is negated (a 32-bit negation, so `INT_MIN` stays
+`INT_MIN`) before it is added in place or appended. Its direct callers are the
+AI's great-project choice (`0x11D140`) and a building tooltip (`0x9F0140`).
+
+The module hooks both, `0x8EA730` only in `"verify"`: in the saves measured it
+was called 24 times, each with an empty source, so `"on"` leaves it to the game
+until a save proves it. A call whose scans would compare at least 4,096 entries
+(counting the entries appended during the call) merges with an index of the
+destination's ids (a stamped array per thread); every other call, and a large
+one the index does not cover (ids outside `0..65535`, a dense list with a
+dynamic id in a static slot), runs `MergeScan`: the game's loop with its
+first-match scan eight entries per SSE2 step, started at slot `0x286` of a
+dense destination whose static slots hold no dynamic id (checked once, and only
+for a call that scans more than once). Both then record the source the way the
+game does. The result is the same entries in the same order with the same
+values, count and capacity; the buffer grows at the same points with the game's
+operator new and the list's own release call. A null list, a null source
+buffer, a negative source id (into a dense list the game writes before the
+buffer), a dense destination whose buffer is shorter than the static slots and
+the source being the destination go to the game's function. A null list is the
+caller's fault and faults in the game's function too, so the crash report names
+the game's code, not Bellows. `modifier_merge_core.hpp` has the game's loop
+written out (`MergeReference`, with `kSub` for the subtraction); the test
+compares it with `MergeFast` on 4,000 random merges of every shape, with
+`MergeScan` on 20,000 small ones (adding and subtracting), and the subtracting
+`MergeFast` and `MergeDense` on 3,000 more. `"verify"` runs the game's function
+and compares a copy merged by the module; `"on"` does that for every 1,024th
+call of a thread and goes back to the game's functions for good after a
+mismatch.
+
+Until this change the hook left every call under 4,096 compared entries to the
+game: in the lab's counters that was 99% of the calls (about 16.7 million of
+16.8 million in a 60-day M&T series, 4.4 of 4.5 million on the base game),
+each of which paid the hook's own pass over the source and two shared counter
+increments before the game's loop ran. The per-call counters are now per thread
+and flushed every 4,096 calls. Counters, the time of the index path and a
+sampled time of the small path (every 1,024th call of a thread, against the
+game's time on the checked calls): `modifier_merge.tsv` every 5 s.
 
 Lab (normal Process Lasso rule; lab `docs/simulation-profile.md`, "Tick
 miesięczny"): Russia 1719 to 1730, 822,919 merges compared in `"verify"`, 0
@@ -1813,6 +1841,107 @@ Other modules on the same path: `variable_read` replaces reads (`0xD7CE90`'s cal
 variables map or its lookup (an index over the names) changes what `[rsp+0x20]` holds; such a module must either be
 exclusive with `variable_op` or hand its found node to the same frame slot.
 
+### core_expiry (simulation, prototype)
+
+**What the game does.** Once a month `0x302EE0` goes through a country's cores (the list at `+0x1378`). For a core on
+a province of another country that is neither its subject nor at war with it, it computes the day the core is lost,
+
+    max(last owned, core added, last war, start of the game) + years * 365 days
+
+and keeps the core while that day is ahead, or for good when the years are -1. Before it looks at anything else, it
+scans two history vectors of the province (`+0x88` owners, `+0xA0` cores) and walks the province's whole history
+recursively (`0x9FA230`) for the day the country last lost it. A country that no longer exists still has its
+cores, and its cores on its own culture never expire, so the same walks run every month for the rest of the game.
+
+**What the module does.** It replaces the first instruction of that block (`0x302FF2`) and asks for a proof that the
+core stays (`core_expiry_core.hpp`), the cheap reasons first:
+
+| Reason | Reads |
+| --- | --- |
+| the years are -1 | the province's culture (`+0x440`: its group `+0x88`, its primary country `+0x14`), the country's (`+0x1228`), the game mode (`[0x233FE78]+0x2150`, `+0x34`), the three defines |
+| last war + years is ahead | the owner's relation row with the country (`+0x1510`, `+0x34`); the years scaled by the owner's modifier `0x114` (`+0x28C8`: its state, and the list at `+8`) |
+| start + years is ahead | the start date |
+| core added + years is ahead | the core vector (`+0xA0`), newest first: the tag `+0x58` and the date `+0x10` |
+| last owned + years is ahead | the owner vector (`+0x88`), then the history (`+0x30`) as `0x9FA230` walks it |
+
+The day is a maximum, so one date ahead is enough, and with a proof the game resumes where it goes for a core that stays
+(`0x303ABE`). Without one the game's own block runs from its start: **the module never decides that a core is lost**.
+The walk stops at the first date that keeps the core, or when no later entry can change its answer (the date it looks
+for only rises, and only until it is past the day the country last got the province); it does not start when the
+country never owned the province, where `0x9FA230` changes nothing. A modifier with a value object for id `0x114`, or an
+owner whose modifiers are being computed, leaves the core to the game.
+
+**No key to miss.** Nothing is kept between cores, so nothing can be stale. The table above is every field the proof
+reads; `0x302EE0`, `0x9FA230`, the year function and the modifier lookup are pinned whole, so a build that reads
+anything else does not load the module. `0x302EE0` is called from the monthly update on the main thread and while a
+save loads, never twice at once.
+
+**How it is checked.** `core_expiry_check` lets the game's block run every time and hooks the place it reaches only when
+the core is lost (`0x3032E9`): reaching it for a core the module would have kept is a difference. It times the
+module's proof and the game's scans (`core_expiry.tsv`, with a count per reason). `"on"` does that for every 256th kept
+core and goes back to the game's code for good after a difference. The unit test compares the proof with the game's rule
+written out on 60,000 random provinces, both ways: whenever the module keeps a core the game keeps it, and it finds
+every core the game keeps.
+
+**Where a gain is expected.** The first day of each month, growing with the dead countries and the length of the
+provinces' histories: late saves most.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target | Guard | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game Russia 1719, Anbennar, Ante Bellum | the module's time against the game's scans for the same cores (the check's `module_us` / `game_us`); the tick of each month's first day in `tick_profile_days.tsv`, normal days apart | the whole tick not slower (at most 2 %) | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 | the same | the same | 4 per arm |
+
+The lab's in-process switch (`lab_ab.cpp`) can turn it off and on: it keeps nothing, so there is nothing to forget.
+
+**In the profiles.** The module is in the Default and M&T 3.0 profiles because it gives the game's cores and the whole tick is
+not slower on any of the four saves measured ([measurements](measurements.md)).
+The proof takes about a third of the time of the game's scans or less.
+
+### trade_access (simulation, prototype)
+
+**What the game does.** Once a month for each country (and after some commands) `0x38B070` makes the country's list
+of trade nodes (`+0x2368`): the nodes where the country itself, or one it has a certain agreement with, is among the
+node's countries. For every country in every node, some thousands in all, it reads the country's relation row for
+the other one (72 bytes, in an array of one row per tag, so most reads miss the cache), then searches the list of
+agreements of the diplomacy the row belongs to.
+
+**What the module does.** The rows of a country all belong to its own diplomacy (`+0x14F8`), and row i names country
+i: `0x28A670` makes them, the only code that does, and is pinned. So every one of those searches is of the same list.
+The module goes through that list once, then through the nodes with one comparison per country in a node, plus one
+per agreement (none for most countries). It writes into the room the game's vector already has; when that is too
+small, the game's function runs (it starts from an empty list), as it does above 64 agreements.
+
+| Read for the list | Same in the game |
+| --- | --- |
+| the country's tag (`+0x20`) | yes |
+| its agreements (`+0x14F8 + 0xE0`, count `+0xEC`): key, object, the object's tag `+0x18`; only the first one under a key counts | through the row, for each country |
+| the nodes (`[0x233FE78] + 0x21B0`, count `+0x21BC`, 0x138 bytes each; `0xB60B80` in place of node 0) and their countries (`+0x40`..`+0x48`, 12 bytes each) | yes |
+
+Nothing is kept between lists, so nothing can be stale.
+
+**How it is checked.** `trade_access_check` runs the game's function every time, makes the list beside it, compares the
+two node by node and times both (`trade_access.tsv`). `"on"` does that for every 256th list and goes back to the
+game's function for good after a difference. The unit test compares the list with the game's rule written out, rows
+included, for 20,000 random countries, with keys that repeat and objects that name another country. The edge case in a
+save is a country with such an agreement: the check's lists cover every country that has one.
+
+**Where a gain is expected.** The first day of each month, more with more tags.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target | Guard | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game Russia 1719, Anbennar, Ante Bellum | the module's time against the game's for the same lists (the check's `module_us` / `game_us`); the tick of each month's first day in `tick_profile_days.tsv`, normal days apart | the whole tick not slower (at most 2 %) | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 | the same | the same | 4 per arm |
+
+The lab's in-process switch (`lab_ab.cpp`) can turn it off and on: it keeps nothing, so there is nothing to forget.
+
+**In the profiles.** The module is in the Default and M&T 3.0 profiles because it gives the game's lists and the whole tick is
+not slower on any of the four saves measured ([measurements](measurements.md)).
+The list itself takes about a fifth of the game's time.
+
 ### ets_lookup (simulation, prototype)
 
 Off by default; on in the Default and `mt3` profiles since the lab's series of 5 December 2026
@@ -2156,6 +2285,47 @@ M&T 3.0 does not take it: on `ladder_mt_1570_1_1` the check found 0 differences,
 (90 % interval −2.2 % to +4.2 %). The save makes about 4,750 of the module's calls in the 62 days, a gain of about
 0.2 % of the target, too small for 4 runs per arm to show.
 
+### army_power_memo (simulation, prototype)
+
+Off by default, on in the Default and M&T 3.0 profiles: it gives the game's sums, and the whole tick is not slower
+on any of the four saves measured ([measurements](measurements.md)).
+
+**What it solves.** The serial daily country phase (`0x75B0D0`) runs every country's daily update (`0x2EE280`) in
+turn on the main thread. Each update asks its country's army strength sum (`0x93C790` on country `+0x28C0`, called
+at `0x2EE4E6`; it writes the country's `+0x6E00`): for every army, `0xD46800` sums its regiments' strength
+(`0xAE0F00`), which reads the regiment, its type, the country's technology, its modifier list, its special units and
+the army's leader and company. Nothing in it writes the game's state, and the game already calls it from its worker
+threads during the AI stage. On the main thread it runs once per country and day, one country after another.
+
+**What the module does.** A mid-hook at `0x75B1F3` (after the unit manager's update, before the country loop) walks
+the countries that have units on its own pool (`parfor_pool_core.hpp`, at most 7 workers; fewer than 16 such
+countries and it does nothing that day). For each country a worker keeps every word the sum reads
+(`army_power_memo_core.hpp`, `Walk`: the country's tag word, technology words, the whole modifier list with its
+dense word, the special units and hired entries, each army's leader, company and condottieri words, and each regiment's type,
+strength, drill, unit, category (`+0x60`) and used category) and then runs the game's `0x93C790` on that country. The workers run with
+the main thread's MXCSR and the DLC override byte of its thread block, inside the game's parallel-loop state (a
+random draw there is the game's own error, as in its parallel loops). A country the walk refuses gets no sum: the
+calculating state set, a regiment whose unit is not its army, a tag that does not lead back to the country, the
+rebel tag, or a list or unit count above the walk's bounds.
+
+A call of `0x93C790` on the main thread, while the day's sums are kept, for a country with a sum, is answered with
+that sum when the day's other inputs (date, rebel tag index, MXCSR, DLC override byte) are the same and the same walk
+over live memory finds every kept word unchanged. There is no hash: any difference runs the game's function. Calls
+on other threads, and every call after `0x75B0D0` returns, run the game's function too. The walk that records and
+the walk that compares are one template with two sinks, so the words compared are the words recorded.
+
+**How it is checked.** `army_power_memo_check` (and every 1024th answer in `"on"`): the game's function runs as well
+and its sum is compared with the kept one; the game's sum is returned, and in `"on"` a difference turns the module
+off for the session. `army_power_memo.tsv` counts the days, the countries walked, the sums kept and refused, the
+requests, answers (hits), misses (an input changed), countries without a sum, checks and differences. The unit test
+builds a country with armies, regiments, a navy, special units and a modifier list, records it, and shows that
+changing any one of about 25 inputs makes the compare fail and restoring it makes it pass, that words the sum does
+not read (morale, a navy's company) do not matter, and the cases the walk refuses.
+
+**Where a gain is expected.** Every set with the AI on, growing with the number of countries with armies and of
+regiments: late saves and large mods. The main thread's serial sum becomes a compare of the same words, and the
+sums themselves move to the workers while the main thread waits for them only once a day.
+
 ### same_federation (simulation, prototype)
 
 `0x373DC0` answers whether a country and the country of a tag are in the same federation. A country's federation
@@ -2438,6 +2608,52 @@ module), so it does not come from this module, whose check found no difference.
 because the two modules share no code path: `cannon_merge` changes the monthly ranking's fleet cannon count
 (`0xD54600`, from ships' and the country's modifiers), this module the naming of new units (`0x2CE9D0`, from the
 units' names).
+
+### modifier_add_calc_once (simulation, prototype)
+
+**What the game does.** `0x60C230`, the add-province-modifier effect, ends in province scope with three calls on the
+same province:
+
+1. `0x9F9DE0` (at `0x60C5B8`) adds the timed modifier to the province's list and ends with the province's modifier
+   recalculation `0x9F9500` (`0x9F9F56`). Its two early exits add nothing and do not recalculate.
+2. `0xA255D0` (at `0x60C5C5`) sets the province's rebel faction. It writes the province's faction id (`+0x81C`), the
+   factions' province lists, the id counter and, when it creates a faction, one draw of the random generator.
+3. `0x9F9500` (at `0x60C5CD`) recalculates the province's modifiers again.
+
+`0x9F9500` rebuilds the block at `province + 0x988` (0x2468 bytes) from the province's fields, its owner's and
+controller's country modifier blocks and the static databases. It reads none of what step 2 writes, so step 3
+writes a block equal to the one step 1 left; only the heap addresses of its arrays differ.
+
+**How.** Hooks of the entries of `0x9F9500` and `0x327DC0` (a country's modifier recalculation) count, per thread,
+the recalculations that start, and keep the province of the last province recalculation. A redirect of the call at
+`0x60C5B8` notes the counts before step 1; after it, it keeps a record `{province, counts}` when exactly one
+province recalculation ran inside step 1, on this province, and no country recalculation, and clears the record
+otherwise. A redirect of the call at `0x60C5CD` consumes the record: when it names this province and neither count
+moved since, the call is left out; otherwise the game's call runs. A recalculation of any province or country
+between steps 1 and 3 (from a deeper path of step 2, say) therefore keeps step 3. `modifier_add_calc_once_core.hpp`
+holds the guard and its test.
+
+**Threads.** The effect runs on the main thread, and the counts and the record are the thread's own. [H] Another
+thread recalculating the same province between steps 1 and 3 would not be seen; that would already be a race in the
+game itself.
+
+**Check.** `verify` never leaves the call out: where the module would, it takes a digest of the block, runs the
+game's call, takes it again and compares. The digest reads values, not addresses: for each of the block's 26
+modifier objects (`+0x10`, `+0xD8`, 21 from `+0x1B8` every 0x178 bytes, `+0x2090`, `+0x2150`, `+0x22C8`) its flag
+byte `+0x10`, the number of copies it owns (`+0xA8`..`+0xB0`, 16-byte entries), its list of added modifiers
+(`+0x38`..`+0x40`) and its element array (data `+0x58`, count `+0x64`) as (id, value) pairs in order; then the state
+`+0x0` and the fields `+0x2440` to `+0x2460`. In the added list a database modifier keeps its address, which is the
+same in every recalculation, and a copy the object owns (`0x95DCC0` makes one per building each time, or
+`building_modifier_share` hands out its shared one) counts by its place in the owned list. The first 16
+differences are logged with the province id and the block offset of the first part that differs. The counters
+(mode, calls at `0x60C5CD`, left out, run, comparisons, differences) go to `modifier_add_calc_once.tsv` every 5 s and
+at exit. Not compared: the other contents of the modifier objects (names, pictures), which step 3 rebuilds from the
+same databases.
+
+**Size.** On Meiou and Taxes 3.0 the effect runs often on 2 January (the yearly pulse adds many province modifiers):
+the ticks of 1 and 2 January took 4.0 % less on a save of 1512. Elsewhere it hardly runs (28 calls in 62 days on the
+base game's save of 1719). The module is in the Default and M&T 3.0 profiles because it gives the game's values and
+the whole tick is not slower on any of the four saves measured ([measurements](measurements.md)).
 
 ### knowledge_index (simulation, prototype)
 

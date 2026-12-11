@@ -45,8 +45,12 @@ inline constexpr const char* kModeSlots[] = {
     "rebel_pick_memo",
     "transfer_read",
     "variable_index",
+    "core_expiry",
     "save_parallel",
     "threat_table",
+    "modifier_add_calc_once",
+    "army_power_memo",
+    "trade_access",
     // A new module goes here, at the end.
 };
 

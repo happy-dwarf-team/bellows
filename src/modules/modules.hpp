@@ -89,11 +89,17 @@ bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by 
 void ReportSameFederation();  // at exit: same_federation.tsv once more
 bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
 void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
+bool InstallModifierAddCalcOnce(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportModifierAddCalcOnce();  // at exit: modifier_add_calc_once.tsv once more
 bool InstallRebelPickMemo(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportRebelPickMemo();  // at exit: rebel_pick_memo.tsv once more
 void NoteRebelPickMemoSession() noexcept;  // from anvil-game's session event: spans and kept answers start again
+bool InstallArmyPowerMemo(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportArmyPowerMemo();  // at exit: army_power_memo.tsv once more
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
+bool InstallCoreExpiry(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallTradeAccess(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -240,6 +246,8 @@ void ReportFramePacing();
 // state asked for, an anvil::Error when Anvil refused a change.
 bool SwitchParforPool(anvil::Host& host, bool on);
 bool SwitchEtsLookup(anvil::Host& host, bool on);
+bool SwitchCoreExpiry(anvil::Host& host, bool on);
+bool SwitchTradeAccess(anvil::Host& host, bool on);
 // One installed module, as plugin.cpp's table knows it.
 struct LabAbModule {
     std::optional<anvil::Host> handle;

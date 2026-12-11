@@ -211,6 +211,8 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"checksum_defer", CFG_CHECKSUM_DEFER_CHECK},
     {"unit_name_index", CFG_UNIT_NAME_INDEX_CHECK},
     {"rebel_pick_memo", CFG_REBEL_PICK_MEMO_CHECK},
+    {"core_expiry", CFG_CORE_EXPIRY_CHECK},
+    {"trade_access", CFG_TRADE_ACCESS_CHECK},
 };
 int ChecksBit() { return g_scenario.starts_with("checks") ? g_scenario.back() - '0' : -1; }
 bool CheckOn(std::size_t index, int bit) { return (((index + 1) >> bit) & 1) != 0; }
@@ -933,6 +935,10 @@ int main(int argc, char** argv) {
         assert(Live(walk + std::to_string(SYM_UNIT_NAME_WALK1)) && Live(walk + std::to_string(SYM_UNIT_NAME_WALK2)));
         assert(!Live(other + std::to_string(SYM_UNIT_NAME_WALK1)) && !Live(other + std::to_string(SYM_UNIT_NAME_WALK2)));
     }
+    // modifier_add_calc_once: redirects of steps 1 and 3 of the add effect (the two recalculations are hooked by
+    // other modules too).
+    assert(Live("redirect_call " + std::to_string(SYM_MODIFIER_ADD_CALC_ONCE_ADD_CALL)));
+    assert(Live("redirect_call " + std::to_string(SYM_MODIFIER_ADD_CALC_ONCE_RECALC_CALL)));
     if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));
