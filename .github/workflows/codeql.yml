@@ -87,15 +87,22 @@ jobs:
           persist-credentials: false
 
       # The FetchContent sources and sub-builds, keyed on the CMake files that pin
-      # them (a key of its own: build.yml configures them with Ninja).
+      # them (a key of its own: build.yml configures them with Ninja). Most pull
+      # requests change a CMakeLists.txt (a new module's sources), so the last cache
+      # is restored when the key misses: FetchContent fetches again only what its
+      # pins changed.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/_deps/*-src
             build/_deps/*-subbuild
           key: fetchcontent-vs-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
+          restore-keys: fetchcontent-vs-${{ runner.os }}-
 
       # Only the plugin, in parallel: CodeQL did not extract the unit tests anyway.
+      # The Visual Studio generator, not Ninja: with Ninja and one compiler per core
+      # the traced build took 493 s (#384) against 424 s here; CodeQL's extraction
+      # of each source (about 5.7 s) sets the pace, not the cores.
       # Configure and the third-party libraries run before init, so CodeQL neither
       # traces nor analyses them (their results were dropped from the upload anyway).
       - name: Configure
@@ -104,19 +111,17 @@ jobs:
       - name: Third-party libraries
         run: cmake --build build --config Release --target mimalloc-static sb_zlib --parallel
 
-      # tools: linked is the CodeQL bundle of this action version, which the runner
-      # image has in its toolcache; left out, the action takes a newer bundle when
-      # GitHub offers one and spends over a minute unpacking it.
-      - uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      # The default bundle, not `tools: linked`: with linked, init took 96 s
+      # (median of 8 runs, December 2026), without it 25 s (#384).
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: c-cpp
           build-mode: manual
-          tools: linked
 
       - name: Build
         run: cmake --build build --config Release --target bellows --parallel
 
-      - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:c-cpp
           upload: never
@@ -141,7 +146,7 @@ jobs:
           with open(path, "w", encoding="utf-8") as f:
               json.dump(sarif, f)
 
-      - uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: sarif-results/cpp.sarif
           category: /language:c-cpp
@@ -161,11 +166,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: none
 
-      - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}

@@ -21,10 +21,14 @@
 // 0x150), and 0x8EA2D0 for a 0xC0-byte one whose name differs from the pattern's (the rest of what 0x8EA2D0 writes,
 // entry count 0 and the owned list emptied, 0x8E6190 writes too). Both reuse the destination's heap blocks.
 //
-// An object reset in place is: the five fields as the constructor writes them; each sub-object's flags cleared (before
-// an assignment, which copies the entries when the destination's first flag is set), the pattern's sub-object assigned
-// to it as above and 0x8E6190 called on it; then the flag of 0x8 set and 0x8E6190 called on it last, as the
-// constructor does. The comparison below checks the result against a built object.
+// An object reset in place is: the own fields as the constructor writes them (the list at 0x6440 is empty already);
+// each sub-object's flags cleared (before an assignment, which copies the entries when the destination's first flag is
+// set), the pattern's sub-object assigned to it as above and 0x8E6190 called on it; then the flag of 0x8 set and
+// 0x8E6190 called on it last, as the constructor does. The comparison below checks the result against a built object.
+//
+// An object whose list at 0x6440 (the modifiers the country's subjects give it) is not empty is not reset in place.
+// The destructor frees that list and leaks the modifiers in it; a plugin that hooks the destructor to delete them
+// (Hamweard does) must see the list, so that reset is the game's own.
 #pragma once
 
 #include <cstddef>
@@ -188,9 +192,15 @@ inline Difference Compare(const void* objectA, const void* objectB) noexcept {
     return d;
 }
 
-// The in-place reset. `pattern` is an object the constructor built (any parent); `clear` empties a sub-object
-// (0x8E6190 in the game), `assign(to, from)` is the modifier's assignment (0x8EA2D0) and `assignStatic(to, from)` the
-// static modifier's (0x329EE0); the tests pass stand-ins.
+// Whether an object can be reset in place: its list of subjects' modifiers is empty.
+inline bool CanResetInPlace(const void* object) noexcept {
+    const auto* o = static_cast<const std::uint8_t*>(object);
+    return U64(o + kSubjectList) == U64(o + kSubjectList + 8);
+}
+
+// The in-place reset, of an object CanResetInPlace accepts. `pattern` is an object the constructor built (any parent);
+// `clear` empties a sub-object (0x8E6190 in the game), `assign(to, from)` is the modifier's assignment (0x8EA2D0) and
+// `assignStatic(to, from)` the static modifier's (0x329EE0); the tests pass stand-ins.
 template <class Clear, class Assign, class AssignStatic>
 void ResetInPlace(void* object, const void* parent, const void* pattern, Clear&& clear, Assign&& assign,
                   AssignStatic&& assignStatic) {
@@ -208,7 +218,6 @@ void ResetInPlace(void* object, const void* parent, const void* pattern, Clear&&
         assignStatic(o + at, p + at);
         clear(o + at);
     }
-    std::memcpy(o + kSubjectList + 8, o + kSubjectList, 8);  // end = begin
     o[kFlag] = 0;
     std::memcpy(o + kUnrest, &zero, 4);
     std::memcpy(o + kParent, &parent, sizeof(parent));
