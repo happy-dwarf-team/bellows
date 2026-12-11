@@ -69,6 +69,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"save_compress report", sb::ReportSaveCompress},
         {"transfer_skip report", sb::ReportTransferSkip},
         {"save_wake report", sb::ReportSaveWake},
+        {"save_parallel report", sb::ReportSaveParallel},
         {"history_add report", sb::ReportHistoryAdd},
         {"fixed_read report", sb::ReportFixedRead},
         {"ets_lookup report", sb::ReportEtsLookup},
@@ -83,7 +84,9 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
         {"cannon_merge report", sb::ReportCannonMerge},
+        {"modifier_add_calc_once report", sb::ReportModifierAddCalcOnce},
         {"rebel_pick_memo report", sb::ReportRebelPickMemo},
+        {"army_power_memo report", sb::ReportArmyPowerMemo},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
     for (const Step& step : steps) Guarded(step.name, step.run);
@@ -239,19 +242,28 @@ struct Bellows : anvil::Plugin {
             Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
             // off by default: the call of 0x8EA420 at 0xD54700 redirected.
             Feature("cannon_merge", sb::InstallCannonMerge, &cfg::cannon_merge_check),
+            // prototype, off by default: hooks of 0x93C790 and 0x75B0D0, a mid-hook at 0x75B1F3.
+            Feature("army_power_memo", sb::InstallArmyPowerMemo, &cfg::army_power_memo_check),
             // prototype, off by default: six redirected call sites of 0x95DCC0.
             Feature("building_modifier_share", sb::InstallBuildingModifierShare, &cfg::building_modifier_share_check),
             // prototype, off by default: replaces eu4.exe's import of SetThreadAffinityMask (one call, 0x14C2DB4).
             Feature("main_affinity", sb::InstallMainAffinity, &cfg::main_affinity_check),
             // prototype, off by default: a hook of 0x2CE9D0 and its two unit walks replaced.
             Feature("unit_name_index", sb::InstallUnitNameIndex, &cfg::unit_name_index_check),
+            // prototype, off by default: hooks of 0x9F9500 and 0x327DC0, redirects of the calls at 0x60C5B8 and
+            // 0x60C5CD.
+            Feature("modifier_add_calc_once", sb::InstallModifierAddCalcOnce, &cfg::modifier_add_calc_once_check),
             // prototype, off by default: a redirect of the call at 0xA257F0, hooks of six loop effects.
             Feature("rebel_pick_memo", sb::InstallRebelPickMemo, &cfg::rebel_pick_memo_check),
             // prototype, off by default: a block of 0x302EE0 and, for its check, one or two sites of it.
             Feature("core_expiry", sb::InstallCoreExpiry, &cfg::core_expiry_check),
+            // prototype, off by default: 0x38B070.
+            Feature("trade_access", sb::InstallTradeAccess, &cfg::trade_access_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and
             // three sites in 0x93FE30.
             Feature("knowledge_index", sb::InstallKnowledgeIndex, &cfg::knowledge_index_check),
+            // prototype, off by default: hooks the entries of 0x77D8A0, 0x1998F0 and 0x199500.
+            Feature("threat_table", sb::InstallThreatTable, &cfg::threat_table_check),
             Feature("save_compress", sb::InstallSaveCompress, &cfg::save_compress_check),
             Feature("transfer_skip", sb::InstallTransferSkip, &cfg::transfer_skip_check),
             // prototype, off by default: hooks the entry of 0x171F3F0.
@@ -263,6 +275,9 @@ struct Bellows : anvil::Plugin {
             Feature("save_wake", sb::InstallSaveWake),
             // prototype, off by default: replaces a 64-byte block of 0x170B150 at 0x170B456.
             Feature("transfer_read", sb::InstallTransferRead, &cfg::transfer_read_check),
+            // prototype, off by default: replaces the starts of the province and country loops of 0x74FF30 and
+            // five sites of inlined value holders, hooks the entries of 0x15BF70 and 0x2C59B0.
+            Feature("save_parallel", sb::InstallSaveParallel, &cfg::save_parallel_check),
             // prototype, off by default: hooks the entry of 0xD7C500.
             Feature("variable_write", sb::InstallVariableWrite, &cfg::variable_write_check),
             Feature("history_add", sb::InstallHistoryAdd, &cfg::history_add_check),
@@ -349,9 +364,11 @@ struct Bellows : anvil::Plugin {
         sb::SetModifierLookup(cfg::modifier_value_scan.get());
         sb::SetModifierMergeDense(cfg::modifier_merge_dense.get());
         sb::SetBorderPairs(cfg::border_distance_pairs.get());
+        sb::SetRouteWalk(cfg::army_route_walk.get());
         sb::SetProvinceFlagTest(cfg::province_flag_test.get());
         sb::SetBorderScan(cfg::border_distance_scan.get());
         sb::SetVariableWriteThreads(cfg::variable_write_threads.get());
+        sb::SetSaveParallelAhead(cfg::save_parallel_ahead.get());
         // On several threads; save_compress's check decodes each member again before writing it.
         sb::SetSaveCompressParallel(!cfg::save_compress_threads.get() ? 0
                                     : diagnostics && cfg::save_compress_check.get() ? 2
@@ -413,6 +430,7 @@ struct Bellows : anvil::Plugin {
             sb::NotePopsSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteNeverThrottleSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteFramePacingSession(session != nullptr && !ended && session->multiplayer != 0);
+            sb::NoteSaveParallelSession(session != nullptr && !ended, session != nullptr && session->multiplayer != 0);
             sb::NoteRangeWitnessSession();
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
