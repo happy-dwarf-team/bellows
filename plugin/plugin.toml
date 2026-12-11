@@ -354,14 +354,6 @@ affects_gameplay = false
 default = false
 
 [[modules]]
-id = "parfor_tasks"
-name = "Parallel loop tasks"
-description = "Prototype: a parallel loop queues no more tasks than it has items to share, and its wait pauses. Same results."
-group = "Simulation"
-affects_gameplay = false
-default = false
-
-[[modules]]
 id = "parfor_pool"
 name = "Parallel loop pool"
 description = "Prototype: the daily tick's parallel loops run on Bellows' own thread pool, in bigger pieces. Same results."

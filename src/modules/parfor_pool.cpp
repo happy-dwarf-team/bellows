@@ -25,7 +25,7 @@
 #include "modules.hpp"
 #include "../file_write.hpp"
 #include "parfor_pool_core.hpp"
-#include "parfor_tasks_core.hpp"
+#include "parfor_item_runs.hpp"
 #include "workset_function.hpp"
 
 #include <intrin.h>
@@ -46,7 +46,7 @@ __declspec(dllexport) sb::Stats EU4SB_ParforPoolStats = SB_STATS_INIT;
 namespace {
 
 namespace pp = sb::parfor_pool;
-namespace pt = sb::parfor_tasks;
+namespace pt = sb::parfor;
 using sb::workset::GameAtomic32;
 using sb::workset::ItemFunction;
 

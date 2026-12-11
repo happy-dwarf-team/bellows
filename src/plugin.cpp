@@ -230,7 +230,6 @@ struct Bellows : anvil::Plugin {
             Feature("fleet_reach", sb::InstallFleetReach, &cfg::fleet_reach_check),
             // prototype, off by default: hooks the entries of 0x1798A0, 0x17A070 and 0x179E90, and a byte patch
             // in 0x179E90's padding.
-            Feature("parfor_tasks", sb::InstallParforTasks, &cfg::parfor_tasks_check),
             // prototype, off by default: hooks the entries of 0x1798A0 and 0x179E90; its own worker threads.
             Feature("parfor_pool", sb::InstallParforPool, &cfg::parfor_pool_check),
             // prototype, off by default: an innermost hook of 0x2F99E0 and a hook of its loop 0x77EE90.

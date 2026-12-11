@@ -40,7 +40,7 @@ constexpr Target kTargets[] = {
     {"ets_lookup", &sb::SwitchEtsLookup, {}},
     {"core_expiry", &sb::SwitchCoreExpiry, {}},
     {"trade_access", &sb::SwitchTradeAccess, {}},
-    {"parfor_pool", &sb::SwitchParforPool, {"parfor_tasks", "parfor_probe"}},
+    {"parfor_pool", &sb::SwitchParforPool, {"parfor_probe"}},
 };
 
 const Target* g_target = nullptr;

@@ -561,15 +561,6 @@ module = "diagnostics"
 advanced = true
 restart = true
 
-[setting.parfor_tasks_check]
-type = "bool"
-default = false
-label = "Check: Parallel loop tasks"
-description = "Counts every loop's item runs: each index exactly once. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
 [setting.parfor_pool_check]
 type = "bool"
 default = false

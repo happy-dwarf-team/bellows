@@ -1,28 +1,12 @@
 #pragma once
 
-// parfor_tasks: the parts that do not touch the game, so that tests/test_parfor_tasks.cpp can run them.
-//
-// The game's parallel loop (start 0x1798A0, wait 0x179E90) queues the machine's threads - 1 tasks whatever the item
-// count. The tasks and the waiting caller claim one index at a time (`lock xadd` on the next index) until the last;
-// the wait ends once the finished count reaches the last index, and nothing waits for a task that found no index
-// left. So with c items, at most c - 1 tasks can ever run one while the caller claims too: the others only cost
-// their allocations and signals on the caller's thread and a wake-up on a worker. TaskCap keeps the first c - 1.
-// Which thread runs which index already varies from run to run (a worker that wakes late finds the indices taken),
-// and a pool with fewer tasks gives one of those schedules: the game's machines with fewer threads run exactly that.
+// The check of a parallel loop of the game (parfor_pool): every index runs exactly once.
 
-#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <new>
 
-namespace sb::parfor_tasks {
-
-// The tasks a behaviour 2 loop without an end function needs: none for 0 or 1 items, else the game's count but at
-// most items - 1.
-inline std::int32_t TaskCap(std::int32_t nativeTasks, std::int32_t items) noexcept {
-    if (items <= 1) return 0;
-    return std::min(nativeTasks, items - 1);
-}
+namespace sb::parfor {
 
 // The check: each index's runs, from any thread. Complete() when every index ran exactly once.
 class ItemRuns {
@@ -65,4 +49,4 @@ private:
     bool outside_ = false;
 };
 
-}  // namespace sb::parfor_tasks
+}  // namespace sb::parfor
