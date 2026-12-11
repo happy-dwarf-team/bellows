@@ -52,7 +52,6 @@ code only.
 | `month_loops` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `modifier_reset_in_place` | Simulation, prototype, off by default: resets a country's modifier object in place, keeping its heap blocks, instead of freeing it and building it again (§6a) | see §6a |
-| `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
 | `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order; with the setting `province_flag_test` (on in the M&T 3.0 profile), any static province flag test answers false from a clear bit (§6a) | see §6a |
@@ -71,8 +70,6 @@ code only.
 | `core_expiry` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the monthly check of cores on foreign provinces leaves out the walk over a province's history when a cheaper date already keeps the core (§6a) | see §6a |
 | `variable_op` | Simulation, prototype, off by default, on in the M&T 3.0 profile: the script effects that change, subtract, multiply and divide a variable write the entry they found, without the store's second lookup (§6a) | M&T 1570: the stores −27.5 % or more; the whole tick not slower |
 | `trade_access` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: a country's list of trade nodes, made with one pass over its agreements instead of a search for every country in every node (§6a) | see §6a |
-| `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
-| `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 | `army_power_memo` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the serial daily country phase's army strength sums (`0x93C790`) computed on Bellows' threads before its loop and answered from the inputs they were read from, compared word by word (§6a) | see §6a |
 | `modifier_add_calc_once` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the add-province-modifier effect `0x60C230` leaves out its second recalculation of the province's modifiers when it repeats the one just done (§6a) | M&T 1512: the ticks of 1 and 2 January −4.0 %; elsewhere not slower |
 
@@ -1451,42 +1448,6 @@ with its own reset; `on` compares every 64th and runs the game's reset for good 
 (resets, in place, comparisons, differences, the first difference's sub-object and field) go to
 `modifier_reset_in_place.tsv` every 5 s.
 
-### reform_validate (simulation, prototype)
-
-**What the game does.** `0x7B2940` takes out the government reforms a country no longer qualifies for. It runs
-from the daily estate update (`0x37C730`) and after changes of culture, religion, capital, estates, tags and
-reforms. For each reform of the country (but those with the byte at `+0x58` set) it calls `0x7A5880`, which builds
-a country scope on its stack and evaluates the reform's `potential` block (the triggers at `+0x1B8`, count at
-`+0x1C4`, each through slot `+0x30`) as an AND. When that answers true it calls `0x7A5AE0`, which builds the same
-scope again, evaluates the same `potential` block, and then the `valid` block (`+0x230`, count `+0x23C`). A reform
-that fails either is replaced (`0x7B0270`).
-
-**Why the second `potential` evaluation can go.** Between the two evaluations nothing runs but `0x7B2940`'s
-register moves (`0x7B29F0` to `0x7B29FA`) and `0x7A5AE0`'s prologue, which writes only its own frame; the scope it
-builds holds the same values as `0x7A5880`'s (the same vtable, kind, country and empty lists). So the second
-evaluation calls the same triggers in the same order with an identical scope on the state the first left, and
-answers true again unless evaluating the block changed something the block reads. Triggers are read-only by
-design (the same blocks run from the interface and from AI threads), but a mod's scripted trigger is not proven
-to be; the check covers that. Leaving the evaluation out does change whatever it would itself write: a block that
-writes an error.log line per evaluation writes it once instead of twice.
-
-**How.** Two mid hooks. At `0x7B29F4` (the first evaluation answered true, the call of `0x7A5AE0` follows) the
-thread marks the reform in `r12`. At `0x7A5B8E`, where `0x7A5AE0`'s scope is built and its `potential` walk starts,
-a mark for this reform is consumed and the game resumes at `0x7A5BCE`, the `valid` walk. Every other caller of
-`0x7A5AE0` (commands, the reform view, the war declaration) finds no mark and runs the game's code; so does a
-nested call, since the mark is consumed before the `valid` walk.
-
-**Check.** `verify` runs the second evaluation itself, with the game's triggers in the game's order on
-`0x7A5AE0`'s scope, and lets the game's walk run for a reform it answers false for; for such a reform it also
-evaluates `valid`, which tells whether the set of reforms taken out would differ (the module would keep a reform
-whose `valid` holds). `on` leaves the evaluation out and checks every 256th call on the thread the same way; after a
-false answer it runs the game's code for good. The counters (calls, left out, checks, false answers, reforms the
-module would have kept) go to `reform_validate.tsv` every 5 s.
-
-**Size.** Lab profiles (main-thread samples, late saves): `0x7B2940` is about 2.7 % of the main thread on
-Anbennar, 0.9 % on Ante Bellum and 0.5 % on Meiou and Taxes, about a quarter of it in `0x7A5AE0`. The saving is
-the `potential` part of that quarter.
-
 ### govname_select (simulation, prototype)
 
 **What the game does.** `0x316430` sets a country's government name entry (country `+0x2720`). It stores the
@@ -1757,62 +1718,6 @@ threads went to the game's function. In `"on"` each run made 0.21 million sample
 never turned itself off. The three off runs and one bypassed run end in the same 1.1.1361 save apart from
 `campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
 as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
-
-### variable_index (simulation, prototype)
-
-Every access to a script variable by name ends in the bucket walk `0x1FD1A0` (the map is described under
-`variable_read`): the value read `0xD7C3B0`, the presence test `0xD7C330`, the store `0xD7C450` (which inserts
-through `0xD7DA20` when the name is absent), the read for a scope `0xD7CE90` (and `variable_read`'s own copy of
-it), and the seven arithmetic effects `0x6636D0` (change), `0x663C40` (subtract), `0x6641B0` (multiply),
-`0x664740` (divide), `0x664D30` (round), `0x665340` (square root) and `0x665B60` (modulo), which find the current
-value inline before they store the new one through `0xD7C450`. Each walk misses the cache on the bucket array, on
-every node it passes and on the key's bytes, and compares the name with a call to `memcmp`.
-
-The module redirects those eleven calls of `0x1FD1A0` (Anvil call redirects at the call sites; the walk's ~120
-other callers, on about sixty other map types, keep the game's walk at no cost). A redirected lookup on the main
-thread whose map lies inside a province's record (the game state's province array, `+0x1CA8` to `+0x1CB0`, 0x2E10
-bytes a province, the map at `+0x248`) is answered from two tables:
-
-- names: the caller's own FNV-1 hash and the name's bytes → a dense id (1, 2, … in the order the names are first
-  seen, so the names one pulse reads together get neighbouring ids); open addressing, 32-byte slots holding the
-  hash, size and first 16 bytes, so a name of up to 16 bytes is found without reading its bytes again;
-- per province: id → node, open addressing with the slot at `id & mask`, each entry `id << 48 | node` in 8 bytes,
-  grown at half full.
-
-A found node gives the walk's answer (the node and the node after it in the list). A name the province's table
-does not hold goes to the game's walk, and the node the walk finds is remembered; a name the map lacks is never
-remembered, so an insert needs no hook. The values stay in the game's nodes: the module keeps no copy of a value,
-saves and every other reader are unchanged.
-
-The map never erases a single name: its nodes stay where they are until the map's clear `0x417110` (shared by 29
-map types after identical-code folding), which the variables object's destructor and the province's destructor
-call too; inserts and rehashes only relink nodes. The module hooks the clear: a clear of a province's map on the
-main thread drops that province's table; a clear on another thread, or of a map outside the province array the
-main thread last saw, drops the whole index before the main thread's next lookup, and so does a new province array
-(its begin or end moved) or a session change. Countries, the game's temporary variable sets (`0xD7C9A0`) and every
-lookup on another thread keep the game's walk.
-
-`"verify"` never answers: the game's walk runs for every lookup and the remembered node is compared with the one
-it finds. `"on"` compares every 1024th answer the same way and goes back to the game's walk for good after a
-difference. `variable_index.tsv` every 5 s (requests, answers, fills, names, entries, drops, the lookups of each
-call site). `variable_index_core.hpp` and `test_variable_index` hold the tables, with a test against a reference
-map with the game's hash and, given a corpus of a save's (province, name) pairs, a timing of both lookups.
-
-The first version of `variable_read` (above) also indexed (map, name) → node and was slower than the game's walk:
-it answered every map through a directory of maps, kept the ids in a hashed table per map and stored them in a
-vector, so a lookup made several dependent misses before it reached the node. This module reaches the province's
-table by arithmetic on the map's address, its entries are 8 bytes in one array, and only the eleven variable call
-sites pay for the redirect.
-
-**Off in every profile: slower in the game.** `"verify"` found 0 mismatches on two M&T 3.0 saves (1360 and 1512,
-373 days each, about 370 M lookups compared on each). An interleaved series on M&T 1512 (the `mt3` modules in both
-arms, 5 / 5 runs, the year from 2 January 1512) was slower with the module: the 2 January pulse by at least
-+27.7 %, the year by at least +3.7 %. With 94 % of about 400 M lookups a year answered from the index, its path
-costs about 10 ns more a lookup than the game's walk, whose buckets are short and warm in the running game. On the
-base game the walk is short (3,370 province variables on 1719), so no gain is expected there either. The module
-stays as a record of that result. With `variable_op` (which redirects the four effects' calls of the store
-`0xD7C450`) it shares the effects but not a call site: it redirects their calls of the walk `0x1FD1A0`, and
-`variable_op` reads the node the walk wrote to the effect's frame, which the index's answer writes the same way.
 
 ### variable_op (simulation, prototype)
 
@@ -2393,91 +2298,6 @@ list size and the graphical fields), and leaves the fresh copy to the caller, wh
 `building_modifier_share.tsv` gets the counters every 5 s and at exit. The module and `province_modifier_heap`
 combine: the cached copies come from whatever allocator the game's own call uses at that moment, and are freed, if
 ever, through the same ownership test.
-
-### rebel_pick_memo (simulation, prototype)
-
-A province's rebel faction step `0xA255D0` asks `0xA93950` (through the call at `0xA257F0`) for its most likely
-rebel type: for every type, the spawn chance times the factor of each modifier block whose triggers all hold on a
-scope of the province; the first highest wins. Every add or remove of a province modifier runs that step. Meiou and
-Taxes' census on 2 January adds up to 99 modifiers to every province in one script loop, so the walk over every
-rebel type's triggers runs after each add, on a province where little or nothing it reads has changed. In the lab's
-probe of a 1512 Meiou and Taxes save, `0xA255D0` took 19.5 % of 2 January.
-
-The module answers a repeated ask with the previous answer only under the three conditions below
-(`rebel_pick_memo_core.hpp`). What they prove, and what rests on an audit, is listed after them.
-
-1. **The trees.** At the first ask, the module walks every trigger of every type's modifier blocks and tells the
-   kinds apart by their evaluate (vtable `+0x30`): AND, OR and NOT (`0xB98200`, `0xB985B0`, `0xB98910`)
-   keep the scope; `check_variable` and `is_variable_equal` (`0xCA45A0`, `0xCA4F40`) read script variables by name
-   (`+0x68`, and `+0x88` when its size at `+0x98` is not 0); `has_province_modifier` (`0xC50340`) tests one
-   modifier (`+0x68`). Such a test on the province itself (no scope bit at `+0x60` but the first, the empty tag at
-   `+0x48`, no saved event target at `+0x54`, and only AND/OR/NOT above it) goes into the witness. Inside any other
-   trigger with children, or on another scope, its variable name or modifier goes into an "elsewhere" set. Every
-   other trigger kind must be on the audited list (below). One kind off the list leaves the trees unaudited, and
-   `"on"` then never answers (fail closed); `rebel_pick_memo_trees.tsv` lists such kinds by evaluate.
-2. **The loop bodies.** The module hooks the six loop effects over provinces (every province, owned provinces,
-   province group, continent, trade node member, region: `0x6783E0`, `0x631450` and four more in `symbols.toml`).
-   Each entry and exit starts a new span on that thread, so an answer is never reused across a loop boundary. At a
-   loop's first entry its effect tree is walked once and the verdict kept per effect: the body is proven when every
-   effect in it is a block (`0x5ED800`), an if with its else_if (`+0xF0`) and else (`+0xB8`) (`0xDD6570`), one of
-   the hooked loops, one of the five variable writes or the export (`0x663200` … `0x664740`, `0x6A6F00`), or an add
-   or remove of a province modifier (`0x60C230`, `0x60FEE0`), and no written name or modifier is in the "elsewhere"
-   set. Any other effect refuses the body; its execute is recorded in the report.
-3. **The witness.** With each answer the module keeps the witness variables' presence and values (read from the
-   province's variable map as the game reads them) and the witness modifiers' presence (the game's own
-   `has_province_modifier` evaluate called on a scope that holds only the province). A later ask for the same
-   province, in the same span, with an equal witness, gets the kept answer. Eight entries per thread, by province.
-
-The memo answers only on the main thread and only while the game's random log is off (the call's third argument
-then also matters, and the log's lines would differ).
-
-**What is proven, and what rests on the audit.** Between two asks inside one span on one province, a proven body
-can only write script variables (none that the trees read on another scope), add or remove province modifiers
-(none that the trees test on another scope), and run each add's own steps:
-
-- the list insert `0x9F9DE0`;
-- the faction step `0xA255D0` (which may move the province to another faction, change its faction id at `+0x138`,
-  or create a faction through `0x76C1A0`);
-- the province's modifier recalculation `0x9F9500` (which rewrites its modifier block and the values fed by it).
-
-The witness covers what the variable and `has_province_modifier` tests read on the province. Everything else the
-pick reads is not compared at the ask, and needs an argument that none of the above changes it:
-
-| Input | What a step changes there | Status |
-|---|---|---|
-| Other trigger kinds of the trees | the modifier block (`0x9F9500`); the faction id and lists (`0xA255D0`) | Fail closed: only kinds on the audited list count, each pinned in `plugin/symbols.toml` with what its evaluate reads. The list is empty in this version, so `"on"` never answers yet. |
-| The controller test at `0xA939DB`: with the rebels controlling the province, the pick reads the faction at `+0x138` | the faction step can change `+0x138` | Open: needs either a refusal while the rebels control the province, or an argument for it. |
-| The per-type call of `0xA91470` at `0xA93C8E`: reads the province, its culture and religion, and evaluates one more trigger through its vtable `+0x30`; that trigger is not part of the walk | depends on that trigger | Open: the walk should take that trigger in too. |
-| The faction's `+0x10`, copied into the scope at `0xA93C9C` | the faction step | Covered by the audit: no audited kind may read it. |
-
-`"verify"` compares every would-be answer with the game's pick, so it catches a wrong answer from any of these inputs
-on the saves it runs, but it proves nothing about saves it has not run. `"on"` checks only every 256th answer, so
-it answers only on audited trees.
-
-`"verify"` takes every would-be answer to the game as well and compares the type, in proven and unproven loops
-alike (so the report shows how often an unproven loop would have been answered right, and which effects refused
-it). `"on"` answers only in proven loops, still compares every 256th answer, and turns itself off for good at the
-first difference. `rebel_pick_memo.tsv` gets the counters every 5 s and at exit, `rebel_pick_memo_trees.tsv` what
-the trees read (witness names, the counts of the audited and the unaudited trigger kinds by evaluate) and each
-loop's verdict. A loop that unwinds closes its span (a guard object), and a save loaded or left closes every span
-and every kept answer (the session event).
-
-Off in every profile, Default and `mt3` included. In this version `"on"` answers nothing, because the audited
-list of trigger kinds is empty, so a profile entry would only add the hooks. Missing before it can join `mt3`:
-
-- the audit of the 58 other trigger kinds that Meiou and Taxes 3.0's rebel trees use, pinned in `symbols.toml`;
-- the two open inputs of the table above;
-- a proof that follows a scripted effect's call (`0xDD2D40`) into its body, which the census mostly runs through;
-- a series on the 2 January tick.
-
-The verify runs on Meiou and Taxes 1512 and 1360 (1 January to 1 April) compared 15,515 and 15,344 would-be answers,
-in proven and unproven loops, and found 0 differences. Proven loops alone would have answered about 2,600 picks on
-1512, about 0.14 s of 2 January.
-
-Default is not a target even then. The pattern the module pays for is a loop body with many province modifier adds,
-and only Meiou and Taxes 3.0 has it. Counting the `add_province_modifier` statements in each loop body's own
-statement run, Meiou and Taxes 3.0 has five bodies with 99 each (census, start-up, init). The base game, Anbennar
-and Europa Expanded have at most 5 per body.
 
 ### main_affinity (simulation)
 

@@ -85,7 +85,6 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"same_federation report", sb::ReportSameFederation},
         {"cannon_merge report", sb::ReportCannonMerge},
         {"modifier_add_calc_once report", sb::ReportModifierAddCalcOnce},
-        {"rebel_pick_memo report", sb::ReportRebelPickMemo},
         {"army_power_memo report", sb::ReportArmyPowerMemo},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
@@ -200,7 +199,6 @@ struct Bellows : anvil::Plugin {
             // stay the outer ones (Anvil chains the redirects of one call in plugin.toml's order).
             Feature("modifier_reset_in_place", sb::InstallModifierResetInPlace, &cfg::modifier_reset_in_place_check),
             // prototype, off by default: mid hooks at 0x7B29F4 (in 0x7B2940) and 0x7A5B8E (in 0x7A5AE0).
-            Feature("reform_validate", sb::InstallReformValidate, &cfg::reform_validate_check),
             // prototype, off by default: mid hooks at 0x3165D0 and 0x316638 (in 0x316430).
             Feature("govname_select", sb::InstallGovnameSelect, &cfg::govname_select_check),
             // prototype, off by default: hooks the entries of 0x69EDF0 and 0x69EF60.
@@ -216,7 +214,6 @@ struct Bellows : anvil::Plugin {
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
             // prototype, off by default: redirects eleven calls of 0x1FD1A0 (0xD7C330, 0xD7C3B0, 0xD7C450, 0xD7CE90
             // and seven variable effects) and hooks the entry of 0x417110; variable_read's own lookups go through it.
-            Feature("variable_index", sb::InstallVariableIndex, &cfg::variable_index_check),
             // prototype, off by default: redirects the calls of 0xD7C450 in 0x6636D0, 0x663C40, 0x6641B0 and
             // 0x664740.
             Feature("variable_op", sb::InstallVariableOp, &cfg::variable_op_check),
@@ -254,7 +251,6 @@ struct Bellows : anvil::Plugin {
             // 0x60C5CD.
             Feature("modifier_add_calc_once", sb::InstallModifierAddCalcOnce, &cfg::modifier_add_calc_once_check),
             // prototype, off by default: a redirect of the call at 0xA257F0, hooks of six loop effects.
-            Feature("rebel_pick_memo", sb::InstallRebelPickMemo, &cfg::rebel_pick_memo_check),
             // prototype, off by default: a block of 0x302EE0 and, for its check, one or two sites of it.
             Feature("core_expiry", sb::InstallCoreExpiry, &cfg::core_expiry_check),
             // prototype, off by default: 0x38B070.
@@ -435,11 +431,9 @@ struct Bellows : anvil::Plugin {
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
-            sb::NoteVariableIndexSession();
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteTradePowerSkipSession();
-            sb::NoteRebelPickMemoSession();
             sb::NoteBuildingModifierShareSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();
