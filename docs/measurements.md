@@ -467,7 +467,23 @@ its ticks, `tick_profile` on in both arms; the lab's series rule (90 % bootstrap
 
 Anbennar's 30 are 8 and one top-up of 22, sized after the 8 were inconclusive (−4.63..+3.22 %). `save_wake` in the
 same Anbennar series (n = 17 / 17): the stop 1,142.3 → 1,109.9 ms, faster by at least 1.32 %, but the whole tick
-inconclusive (−2.88..+2.17 %), so it stays out of Default.
+inconclusive (−2.88..+2.17 %), so it stayed out of Default then.
+
+`save_wake` in the Default profile, 11 December 2026 (Bellows fdb1c28, whose Default has `save_parallel` and
+`save_checksum`; without and with the module, 62 days, observer, speed 5, the same `-seed` and tie-break, two
+uncompressed monthly autosaves a game, one game per run, interleaved, `tick_profile` on in both arms, EU4 1.37.5 from
+Steam). The target is the stop, with the autosave's write as the guard; no day's work calls what the module changes,
+so the days only had to be not shown slower. Every run of a save has the same random-draw count
+([design](design.md#save_wake-saving-and-loading)):
+
+| Save | n | Stop without | Stop with | Verdict (90 %) | Autosave's write | The days' tick |
+| --- | --- | --- | --- | --- | --- | --- |
+| Base game, 17 March 1719 | 6 / 6 | 209.5 ms | **191.4 ms** | faster, by at least 5.63 % | 185.5 → 167.0 ms | not slower, at most +0.43 % |
+| Anbennar, 1700 | 6 / 6 | 395.3 ms | **369.8 ms** | faster, by at least 1.89 % | 384.2 → 359.0 ms | not slower, at most −2.47 % |
+| Ante Bellum, 1710 | 6 / 6 | 292.0 ms | **275.6 ms** | faster, by at least 4.18 % | 282.0 → 264.9 ms | open, −1.77..+6.24 % |
+
+Ante Bellum's days differ as much before the first autosave (−1.81..+5.91 %) as after it: the spread of the runs, not
+the saves.
 
 `save_parallel` with `save_parallel_ahead` in the Default profile, 9–10 December 2026: the setting of the
 `save_checksum` series above (62 days, observer, speed 5, the same `-seed` and tie-break, two uncompressed monthly
