@@ -2788,7 +2788,13 @@ outputs before and after. `"on"` does so for every 1024th answer of a thread and
 for good after a difference. `stage_units.tsv` every 5 s: stages, looks taken and their time, units, calls,
 answers and checks per function, differences; `stage_units_diffs.tsv` the first 200 differences.
 
-Off in every profile until it has the runs CONTRIBUTING.md asks for.
+**Results** (10-11 December 2026, [measurements](measurements.md#module-by-module)). `"verify"`: 0 differences on all
+four saves, in 255,387,758 checks on the base game's Russia save of 1719, 6,608,273 on Anbennar, 2,270,848 on Ante
+Bellum and 8,239,096 on Meiou and Taxes 3.0. On the Russia save, on top of `threat_table`, the whole tick is not
+slower (13 runs per arm: 1.6 % slower to 8.2 % faster) and a gain on ordinary days is not shown.
+
+Off in every profile. Missing: the whole tick on Anbennar, Ante Bellum and Meiou and Taxes 3.0, and on every save
+without `threat_table`, which was on in both arms and is itself off in both profiles.
 
 ### province_view_leak (interface)
 
