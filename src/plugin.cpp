@@ -84,6 +84,7 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"variable_op report", sb::ReportVariableOp},
         {"same_federation report", sb::ReportSameFederation},
         {"cannon_merge report", sb::ReportCannonMerge},
+        {"modifier_add_calc_once report", sb::ReportModifierAddCalcOnce},
         {"rebel_pick_memo report", sb::ReportRebelPickMemo},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
@@ -246,6 +247,9 @@ struct Bellows : anvil::Plugin {
             Feature("main_affinity", sb::InstallMainAffinity, &cfg::main_affinity_check),
             // prototype, off by default: a hook of 0x2CE9D0 and its two unit walks replaced.
             Feature("unit_name_index", sb::InstallUnitNameIndex, &cfg::unit_name_index_check),
+            // prototype, off by default: hooks of 0x9F9500 and 0x327DC0, redirects of the calls at 0x60C5B8 and
+            // 0x60C5CD.
+            Feature("modifier_add_calc_once", sb::InstallModifierAddCalcOnce, &cfg::modifier_add_calc_once_check),
             // prototype, off by default: a redirect of the call at 0xA257F0, hooks of six loop effects.
             Feature("rebel_pick_memo", sb::InstallRebelPickMemo, &cfg::rebel_pick_memo_check),
             // prototype, off by default: hooks the entries of 0x93FE30, 0xA15C60, 0xA00270 and 0x763B70, and

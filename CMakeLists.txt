@@ -165,6 +165,7 @@ set(SB_SOURCES
     src/modules/same_federation.cpp
     src/modules/main_affinity.cpp
     src/modules/cannon_merge.cpp
+    src/modules/modifier_add_calc_once.cpp
     src/modules/rebel_pick_memo.cpp
     src/modules/knowledge_index.cpp
     src/modules/variable_write.cpp

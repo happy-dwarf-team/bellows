@@ -70,6 +70,7 @@ code only.
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
+| `modifier_add_calc_once` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the add-province-modifier effect `0x60C230` leaves out its second recalculation of the province's modifiers when it repeats the one just done (§6a) | M&T 1512: the ticks of 1 and 2 January −4.0 %; elsewhere not slower |
 
 The table's start-up modules are in the order they were ported; §6a has the
 results per module and release.
@@ -2438,6 +2439,52 @@ module), so it does not come from this module, whose check found no difference.
 because the two modules share no code path: `cannon_merge` changes the monthly ranking's fleet cannon count
 (`0xD54600`, from ships' and the country's modifiers), this module the naming of new units (`0x2CE9D0`, from the
 units' names).
+
+### modifier_add_calc_once (simulation, prototype)
+
+**What the game does.** `0x60C230`, the add-province-modifier effect, ends in province scope with three calls on the
+same province:
+
+1. `0x9F9DE0` (at `0x60C5B8`) adds the timed modifier to the province's list and ends with the province's modifier
+   recalculation `0x9F9500` (`0x9F9F56`). Its two early exits add nothing and do not recalculate.
+2. `0xA255D0` (at `0x60C5C5`) sets the province's rebel faction. It writes the province's faction id (`+0x81C`), the
+   factions' province lists, the id counter and, when it creates a faction, one draw of the random generator.
+3. `0x9F9500` (at `0x60C5CD`) recalculates the province's modifiers again.
+
+`0x9F9500` rebuilds the block at `province + 0x988` (0x2468 bytes) from the province's fields, its owner's and
+controller's country modifier blocks and the static databases. It reads none of what step 2 writes, so step 3
+writes a block equal to the one step 1 left; only the heap addresses of its arrays differ.
+
+**How.** Hooks of the entries of `0x9F9500` and `0x327DC0` (a country's modifier recalculation) count, per thread,
+the recalculations that start, and keep the province of the last province recalculation. A redirect of the call at
+`0x60C5B8` notes the counts before step 1; after it, it keeps a record `{province, counts}` when exactly one
+province recalculation ran inside step 1, on this province, and no country recalculation, and clears the record
+otherwise. A redirect of the call at `0x60C5CD` consumes the record: when it names this province and neither count
+moved since, the call is left out; otherwise the game's call runs. A recalculation of any province or country
+between steps 1 and 3 (from a deeper path of step 2, say) therefore keeps step 3. `modifier_add_calc_once_core.hpp`
+holds the guard and its test.
+
+**Threads.** The effect runs on the main thread, and the counts and the record are the thread's own. [H] Another
+thread recalculating the same province between steps 1 and 3 would not be seen; that would already be a race in the
+game itself.
+
+**Check.** `verify` never leaves the call out: where the module would, it takes a digest of the block, runs the
+game's call, takes it again and compares. The digest reads values, not addresses: for each of the block's 26
+modifier objects (`+0x10`, `+0xD8`, 21 from `+0x1B8` every 0x178 bytes, `+0x2090`, `+0x2150`, `+0x22C8`) its flag
+byte `+0x10`, the number of copies it owns (`+0xA8`..`+0xB0`, 16-byte entries), its list of added modifiers
+(`+0x38`..`+0x40`) and its element array (data `+0x58`, count `+0x64`) as (id, value) pairs in order; then the state
+`+0x0` and the fields `+0x2440` to `+0x2460`. In the added list a database modifier keeps its address, which is the
+same in every recalculation, and a copy the object owns (`0x95DCC0` makes one per building each time, or
+`building_modifier_share` hands out its shared one) counts by its place in the owned list. The first 16
+differences are logged with the province id and the block offset of the first part that differs. The counters
+(mode, calls at `0x60C5CD`, left out, run, comparisons, differences) go to `modifier_add_calc_once.tsv` every 5 s and
+at exit. Not compared: the other contents of the modifier objects (names, pictures), which step 3 rebuilds from the
+same databases.
+
+**Size.** On Meiou and Taxes 3.0 the effect runs often on 2 January (the yearly pulse adds many province modifiers):
+the ticks of 1 and 2 January took 4.0 % less on a save of 1512. Elsewhere it hardly runs (28 calls in 62 days on the
+base game's save of 1719). The module is in the Default and M&T 3.0 profiles because it gives the game's values and
+the whole tick is not slower on any of the four saves measured ([measurements](measurements.md)).
 
 ### knowledge_index (simulation, prototype)
 

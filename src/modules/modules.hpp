@@ -89,6 +89,8 @@ bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by 
 void ReportSameFederation();  // at exit: same_federation.tsv once more
 bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
 void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
+bool InstallModifierAddCalcOnce(anvil::Host& host, Mode mode);  // prototype, off by default
+void ReportModifierAddCalcOnce();  // at exit: modifier_add_calc_once.tsv once more
 bool InstallRebelPickMemo(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportRebelPickMemo();  // at exit: rebel_pick_memo.tsv once more
 void NoteRebelPickMemoSession() noexcept;  // from anvil-game's session event: spans and kept answers start again

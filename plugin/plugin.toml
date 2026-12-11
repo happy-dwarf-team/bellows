@@ -434,6 +434,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "modifier_add_calc_once"
+name = "Single add recalculation"
+description = "Prototype: leaves out a province modifier recalculation that repeats the one just done. Same values."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "rebel_pick_memo"
 name = "Rebel type memo"
 description = "Prototype: keeps a province's most likely rebel type through a script loop that changes nothing it reads."

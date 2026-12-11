@@ -933,6 +933,10 @@ int main(int argc, char** argv) {
         assert(Live(walk + std::to_string(SYM_UNIT_NAME_WALK1)) && Live(walk + std::to_string(SYM_UNIT_NAME_WALK2)));
         assert(!Live(other + std::to_string(SYM_UNIT_NAME_WALK1)) && !Live(other + std::to_string(SYM_UNIT_NAME_WALK2)));
     }
+    // modifier_add_calc_once: redirects of steps 1 and 3 of the add effect (the two recalculations are hooked by
+    // other modules too).
+    assert(Live("redirect_call " + std::to_string(SYM_MODIFIER_ADD_CALC_ONCE_ADD_CALL)));
+    assert(Live("redirect_call " + std::to_string(SYM_MODIFIER_ADD_CALC_ONCE_RECALC_CALL)));
     if (!modules && g_scenario != "refuse") {
         assert(Logged("diagnostics on"));
         assert(Logged("verifypath_listing: also after the game is ready"));
