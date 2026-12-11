@@ -21,7 +21,7 @@ entry. Types and their effect on the version:
 A release is proposed only when the changelog would get a visible entry;
 commits of hidden types alone never start one and ship with the next release.
 
-Scopes: the module name (`ram_prefetch`, `attr_cache`, `open_warmup`,
+Scopes: the module name (`ram_prefetch`, `open_warmup`,
 `exists_index`, `trigger_intern`, `metascript_subst`, `mimalloc_heap`,
 `verifypath_listing`, `zip_reader`, …), `settings`, `symbols`, `plugin`
 (manifest, packaging), `profiles`. A module that is off by default and changes

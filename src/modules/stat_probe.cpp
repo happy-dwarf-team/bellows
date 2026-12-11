@@ -3,8 +3,7 @@
 //
 // Hooks PhysFS's platform stat 0x1A061D0 at its entry and replaces eu4.exe's imports of GetFileAttributesExW and
 // GetFileAttributesA, only to count and call on. verifypath_listing and listing_lookup answer some stat calls at
-// their call sites before they reach 0x1A061D0, and attr_cache (when on) answers attribute queries in its own
-// import link, which sits outside this one, so what this probe counts is what the game still pays.
+// their call sites before they reach 0x1A061D0, so what this probe counts is what the game still pays.
 //
 // Each stat call is keyed by the three return addresses above it (the stat's caller, its caller, and the next),
 // read with a short stack walk (up to 10 frames) before the timed call, so its time does not include the walk.
@@ -99,8 +98,7 @@ Cell* Find(Cell* cells, int size, const Key& key) noexcept {
 }
 
 // The first `want` return addresses on this thread's stack that are inside eu4.exe. Frames in other modules are
-// skipped: this probe's own, and Bellows' links that pass a call on (attr_cache's import link outside this one,
-// the call-site redirects of verifypath_listing and listing_lookup), so the key names the game's callers.
+// skipped: this probe's own, and Bellows' links that pass a call on (the call-site redirects of verifypath_listing and listing_lookup), so the key names the game's callers.
 void ImageCallers(std::uint32_t* out, int want, void* fallback) noexcept {
     void* frames[10] = {};
     const USHORT n = RtlCaptureStackBackTrace(0, 10, frames, nullptr);

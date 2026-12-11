@@ -5,7 +5,7 @@
 // the start-up benchmark fields (a stand-in anvil.benchmark that checks every
 // call as Anvil 1.4 does; "old" is an Anvil without the service), and the module switches (Anvil
 // ADR 0011, 0013): in every scenario the core keeps open_warmup, ram_prefetch and metascript_subst off,
-// and turns Diagnostics on with every profile but token_dict_profile and the check of attr_cache; in
+// and turns Diagnostics on with every profile but token_dict_profile and the check of token_dict_cache; in
 // "modules" the player also turned exists_index, verifypath_session and Diagnostics off and left never_throttle
 // off; in "nolisting" verifypath_listing is off, so listing_lookup is off too (not failed); in
 // "checks0".."checks4" a different set of the features' checks is on, and each feature must run as "verify"
@@ -171,7 +171,6 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"trigger_intern", CFG_TRIGGER_INTERN_CHECK},
     {"metascript_subst", CFG_METASCRIPT_SUBST_CHECK},
     {"metascript_blocks", CFG_METASCRIPT_BLOCKS_CHECK},
-    {"attr_cache", CFG_ATTR_CACHE_CHECK},
     {"token_dict_cache", CFG_TOKEN_DICT_CACHE_CHECK},
     {"loc_index", CFG_LOC_INDEX_CHECK},
     {"range_witness", CFG_RANGE_WITNESS_CHECK},
@@ -252,7 +251,7 @@ int SettingBool(AnvilPlugin*, AnvilSetting setting) {
     case CFG_ALLOC_PROBE:
     case CFG_STAT_PROBE:
     case CFG_PARFOR_PROBE:
-    case CFG_ATTR_CACHE_CHECK: return 1;
+    case CFG_TOKEN_DICT_CACHE_CHECK: return 1;
     default: return 0;
     }
 }
@@ -297,7 +296,7 @@ constexpr const char* kShippedSlots[] = {
     "same_federation", "building_modifier_share", "province_view_leak", "knowledge_index", "save_compress",
     "variable_write", "transfer_skip", "save_checksum", "save_inflate", "diagnostics"};
 // Modules removed from plugin.toml since: their slots stay and read "off".
-const std::set<std::string> kRemovedModules = {};
+const std::set<std::string> kRemovedModules = {"attr_cache"};
 
 // src/mode_slots.hpp against plugin.toml: append-only, one slot per module, no slot for a name that is not one.
 void CheckModeSlots(const std::vector<std::string>& manifest) {
@@ -833,14 +832,14 @@ int main(int argc, char** argv) {
     }
 
     const bool modules = g_scenario == "modules";
-    // Diagnostics on: the profiles chosen in its settings run, and attr_cache's check makes it "verify".
+    // Diagnostics on: the profiles chosen in its settings run, and token_dict_cache's check makes it "verify".
     const std::string diag = modules ? "off" : "on";
     const bool refuse = g_scenario == "refuse";
     // Every module not named here starts "on" (ModulesAre).
     std::map<std::string, std::string> expected = {
         {"mimalloc", refuse ? "FAILED" : "startup"}, {"open_warmup", "off"}, {"ram_prefetch", "off"},
         {"trigger_intern", refuse ? "FAILED" : "on"}, {"metascript_subst", "off"},
-        {"attr_cache", modules ? "on" : "verify"}, {"never_throttle", diag},
+        {"token_dict_cache", modules ? "on" : "verify"}, {"never_throttle", diag},
         {"province_modifier_heap", refuse ? "off" : "on"}, {"verifypath_session", modules ? "off" : "on"}};
     for (const char* profile : kProfiles) expected[profile] = diag;
     expected["token_dict_profile"] = "off";
@@ -1052,8 +1051,8 @@ int main(int argc, char** argv) {
         std::map<std::string, std::string> modes = {
             {"mimalloc", ok ? "startup" : "failed"}, {"open_warmup", "off"}, {"ram_prefetch", "off"},
             {"verifypath_listing", "on"}, {"exists_index", "on"}, {"trigger_intern", ok ? "on" : "failed"},
-            {"metascript_subst", "off"}, {"metascript_blocks", "on"}, {"attr_cache", modules ? "on" : "verify"},
-            {"token_dict_cache", "on"}, {"loc_index", "on"},
+            {"metascript_subst", "off"}, {"metascript_blocks", "on"}, {"attr_cache", "off"},
+            {"token_dict_cache", modules ? "on" : "verify"}, {"loc_index", "on"},
             {"range_witness", "on"}, {"frame_pacing", "on"}, {"pops_pacing", "on"}, {"never_throttle", "on"}, {"modifier_merge", "on"}, {"port_table", "on"}, {"province_modifier_view", "on"}, {"army_search_memo", "on"}, {"save_compress", "on"}, {"transfer_skip", "on"}, {"history_add", "on"}, {"checksum_defer", "on"},
         };
         if (modules) modes["exists_index"] = modes["never_throttle"] = "off";
@@ -1078,7 +1077,7 @@ int main(int argc, char** argv) {
         // ones. The line printed above shows the room left for new counters.
         std::printf("benchmark: %zu module mode fields (2.x: 24)\n", modeFields.size() + sb::bench::kModeFieldCount);
         for (const char* field : {"exists_index.requests", "exists_index.listings", "verifypath_listing.mismatches",
-                                  "attr_cache.verifications", "token_dict_cache.entries", "range_profile.checks",
+                                  "token_dict_cache.entries", "range_profile.checks",
                                   "range_witness.answered"}) {
             // exists_index and Diagnostics (range_profile) are off in "modules": their fields stay null.
             const std::string f = field;

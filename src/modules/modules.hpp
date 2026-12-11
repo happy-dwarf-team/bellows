@@ -24,7 +24,6 @@ bool InstallTriggerIntern(anvil::Host& host, Mode mode);
 bool InstallMetascriptSubst(anvil::Host& host, Mode mode);
 bool InstallMetascriptBlocks(anvil::Host& host, Mode mode);
 bool InstallOpenWarmup(anvil::Host& host, Mode mode);
-bool InstallAttrCache(anvil::Host& host, Mode mode);
 bool InstallRamPrefetch(anvil::Host& host, Mode mode);
 void SetRamPrefetchBudget(std::uint64_t megabytes);  // before InstallRamPrefetch
 bool InstallZipProfile(anvil::Host& host, Mode mode);  // diagnostic
@@ -208,7 +207,6 @@ void ReportTriggerIntern();
 void ReportMetascriptSubst();
 void ReportMetascriptBlocks();
 void ReportOpenWarmup();
-void ReportAttrCache();
 void ReportRamPrefetch();
 void ReportZipProfile();
 void ReportTokenDictProfile();

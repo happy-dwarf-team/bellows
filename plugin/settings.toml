@@ -309,15 +309,6 @@ module = "diagnostics"
 advanced = true
 restart = true
 
-[setting.attr_cache_check]
-type = "bool"
-default = false
-label = "Check: Missing-file cache"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
 [setting.token_dict_cache_check]
 type = "bool"
 default = false
@@ -868,11 +859,6 @@ off = ["off"]
 [retired.metascript_blocks]
 module = "metascript_blocks"
 off = ["off"]
-
-[retired.attr_cache]
-module = "attr_cache"
-off = ["off"]
-on = ["on", "verify"]
 
 [retired.token_dict_cache]
 module = "token_dict_cache"

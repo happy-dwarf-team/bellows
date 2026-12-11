@@ -24,7 +24,6 @@ code only.
 | Module | What it does | Lab result |
 | --- | --- | --- |
 | `ram_prefetch` | Reads the files the game will read (archives and loose files from a manifest) into RAM on worker threads; serves the game's zip/file reads from memory | 31 → ~24.8 s |
-| `attr_cache` | Negative cache of `GetFileAttributesExW`/`A` for not-found paths during start-up (existing files always hit the real API) | part of the above |
 | `exists_index` | Answers the modifier-picture verifier's "file exists" queries from directory listings | 24.6 → 19.6 s |
 | `verifypath_listing` | Answers PhysFS `verifyPath` stats from directory listings | → 13.3 s |
 | `mimalloc` | Replaces the game's CRT heap with mimalloc until the main menu or for the whole session (`mimalloc_scope = "menu"` or `"session"`; the log calls them `startup` and `on`); the M&T 3.0 profile uses `"session"` | 13.8 → 11.8 s |
@@ -186,7 +185,6 @@ format change.
   ahead of the game), and `ram_prefetch` without the game (the budget with
   waiting workers, a member's states when the game opens it first, reads served
   from a buffer, DEFLATE members with zlib in place of the game's `tinfl`).
-  `attr_cache`, off by default, has its path rules tested, not its hooks.
 - In-game validation with the lab harness: start-up series against vanilla,
   game logs compared, save loading checked, and `"verify"` sessions for the
   modules that replace a game computation (start-up and simulation). What
@@ -198,7 +196,7 @@ format change.
 1. Skeleton plugin on Anvil stage 1 (manifest, config, logging, counters).
 2. Port modules in order of independence: `mimalloc`, `verifypath_listing`,
    `exists_index`, `trigger_intern`, `metascript_subst`, `open_warmup`,
-   `attr_cache`, `ram_prefetch` (largest; depends on miniz call-site patches).
+   `ram_prefetch` (largest; depends on miniz call-site patches).
 3. Measure against the lab build; release candidate.
 
 ## 6a. Results of stage 2, first slice (0.1.0)
@@ -3789,8 +3787,7 @@ first 63 share one slot under a lock.
 
 Off by default. Hooks PhysFS's platform stat `0x1A061D0` at its entry and
 replaces the imports `GetFileAttributesExW` and `GetFileAttributesA`, only to
-count and call on. With the other modules' answers in place (`attr_cache`'s
-link is outside this one) it counts what still reaches the system: stat calls
+count and call on. With the other modules' answers in place it counts what still reaches the system: stat calls
 per key of three return addresses and phase (`start` to the main menu,
 `menu_load` to the first session, `game`, `reload`), with failures and time,
 in `stat_probe.tsv`, and the import calls per phase and return address in
@@ -3822,29 +3819,6 @@ inside an item); `parfor_probe_sites.tsv` and, per item-count class,
 `parfor_probe_sizes.tsv`, both with the days of each class, every 5 s.
 `slower_than_serial` counts the loops whose wall time was above the time of
 all their items together.
-
-### attr_cache
-
-Ported in the lab's "negative" policy only: `GetFileAttributesExW` and
-`GetFileAttributesA` (the game's only attribute imports) through Anvil
-`replace_import`; "not found" answers remembered for paths inside the game
-folder and the enabled mods' folders (11 roots), never for the user folder.
-Verify start `sb-attr-verify-4` (other modules at defaults): 75 389 queries
-before the ready marker (the lab counted ~1.05 M before `verifypath_listing`
-and `exists_index` existed), 12 491 real misses, 7 682 would-be hits —
-0 mismatches — whose real API calls took **114 ms** in total across threads;
-55 216 queries were outside the roots. The hook itself costs a full-path
-conversion and a lookup on every query, so the net effect is about zero:
-**off by default**, kept for verification.
-
-The skipped queries are almost all PhysFS `verifyPath` component checks in the
-write directory (`Documents\…\Europa Universalis IV\gfx`, `\common`,
-`\history`, …), which `verifypath_listing` deliberately does not answer. The
-write directory is not static: the game regenerates `gfx\flags\flagfiles_*.tga`
-there and writes `shadercache`, so a "not found" cache for it would need
-invalidation on the game's own directory/file creation. Not implemented;
-estimated at most ~1 s summed over threads (hook time / query count), not
-measured on the critical path.
 
 ### ram_prefetch
 
