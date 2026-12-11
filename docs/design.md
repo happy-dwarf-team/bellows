@@ -3223,7 +3223,7 @@ the noise.
 
 ### save_inflate (loading, prototype)
 
-Off by default, on in the M&T 3.0 profile. `0x153BCE0` extracts one member of a save's ZIP archive into a file object. It finds the entry by
+Off by default, on in the Default and M&T 3.0 profiles. `0x153BCE0` extracts one member of a save's ZIP archive into a file object. It finds the entry by
 name (the archive's entries at `+0x10`, their count at `+0x32`, each name pointer at `+0x30`; the search ends at an
 entry without a name). It seeks the archive's stream (`+0`) to the member's local header (the entry's `+0x2A`)
 through slot `+0x60` and reads 30 bytes through slot `+0x20`, requiring the signature `0x04034B50`. It reads the
@@ -3273,7 +3273,9 @@ On 11 December 2026 it was judged where it runs, at the load (the days of a game
 nothing about it). Meiou and Taxes 3.0, 1512 save (288 MB from 82.5 MB): `"verify"` in four games, 0 differences;
 the game's function about 900 ms, the module's read, decode and write about 350 ms; over eight games an arm the time to
 the loaded game faster (at most −0.03 %), the peak memory not higher (at most +0.11 %). The same on Anbennar's 1444
-save (at most −0.14 % and +0.26 %).
+save (at most −0.14 % and +0.26 %). On Ante Bellum's 1444 save, whose member is the smallest of the three (the game's
+function about 96 ms of a 19.5 s start), the time to the loaded game was not slower (at most +1.83 %, sixteen games an
+arm after one top-up) and the peak memory not higher (at most +0.12 %).
 
 ### save_wake (saving and loading)
 

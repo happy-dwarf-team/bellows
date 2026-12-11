@@ -134,7 +134,7 @@ int main() {
                                         "modifier_reset_once", "checksum_defer", "timed_modifier_skip", "modifier_add_calc_once",
                                         "army_power_memo",
                                         "trade_power_skip", "ets_lookup", "month_loops", "is_number", "trade_access", "core_expiry",
-                                        "country_flag_scan", "never_throttle", "transfer_read"};
+                                        "country_flag_scan", "never_throttle", "transfer_read", "save_inflate"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "border_distance_scan", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
         extra.insert(base.begin(), base.end());
@@ -173,11 +173,11 @@ int main() {
     // save_wake: the whole tick stayed inconclusive on Anbennar, so M&T 3.0 only. save_checksum the other
     // way round: its whole tick stayed inconclusive on M&T 1512, so Default only.
     // unit_name_index is in Default and, after its own M&T 1570 series, in M&T 3.0 too.
-    // save_inflate: a load series on M&T 1512. variable_op: its check's timer and a switched series on M&T 1570.
+    // variable_op: its check's timer and a switched series on M&T 1570.
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "variable_op", "trigger_switch_cache", "province_modifier_heap",
                  "govname_select", "building_modifier_share", "save_wake", "unit_name_index",
-                 "save_parallel", "main_affinity", "save_inflate"}),
+                 "save_parallel", "main_affinity"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
