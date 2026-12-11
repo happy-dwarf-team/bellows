@@ -43,7 +43,7 @@ code only.
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
 | `save_wake` | Saving and loading, off by default, on in the M&T 3.0 profile: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | monthly autosave stop: M&T 3.0 1,642 → 1,600 ms, base game 625 → 593 ms (series, PR #370) |
-| `transfer_read` | Loading in multiplayer, prototype, off by default: a joining player's read of each received save chunk joins the chunk's text without copying everything read so far at every 510-character token (§6a) | not measured in a game; missing before a profile: a live join (§6a) |
+| `transfer_read` | Loading in multiplayer, prototype, off by default, on in the Default and M&T 3.0 profiles: a joining player's read of each received save chunk joins the chunk's text without copying everything read so far at every 510-character token (§6a) | ten joins of a 1795 save, six with the module: no text cut, 1.15 GB not copied, the join not slower (§6a) |
 | `save_parallel` | Saving, off by default, on in the Default and M&T 3.0 profiles (with `save_parallel_ahead`): the gamestate's province and country blocks written on several threads into private copies of the save's file, while the main thread writes the rest, and appended in order; single player, text saves (§6a) | monthly autosave stop: base game 559 → 272 ms, Anbennar 1,052 → 408 ms, Ante Bellum 832 → 297 ms, Meiou and Taxes 1,589 → 1,111 ms ([measurements](measurements.md#saving-and-continue)) |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
@@ -735,7 +735,7 @@ counters. `test_border_pairs` checks the order rule on a model of the pass with
 stale borders, repeated tags and countries that do not count.
 
 **Border distance scan** (`border_distance_scan`, a prototype under this module,
-off by default). Every call of `0x2D0B30`, the daily ones after a border change
+off by default, on in the Default and M&T 3.0 profiles). Every call of `0x2D0B30`, the daily ones after a border change
 too, walks for each other country every pair (p, q) of its own province list (its
 border list, its extra list and its flagged subjects' provinces, built before the
 loop) and the other's: per pair a probe of q's neighbour set (template `+0x180`)
@@ -757,7 +757,12 @@ another distance kind, a repeated tag or a probe that would not end leaves the
 call to the game. `"verify"` works the cells out for every call, lets the game's
 loop run and compares the four cells per country it wrote; `"on"` does that for
 every 64th call and leaves every later call to the game after a difference.
-`border_scan.tsv` has the counters. `test_border_scan` compares the scan with the
+`border_scan.tsv` has the counters. Nearly all its work is in the all-country passes
+of a load and of a multiplayer resync; its few calls a day are under 0.1 % of a
+year. The profiles took it on the load series of [measurements](measurements.md)
+(the pass faster, the whole load not slower on the base game, Anbennar, Ante Bellum
+and Meiou and Taxes 3.0) and a multiplayer game under `-hardoos`: a guest with the
+scan against a host without it stayed in sync for three months. `test_border_scan` compares the scan with the
 loop written out as decompiled on random maps: wrapped x, neighbour sets with holes
 and none, duplicate and shared ids, overseas provinces on both sides, empty lists.
 
@@ -3210,7 +3215,7 @@ the noise.
 
 ### save_inflate (loading, prototype)
 
-Off by default. `0x153BCE0` extracts one member of a save's ZIP archive into a file object. It finds the entry by
+Off by default, on in the M&T 3.0 profile. `0x153BCE0` extracts one member of a save's ZIP archive into a file object. It finds the entry by
 name (the archive's entries at `+0x10`, their count at `+0x32`, each name pointer at `+0x30`; the search ends at an
 entry without a name). It seeks the archive's stream (`+0`) to the member's local header (the entry's `+0x2A`)
 through slot `+0x60` and reads 30 bytes through slot `+0x20`, requiring the signature `0x04034B50`. It reads the
@@ -3255,6 +3260,12 @@ In the game (the lab, 4 December 2026, Steam 1.37.5, the base game's 1719 compre
 0 differences; the module took 28 ms where the game's function took 148–151 ms. With the module on, every load took
 the module's path. Over 8 interleaved games per arm, the load's median went from 2.654 s off to 2.529 s on (a
 series verdict of faster, the slowdown at most −1.97 %), and the autosave was not slower.
+
+On 11 December 2026 it was judged where it runs, at the load (the days of a game never call it, so a day's time says
+nothing about it). Meiou and Taxes 3.0, 1512 save (288 MB from 82.5 MB): `"verify"` in four games, 0 differences;
+the game's function about 900 ms, the module's read, decode and write about 350 ms; over eight games an arm the time to
+the loaded game faster (at most −0.03 %), the peak memory not higher (at most +0.11 %). The same on Anbennar's 1444
+save (at most −0.14 % and +0.26 %).
 
 ### save_wake (saving and loading)
 
@@ -3337,10 +3348,13 @@ the same messages. The test (`test_transfer_read`) runs the game's step and the 
 eu4.exe's layout over random runs of pieces (the same text at every step, one buffer for the whole value), shows
 that a piece with a NUL is cut the same way with the check, and times both on values of 16 KB to 1 MB.
 
-Missing before a profile: a live join. First the joining client with `transfer_read_check` (expected: steps above
-0, with the caller each came from, no text cut at a NUL, every-step checking never switched on, and no
-out-of-sync after the join, under `-hardoos` for a public result); then the target, the join time from the first
-chunk to the ready state, with the module and without it, interleaved, on the same save and link.
+In the game (the lab, 11 December 2026): a GOG host under `-hardoos` held the base game's 1795 save (74 MB of text)
+in its lobby and Steam guests joined one after another, one with `transfer_read_check`, five with the module and four
+without. Each join with it took 21,301 steps, all from the received chunk message's read, and left out 1.15 GB of
+copies; the check read every step and found no text cut at a NUL. From joining to the loaded save took 49 s with it
+and 49.5 s without (read from a log in whole seconds; at most 0.0 % slower), and the last game, with the module,
+played three months in sync. On this save (about 108 KB of text a chunk) the copies cost about 0.1 s of a join; they
+grow with the square of the save's size, 229 ms for each 1 MB value in the test. Both profiles have it on.
 
 ### save_parallel (saving, prototype)
 
