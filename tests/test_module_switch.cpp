@@ -143,10 +143,10 @@ int main() {
     // Default and mt3 also compress saves on several threads (checked on each one's compressed autosaves).
     std::set<std::string> defaultValues = baseValues;
     defaultValues.insert("save_compress_threads");
-    // Default also runs the parallel loops on Bellows' pool (series on the base game, Ante Bellum and Anbennar);
-    // M&T 3.0 leaves it out until a series there. cannon_merge too: its target was not shown faster on M&T.
+    // Both run the parallel loops on Bellows' pool (parfor_pool: series on the base game, Ante Bellum, Anbennar and
+    // M&T 1570). cannon_merge: Default only, its target was not shown faster on M&T.
     // Default also answers the monthly favor update from favors_scan's list of live countries (a series on the
-    // loop's own time on Anbennar, a guard on the tick's work on three saves; none on M&T 3.0 yet).
+    // loop's own time on Anbennar, a guard on the tick's work on three saves); on M&T 3.0 it has too little to save.
     // unit_name_index: Default only (its card proposes no other profile).
     // Default also sums saves on several threads (save_checksum: series on the base game, Anbennar and Ante Bellum).
     // Both write their saves' provinces and countries on several threads beside the rest (save_parallel, with
@@ -177,7 +177,7 @@ int main() {
     expect("mt3", "2630437525",
            with({"province_flag_index", "variable_read", "variable_op", "trigger_switch_cache", "province_modifier_heap",
                  "govname_select", "building_modifier_share", "save_wake", "unit_name_index",
-                 "save_parallel", "main_affinity"}),
+                 "parfor_pool", "save_parallel", "main_affinity"}),
            mt3Values);
     assert(profiles["mt3"]["match"][0]["version"].value<std::string>() == ">=3.0, <4");
     for (const auto& [id, node] : profiles) {
