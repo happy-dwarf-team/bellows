@@ -228,7 +228,7 @@ int main() {
                                           "unit_name_index", "rebel_pick_memo", "transfer_read", "variable_index",
                                           "save_parallel", "threat_table", "modifier_add_calc_once",
                                           "army_power_memo", "trade_access", "core_expiry"};
-    assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
+    assert(checks.size() == 19 + since2.size());  // 19: frame_pacing_check (the outer cadence) since 3.0, attr_cache_check gone
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
     // Each module but Diagnostics and the modules new since 2.0 was a mode setting of 1.x (verifypath_session
