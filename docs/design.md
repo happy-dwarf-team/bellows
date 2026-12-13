@@ -1046,7 +1046,7 @@ thread in the base game (28 of 6,234, 19 of them on the `idiv`), none on
 Anbennar.
 
 **Route walk of the fort test (prototype, off by default).** The setting
-`army_route_walk` (off in every profile) lets `army_search_memo`'s switch also
+`army_route_walk` (on in the M&T 3.0 profile) lets `army_search_memo`'s switch also
 replace a block of `0xD45250` (`0xD4533A..0xD45482`), the part that runs when
 its fourth argument is set. The block copies the army's route (a list of
 province ids at `army+0x100`) into a new list with `0x1BEBA0`, a node per id on
@@ -1075,12 +1075,25 @@ running them twice changes nothing); `"on"` does that for every 1024th walk of a
 thread and goes back to the game's block for good after a difference.
 `route_walk.tsv` has the counters.
 
-It stays off because its gain was not shown. On the base game (Russia 1719,
-94 days from 17 March, the AI stage in parallel) `"verify"` found 0 differences
-in 3.19 M walks, and a fixed-seed pair had the same draw count. The days per
-second, main against main plus the walk, interleaved, n = 9/8, gave an
-inconclusive interval of −2.91..+2.18 % (bellows#382). The copy it saves is a
-few heap nodes per call, below the spread of the whole tick.
+On the base game (Russia 1719, 94 days from 17 March, the AI stage in parallel)
+`"verify"` found 0 differences in 3.19 M walks, and a fixed-seed pair had the
+same draw count. The days per second, main against main plus the walk, gave an
+inconclusive interval of −2.91..+2.18 % (bellows#382): the copy it saves is a few
+heap nodes per call, below the spread of the whole tick. So a lab build timed
+the walk itself (December 2026): on the Russia save, 184 days, 4 games, a coin
+per walk gave it to the game's block or to the hook, and only that side was
+timed with the processor's clock. The hook took 0.351 of the block's time
+(0.344..0.359), a saving of about 0.4 % of the AI threads' time. `"verify"`
+then found 0 differences on Anbennar 1444 (816,262 walks), Ante Bellum 1444
+(784,030) and Meiou and Taxes 3.0 1360 (1,457,593).
+
+It is on in the M&T 3.0 profile since 13 December 2026: there the whole tick,
+with the profile's own modules against the same plus the walk, separate
+processes, threaded AI, 14 / 14 games of 1360-1362, went from 7.185 to 7.317
+days per second, at most 0.50 % faster (the interval below 0). Default leaves
+it off: on Ante Bellum 1444, 16 / 16 games of 1444-1447, its interval reached
+3.92 % slower (16.149 against 16.275 days per second), so a tick at most 2 %
+slower was not shown.
 
 ### conquer_scan (simulation, prototype)
 
@@ -3006,9 +3019,11 @@ separate processes without `-seed`, change in days per second with its 90 % inte
 
 The gain follows the number of queries: about 60,000 a day on the Russia save, 800 to 3,000 on the others.
 
-Off in every profile. Missing for Default: a whole tick shown at most 2 % slower on Ante Bellum. Missing for `mt3`:
-the series with that profile's own modules; the one above had Default's, whose `parfor_pool` runs the same stage's
-workers and is not in `mt3`.
+It is on in the Default and M&T 3.0 profiles since 13 December 2026. Two new series, sized before their first game,
+settled what the table left open, each against its own profile's modules, separate processes, threaded AI without
+`-seed`, interleaved with a shared control: Ante Bellum 1444 (its content of 10 December), 1444-1447, 16 / 16 games,
+16.149 against 16.367 days per second, the whole tick at most 1.39 % slower; Meiou and Taxes 3.0, 1360-1362
+with the `mt3` profile's own modules, 14 / 14 games, 7.185 against 7.345, at most 0.37 % faster (the interval below 0).
 
 ### province_view_leak (interface)
 
