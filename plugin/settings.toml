@@ -49,17 +49,6 @@ description = "React at once draws a frame for every input; waiting skips more f
 module = "frame_pacing"
 restart = false
 
-[setting.frame_pacing_outer_fps]
-type = "int"
-default = 0
-min = 0
-max = 60
-step = 1
-label = "Frames while you watch (FPS)"
-description = "At speed 5, while you do nothing, draws the screen at most this often for more days a second; 0: every day."
-module = "frame_pacing"
-restart = true
-
 [setting.frame_pacing_hud_ms]
 type = "int"
 default = 0
@@ -393,8 +382,8 @@ restart = true
 [setting.frame_pacing_check]
 type = "bool"
 default = false
-label = "Check: Frame pacing at speed 5"
-description = "Counts the frames and HUD refreshes the FPS and HUD settings would skip, but skips nothing."
+label = "Check: HUD refresh without a new day"
+description = "Counts the HUD refreshes the HUD setting would skip, but skips nothing."
 module = "diagnostics"
 advanced = true
 restart = true

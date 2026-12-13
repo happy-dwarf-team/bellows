@@ -789,7 +789,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x769F9A }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x76915A }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x76915A }
 
-# frame_pacing's outer cadence (frame_pacing_outer_fps): the main loop's frame, and what it draws and refreshes.
+# frame_pacing's HUD throttle (frame_pacing_hud_ms): the main loop's frame and the HUD refreshes.
 [symbol.outer_frame]
 sha256 = "50831D485EEFD1C799DE6A49BDF07AFBAEFF3488D281DB0FCA518F7B92AC413C"
 size = 15
@@ -799,37 +799,6 @@ note = "one frame of the main loop: outer = 1 from the loop, 0 for a frame drawn
 build."eu4-1.37.5-steam-win64" = { rva = 0x14C25A0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x14BC400 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x14BC400 }
-
-[symbol.ingame_render]
-sha256 = "916951EEF3ABE9E644960C6376AC3526909EE0041B8D9A2710E3261BD9C4D410"
-size = 14
-memory = "code"
-signature = "void (void* idler)"
-note = "draws and presents the in-game screen, once per frame, after the frame posted the next day"
-build."eu4-1.37.5-steam-win64" = { rva = 0x8183B0 }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x817710 }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x817710 }
-
-[symbol.idler_autosave]
-memory = "code"
-values.autosave_please_offset = { at = 3, size = 4 }
-values.autosave_text_offset = { at = 15, size = 4 }
-note = "0x826B00 (asks for or drops an autosave, from the monthly update): stores the request at the in-game screen object + autosave_please_offset and, when it drops it, clears the AUTOSAVING text's flag at + autosave_text_offset, which the render 0x8183B0 reads; the offsets differ between Steam and GOG"
-
-[symbol.idler_autosave.build."eu4-1.37.5-steam-win64"]
-rva = 0x826B9D
-sha256 = "7A10B865353D0B65DC23DCF4F9868C9EC8CE228C6F59FE71EE967D36A8A150E9"
-size = 19  # the store of the request, its test, and the store of the text flag
-
-[symbol.idler_autosave.build."eu4-1.37.5.2-gog-win64"]
-rva = 0x825EFD
-sha256 = "E46064F3903DD0CF4EB6577B3E327F826C7E5B79F49893D56BC4369D0B5B7C64"
-size = 19
-
-[symbol.idler_autosave.build."eu4-1.37.5.0-gog-win64"]
-rva = 0x825EFD
-sha256 = "E46064F3903DD0CF4EB6577B3E327F826C7E5B79F49893D56BC4369D0B5B7C64"
-size = 19
 
 [symbol.alerts_update]
 sha256 = "8F9FBB4D333D8E01D7CC229117DDCD94B2DD84360A17FAB2949F8BC4B44FD800"
