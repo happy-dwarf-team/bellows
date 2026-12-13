@@ -58,7 +58,7 @@ const void* g_fileVtable = nullptr;
 struct Layout {
     std::size_t listHead, nodeKey, keyValue, entrySize;
     std::size_t writerBinary, writerLevel, writerFile;
-    std::size_t fileType, fileBlob, fileCapacity, filePosition, fileBuffer;
+    std::size_t fileType, fileBlob, fileCapacity, filePosition, fileBuffer, fileBad;
     std::int32_t maxIndent;
 } g_layout;
 
@@ -73,6 +73,7 @@ const char* g_newlineText = nullptr;
 bool g_verifyOnly = false;
 volatile LONG64 g_checkSequence = 0;
 volatile LONG64 g_bytes = 0, g_moduleTicks = 0, g_gameTicks = 0, g_gameBlocks = 0, g_failures = 0;
+volatile LONG64 g_runBlocks = 0;  // blocks written into a run of save_parallel
 volatile LONG g_firstMismatchLogged = 0;
 std::wstring* g_dir = nullptr;
 constexpr DWORD kWriteEveryMs = 5000;
@@ -125,7 +126,10 @@ void* Prepare(const void* writer, sb::vw::Pieces& pieces) {
     if (At<unsigned char>(writer, l.writerBinary) != 0) return nullptr;
     void* file = At<void*>(writer, l.writerFile);
     if (file == nullptr || At<const void*>(file, 0) != g_fileVtable) return nullptr;
-    if (At<std::int32_t>(file, l.fileType) == 2 || At<void*>(file, l.fileBlob) == nullptr) return nullptr;
+    if (At<std::int32_t>(file, l.fileType) == 2) return nullptr;
+    // Without a blob a write past the buffer is dropped. A run of save_parallel has none, but there the item is then
+    // written again in a larger buffer.
+    if (At<void*>(file, l.fileBlob) == nullptr && file != sb::SaveParallelRunFile()) return nullptr;
     if (*g_lexerInitialised == 0 || !Initialised(g_tabGuard) || !Initialised(g_newlineGuard)) return nullptr;
     const unsigned char* lookup = *g_lexerLookup;
     if (lookup == nullptr) return nullptr;
@@ -251,8 +255,8 @@ bool ReadBack(const void* file, std::int32_t position, std::size_t size, std::st
     const std::int32_t capacity = At<std::int32_t>(file, l.fileCapacity);
     const char* buffer = At<const char*>(file, l.fileBuffer);
     const void* blob = At<const void*>(file, l.fileBlob);
-    const char* blobBegin = At<const char*>(blob, 0);
-    const char* blobEnd = At<const char*>(blob, 8);
+    const char* blobBegin = blob != nullptr ? At<const char*>(blob, 0) : nullptr;
+    const char* blobEnd = blob != nullptr ? At<const char*>(blob, 8) : nullptr;
     out.resize(size);
     for (std::size_t i = 0; i < size; ++i) {
         const std::int64_t at = static_cast<std::int64_t>(position) + static_cast<std::int64_t>(i);
@@ -309,11 +313,13 @@ void WriteMembersDetour(void* vars, void* writer) {
         InterlockedIncrement64(&s.skips);
         return g_game(vars, writer);
     }
+    // A run of save_parallel: its blocks are built here, since the blocks prepared ahead follow the save's own file.
+    const bool inRun = file == sb::SaveParallelRunFile();
     const bool check = g_verifyOnly || (InterlockedIncrement64(&g_checkSequence) & 1023) == 0;
     const std::int64_t t0 = Ticks();
     std::size_t count = 0;
     try {
-        if (!g_threadsWanted || !TakePrefetched(vars, file, pieces, text, count)) {
+        if (inRun || !g_threadsWanted || !TakePrefetched(vars, file, pieces, text, count)) {
             Collect(vars, entries);
             sb::vw::Sort(entries);
             sb::vw::Emit(entries, pieces, text);
@@ -329,6 +335,7 @@ void WriteMembersDetour(void* vars, void* writer) {
     InterlockedAdd64(&s.hits, static_cast<LONG64>(count));
     InterlockedAdd64(&g_bytes, static_cast<LONG64>(text.size()));
     InterlockedAdd64(&g_moduleTicks, t1 - t0);
+    if (inRun) InterlockedIncrement64(&g_runBlocks);
     if (!check) {
         if (!text.empty()) g_writeData(file, text.data(), text.size());
         return;
@@ -338,6 +345,7 @@ void WriteMembersDetour(void* vars, void* writer) {
     g_game(vars, writer);
     InterlockedAdd64(&g_gameTicks, Ticks() - t1);
     InterlockedIncrement64(&g_gameBlocks);
+    if (inRun && At<unsigned char>(file, g_layout.fileBad) != 0) return;  // it did not fit: written again, and checked then
     const std::int32_t after = At<std::int32_t>(file, g_layout.filePosition);
     InterlockedIncrement64(&s.verifications);
     bool same = false;
@@ -369,13 +377,14 @@ void WriteFile() {
         // sessions listed; ready/waited = blocks taken from a worker (waited: the main thread waited for it, wait_ms in
         // all); self = listed blocks the main thread built; not_listed = blocks of a session outside its list
         // (countries); other_pieces = calls whose indent or tokens differed from the session's first call.
+        // run_blocks = blocks written into a run of save_parallel (module_ms is then the sum over its threads).
         out << "mode\tblocks\tvariables\tbytes\tmodule_ms\tgame_blocks\tgame_ms\tnot_ready\tleft_to_game\tverifications\tmismatches\tdisabled\tfailures"
-            << "\tthreads\tsessions\tlisted\tready\twaited\tself\tworker_failed\tnot_listed\tother_pieces\tcancelled\twait_ms\tstart_ms\n"
+            << "\tthreads\tsessions\tlisted\tready\twaited\tself\tworker_failed\tnot_listed\tother_pieces\tcancelled\twait_ms\tstart_ms\trun_blocks\n"
             << (g_verifyOnly ? "verify" : "on") << "\t" << s.requests << "\t" << s.hits << "\t" << g_bytes << "\t" << ms(g_moduleTicks)
             << "\t" << g_gameBlocks << "\t" << ms(g_gameTicks) << "\t" << s.misses << "\t" << s.skips << "\t" << s.verifications << "\t"
             << s.mismatches << "\t" << s.cacheDisabled << "\t" << g_failures << "\t" << (g_threadsWanted ? g_threads : 0) << "\t"
             << g_sessions << "\t" << g_listed << "\t" << g_ready << "\t" << g_waited << "\t" << g_self << "\t" << g_failed << "\t"
-            << g_notListed << "\t" << g_otherPieces << "\t" << g_cancelled << "\t" << ms(g_waitTicks) << "\t" << ms(g_startTicks) << "\n";
+            << g_notListed << "\t" << g_otherPieces << "\t" << g_cancelled << "\t" << ms(g_waitTicks) << "\t" << ms(g_startTicks) << "\t" << g_runBlocks << "\n";
         sb::ReplaceFileWith(*g_dir + L"\\variable_write.tsv", out.str());
     } catch (...) {
     }
@@ -422,6 +431,7 @@ bool InstallVariableWrite(anvil::Host& host, Mode mode) {
     l.fileCapacity = value(sym::variable_write_file_data, "file_capacity_offset");
     l.filePosition = value(sym::variable_write_file_data, "file_position_offset");
     l.fileBuffer = value(sym::variable_write_file_data, "file_buffer_offset");
+    l.fileBad = value(sym::variable_write_file_data, "file_bad_offset");
     const std::size_t textSlot = value(sym::variable_write_text, "file_text_slot");
     g_fileVtable = static_cast<const unsigned char*>(host.address(sym::variable_write_string_slot)) - textSlot;
     g_lexerInitialised = host.data(sym::lexer_initialised);

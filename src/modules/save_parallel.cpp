@@ -131,6 +131,7 @@ std::mutex* g_fileLock = nullptr;
 volatile LONG g_loggedReason = 0;
 
 thread_local bool t_worker = false;
+thread_local const void* t_runFile = nullptr;  // the private file of the run this thread writes (SaveParallelRunFile)
 alignas(16) thread_local unsigned char t_date[kHolderSize];
 alignas(16) thread_local unsigned char t_status[kHolderSize];
 
@@ -335,6 +336,7 @@ bool WriteRunBody(Run& run, const Job& job) {
     std::memcpy(writer, job.writer, kWriterSize);
     SetStream(stream, run.buffer.data(), capacity);
     Put<void*>(writer, g.writerFile, stream);
+    t_runFile = stream;
     for (std::uint32_t i = run.range.begin; i < run.range.end;) {
         const auto before = sb::Read<std::int32_t>(stream, g.filePosition);
         if (job.kind == Kind::Provinces) {
@@ -362,11 +364,14 @@ bool WriteRunBody(Run& run, const Job& job) {
 
 // The same behind a structured exception handler: a failure in the game's code (or a C++ exception) fails the run.
 bool WriteRun(Run& run, const Job& job) {
+    bool ok = false;
     __try {
-        return WriteRunBody(run, job);
+        ok = WriteRunBody(run, job);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
+        ok = false;
     }
+    t_runFile = nullptr;
+    return ok;
 }
 
 void PrepareThread(const Job& job) {
@@ -1154,6 +1159,8 @@ bool InstallSaveParallel(anvil::Host& host, Mode mode) {
         g_verifyOnly ? "checking" : "writing", g_threads, g_aheadOn ? ", beside the rest of the save" : "");
     return true;
 }
+
+const void* SaveParallelRunFile() noexcept { return t_runFile; }
 
 void ReportSaveParallel() { LogStats("save_parallel", EU4SB_SaveParallelStats); }
 

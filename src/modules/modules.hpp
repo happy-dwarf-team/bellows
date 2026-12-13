@@ -65,7 +65,7 @@ void NoteVariableIndexSession() noexcept;  // from anvil-game's session event: t
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
-bool InstallMainAffinity(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallMainAffinity(anvil::Host& host, Mode mode);  // off by default, on in Default and mt3
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
 bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
@@ -120,6 +120,9 @@ bool InstallTransferRead(anvil::Host& host, Mode mode);  // prototype, off by de
 void ReportTransferRead();  // at exit: transfer_read.tsv once more
 void SetSaveParallelAhead(bool on);  // the value save_parallel_ahead, before InstallSaveParallel
 bool InstallSaveParallel(anvil::Host& host, Mode mode);  // prototype, off by default
+// The private file of the run of items this thread is writing for save_parallel, null outside one: a write that does
+// not fit it marks it bad, and save_parallel then writes the item again.
+const void* SaveParallelRunFile() noexcept;
 void NoteSaveParallelSession(bool active, bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
