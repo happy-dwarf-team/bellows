@@ -46,6 +46,8 @@ constexpr Target kTargets[] = {
     {"modifier_reset_once", &sb::SwitchModifierResetOnce, {"modifier_reset_in_place"}},
     {"modifier_reset_fresh", &sb::SwitchModifierResetFresh, {"modifier_reset_in_place"}, "modifier_reset_once"},
     {"parfor_pool", &sb::SwitchParforPool, {"parfor_tasks", "parfor_probe"}},
+    {"relation_month", &sb::SwitchRelationMonth, {}},
+    {"relation_progress", &sb::SwitchRelationProgress, {}, "relation_month"},
 };
 
 const Target* g_target = nullptr;
@@ -122,7 +124,7 @@ void InstallLabAb(anvil::Host& diagnostics, const std::function<LabAbModule(cons
         if (spec.module == t.name) g_target = &t;
     }
     if (g_target == nullptr) {
-        Log(ANVIL_LOG_WARNING, "lab_ab: %s cannot be switched in a running game (none, ets_lookup, trade_access, core_expiry, land_maintenance, separatism_end, modifier_reset_once, modifier_reset_fresh, parfor_pool can); "
+        Log(ANVIL_LOG_WARNING, "lab_ab: %s cannot be switched in a running game (none, ets_lookup, trade_access, core_expiry, land_maintenance, separatism_end, modifier_reset_once, modifier_reset_fresh, relation_month, relation_progress, parfor_pool can); "
             "no switch", spec.module.c_str());
         return;
     }
