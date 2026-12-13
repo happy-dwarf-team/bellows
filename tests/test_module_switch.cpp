@@ -134,6 +134,7 @@ int main() {
                                         "modifier_reset_once", "checksum_defer", "timed_modifier_skip", "modifier_add_calc_once",
                                         "army_power_memo",
                                         "trade_power_skip", "ets_lookup", "month_loops", "is_number", "trade_access", "core_expiry",
+                                        "land_maintenance",
                                         "country_flag_scan", "never_throttle", "transfer_read", "save_inflate"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "border_distance_scan", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
