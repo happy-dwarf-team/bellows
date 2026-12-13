@@ -40,8 +40,6 @@ void NoteArmySearchProfileSession() noexcept;  // the same; forgets the per-army
 bool InstallFramePacing(anvil::Host& host, Mode mode);
 bool InstallModifierMerge(anvil::Host& host, Mode mode);
 void SetModifierMergeDense(bool on);  // modifier_merge_dense: dense lists into dense lists eight entries at a time
-void SetModifierLookup(bool on);  // modifier_value_scan: whether InstallModifierMerge also installs the value lookup
-bool InstallModifierLookup(anvil::Host& host, Mode mode);  // by InstallModifierMerge
 bool InstallPortTable(anvil::Host& host, Mode mode);
 bool InstallTradeDownstream(anvil::Host& host, Mode mode);  // by InstallPortTable
 void SetBorderScan(bool on);   // border_distance_scan: whether it also installs the daily calls' scan
@@ -85,8 +83,6 @@ bool InstallUnitNameIndex(anvil::Host& host, Mode mode);  // prototype, off by d
 void ReportUnitNameIndex();  // at exit: unit_name_index.tsv once more
 bool InstallVariableOp(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportVariableOp();  // at exit: variable_op.tsv once more
-bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
-void ReportSameFederation();  // at exit: same_federation.tsv once more
 bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
 void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
 bool InstallModifierAddCalcOnce(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -224,7 +220,6 @@ void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();
 void ReportModifierMerge();
-void ReportModifierLookup();
 void ReportPortTable();
 void ReportTradeDownstream();  // by ReportPortTable
 void ReportProvinceModifierView();

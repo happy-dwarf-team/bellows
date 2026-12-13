@@ -63,7 +63,6 @@ code only.
 | `main_affinity` | Simulation, off by default, on in the Default and `mt3` profiles: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | on 8 + 16 cores with the game on every CPU: the tick's work about 40 % less (AI on one thread); 0 where the game's pin is already on a performance core ([measurements](measurements.md)) |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
-| `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
 | `cannon_merge` | Simulation, off by default, proposed for the Default profile: a fleet's cannon count (`0xD54600`, the monthly ranking's diplomatic score) adds only the 8 country modifier ids the ship's cannon read uses, not the whole country list (§6a) | measurements in the PR |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
@@ -779,14 +778,12 @@ the source is recorded in the destination's vector at `+0x38`. The monthly
 unit update adds each country's dense list (about 700 entries) to every unit's
 sparse list, about 44,000 compared entries a call, 4,850 calls a month.
 
-`0x8EA730`, its twin, subtracts one list from another with the same loop: the
-value read from the source is negated (a 32-bit negation, so `INT_MIN` stays
-`INT_MIN`) before it is added in place or appended. Its direct callers are the
-AI's great-project choice (`0x11D140`) and a building tooltip (`0x9F0140`).
+`0x8EA730`, its twin, subtracts one list from another with the same loop. It
+stays the game's: in 62 days it was called 0 times on the base game 1719, Ante
+Bellum 1710 and M&T 1570 and 8 times on Anbennar 1700, too rarely to pay for a
+hook, so its `"verify"`-only hook was removed.
 
-The module hooks both, `0x8EA730` only in `"verify"`: in the saves measured it
-was called 24 times, each with an empty source, so `"on"` leaves it to the game
-until a save proves it. A call whose scans would compare at least 4,096 entries
+The module hooks `0x8EA420`. A call whose scans would compare at least 4,096 entries
 (counting the entries appended during the call) merges with an index of the
 destination's ids (a stamped array per thread); every other call, and a large
 one the index does not cover (ids outside `0..65535`, a dense list with a
@@ -802,10 +799,9 @@ buffer), a dense destination whose buffer is shorter than the static slots and
 the source being the destination go to the game's function. A null list is the
 caller's fault and faults in the game's function too, so the crash report names
 the game's code, not Bellows. `modifier_merge_core.hpp` has the game's loop
-written out (`MergeReference`, with `kSub` for the subtraction); the test
-compares it with `MergeFast` on 4,000 random merges of every shape, with
-`MergeScan` on 20,000 small ones (adding and subtracting), and the subtracting
-`MergeFast` and `MergeDense` on 3,000 more. `"verify"` runs the game's function
+written out (`MergeReference`); the test
+compares it with `MergeFast` on 4,000 random merges of every shape and with
+`MergeScan` on 20,000 small ones. `"verify"` runs the game's function
 and compares a copy merged by the module; `"on"` does that for every 1,024th
 call of a thread and goes back to the game's functions for good after a
 mismatch.
@@ -834,30 +830,12 @@ late-game years vary by ±3 s between runs, so not conclusive). The module gives
 the game's own lists and checks itself against the game's merge in the running
 game, so it is on by default.
 
-**Value lookup (prototype, draft).** The same switch and check also cover `0x8E6BD0`, which reads one value
-from a list: a dense list answers an id up to `0x286` by index; every other list (and a dense one for a
-higher id) is scanned in order for the first entry with the id, 0 when none has it, one compare and branch
-per entry; the value then goes through the id's value object in the definitions table, when there is one,
-or is written out. It has some 460 direct callers. `modifier_lookup_core.hpp` scans eight entries per step
-with SSE2 and walks a step with a hit in order, so the first entry still wins, and reads exactly the
-`count` entries; the value object is called as the game calls it. It shares the module's switch rather
-than taking one of Anvil's 32 module slots. `"verify"` runs the game's function on every call without a
-value object and compares; `"on"` does that for every 1,024th such call of a thread and goes back to the
-game's function for good after a difference. Per-call counters are per thread (the function runs millions
-of times a day on every simulation thread); `modifier_lookup.tsv` has them, with the scanned lengths in
-`"verify"`.
-
-It is off by default (`modifier_value_scan`, under the modifier merge module) until an in-game `"verify"`
-run has shown it gives the game's values.
-
-Lab, offline: the game's function under a CPU emulator on 6,054 generated lists (edge cases, random
-lists of 0 to 700 entries, fuzz with duplicate ids, negative counts and any dense byte), 0 differences;
-`test_modifier_lookup` runs that corpus (`BELLOWS_MODIFIER_VALUE_CORPUS`) and, in CI, 300,000 random lists
-against the game's loop written out. A lab-only harness (not in this repository) ran the game's own bytes
-natively on 200,000 random lists, 0 differences: the game spends 6 instructions per scanned entry, an
-absent id in a list of 256 entries took 125 ns in the game's code and 39 ns with the scan (an E-core, warm
-cache), lists up to 4 entries the same. What the game's lists hold, and so the gain in a year, is what the
-in-game `"verify"` run measures.
+**Value lookup (removed).** A prototype scanned the lists of `0x8E6BD0`, which reads one value from a modifier
+list, eight entries per SSE2 step (`modifier_value_scan`, off by default). It was exact, but the whole tick came
+out slower with it on every save of both profiles (the in-process switch, 8 games of 181 days each, 90 %
+intervals): base game 1719 +0.15..+0.89 %, Anbennar 1700 +1.24..+2.25 %, Ante Bellum 1710 +0.62..+1.67 %,
+M&T 1570 +1.05..+1.77 %. Most lists it reads are dense or at most 8 entries long, where there is nothing to
+scan, and the hook costs more than the scan saves. It was removed.
 
 **Dense into dense (prototype, draft).** A country's full modifier calculation (`0x327DC0`, through its pass
 `0x93D130` and the contributor at `0x932EA0`) adds every owned province's whole modifier list to the
@@ -2504,25 +2482,6 @@ not read (morale, a navy's company) do not matter, and the cases the walk refuse
 **Where a gain is expected.** Every set with the AI on, growing with the number of countries with armies and of
 regiments: late saves and large mods. The main thread's serial sum becomes a compare of the same words, and the
 sums themselves move to the workers while the main thread waits for them only once a day.
-
-### same_federation (simulation, prototype)
-
-`0x373DC0` answers whether a country and the country of a tag are in the same federation. A country's federation
-object (`+0x9A78`, null outside a federation) holds a shared pointer whose object (`+0x48`) stands for the federation.
-The game copies that shared pointer for the country and, when it is not null, for the tag's country (the country
-database's list `+0x118`, indexed by the tag's bits 32-47; a country without a federation object gives null), each
-copy a locked increment and decrement of the control block's counts, and compares the two objects. Members of one
-federation share one control block, so on the pool's threads every test of a member writes the same cache line.
-
-The module reads the same two pointers and compares them without the copies (`same_federation_core.hpp`): the
-answer is the game's. A country without a federation object answers false at once, as the game does. A tag whose
-index is negative or whose country slot is empty, and a null country database, go to the game's function. The
-reads are the ones the game's copies make; no other code is skipped.
-
-One innermost hook (Anvil 1.28.0). `"verify"` never answers: the game's function runs and its answer is compared
-with the module's; `same_federation.tsv` gets the counters every 5 s and at exit. `"on"` counts nothing: a shared
-counter on this function would cost about what the module saves. `same_federation_core.hpp` and its test hold the
-comparison against a model of the game's steps.
 
 ### building_modifier_share (simulation, prototype)
 

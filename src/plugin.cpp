@@ -82,7 +82,6 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"unit_name_index report", sb::ReportUnitNameIndex},
         {"variable_op report", sb::ReportVariableOp},
-        {"same_federation report", sb::ReportSameFederation},
         {"cannon_merge report", sb::ReportCannonMerge},
         {"modifier_add_calc_once report", sb::ReportModifierAddCalcOnce},
         {"rebel_pick_memo report", sb::ReportRebelPickMemo},
@@ -238,8 +237,6 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: an innermost hook of 0xA21650, hooks of 0x9F9500, 0x327DC0, 0xA2B850
             // and 0x329230.
             Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
-            // prototype, off by default: an innermost hook of 0x373DC0.
-            Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
             // off by default: the call of 0x8EA420 at 0xD54700 redirected.
             Feature("cannon_merge", sb::InstallCannonMerge, &cfg::cannon_merge_check),
             // prototype, off by default: hooks of 0x93C790 and 0x75B0D0, a mid-hook at 0x75B1F3.
@@ -365,7 +362,6 @@ struct Bellows : anvil::Plugin {
             verifyPathSession = false;
         }
         sb::SetVerifyPathSession(verifyPathSession);
-        sb::SetModifierLookup(cfg::modifier_value_scan.get());
         sb::SetModifierMergeDense(cfg::modifier_merge_dense.get());
         sb::SetBorderPairs(cfg::border_distance_pairs.get());
         sb::SetRouteWalk(cfg::army_route_walk.get());

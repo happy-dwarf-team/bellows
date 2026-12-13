@@ -84,7 +84,7 @@ int main() {
         assert(description.find("Simulation:") == std::string::npos && description.find("Verify") == std::string::npos);
     }
     assert(groups == order);  // each group once, in the plugin page's order
-    assert(declared.size() == 72 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
+    assert(declared.size() == 71 && declared.size() <= 128);  // Anvil 1.28 allows 128 modules
     assert(declared.at("diagnostics") == false);
 
     // The settings profile (Anvil ADR 0015): Default for the base game and every mod without a
@@ -231,7 +231,7 @@ int main() {
                                           "timed_modifier_skip", "fleet_reach", "parfor_tasks", "save_checksum",
                                           "parfor_pool", "govname_select", "favors_scan", "trade_power_skip", "save_inflate",
                                           "variable_op",
-                                          "same_federation", "building_modifier_share",
+                                          "building_modifier_share",
                                           "main_affinity", "cannon_merge",
                                           "unit_name_index", "rebel_pick_memo", "transfer_read", "variable_index",
                                           "save_parallel", "threat_table", "modifier_add_calc_once",

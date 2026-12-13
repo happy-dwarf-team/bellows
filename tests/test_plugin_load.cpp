@@ -299,7 +299,7 @@ constexpr const char* kShippedSlots[] = {
     "same_federation", "building_modifier_share", "province_view_leak", "knowledge_index", "save_compress",
     "variable_write", "transfer_skip", "save_checksum", "save_inflate", "diagnostics"};
 // Modules removed from plugin.toml since: their slots stay and read "off".
-const std::set<std::string> kRemovedModules = {};
+const std::set<std::string> kRemovedModules = {"same_federation"};
 
 // src/mode_slots.hpp against plugin.toml: append-only, one slot per module, no slot for a name that is not one.
 void CheckModeSlots(const std::vector<std::string>& manifest) {
@@ -898,8 +898,6 @@ int main(int argc, char** argv) {
     assert(Live("hook_function_innermost " + std::to_string(SYM_TRADE_POWER_RECALC)));
     assert(Live("hook_function " + std::to_string(SYM_PROVINCE_CLEAR_CACHED)));
     assert(Live("hook_function " + std::to_string(SYM_COUNTRY_CLEAR_CACHED)));
-    // same_federation: an innermost hook of the federation test.
-    assert(Live("hook_function_innermost " + std::to_string(SYM_SAME_FEDERATION)));
     // cannon_merge: the country merge of the fleet cannon count redirected.
     assert(Live("redirect_call " + std::to_string(SYM_CANNON_COUNTRY_MERGE_CALL)));
     // save_parallel: the two loop starts, the inlined holder sites and the two holders; the mid hook at the end of
@@ -985,8 +983,6 @@ int main(int argc, char** argv) {
         assert(OwnedBy("redirect_call " + std::to_string(SYM_METASCRIPT_BLOCKS_CALL), "metascript_blocks"));
         assert(OwnedBy("hook_function " + std::to_string(SYM_PORT_TABLE), "port_table"));
         assert(OwnedBy("hook_function " + std::to_string(SYM_MODIFIER_MERGE), "modifier_merge"));
-        // The value lookup is a prototype behind modifier_value_scan, which the stand-in host leaves off.
-        assert(!Live("hook_function " + std::to_string(SYM_MODIFIER_VALUE)));
         // The border distance pass is a prototype behind border_distance_pairs, off as well.
         assert(!Live("hook_function " + std::to_string(SYM_BORDER_DISTANCE_UPDATE)));
         // The fort test's route walk is a prototype behind army_route_walk, off as well.

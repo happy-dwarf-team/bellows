@@ -13,10 +13,6 @@
 // monthly ranking of the countries counts every fleet's cannons, which adds the country's dense list
 // (about 700 entries) to the fleet's sparse list.
 //
-// 0x8EA730, its twin, subtracts one list from another: the same loop, with the value read from the source
-// negated (a 32-bit negation, so INT_MIN stays INT_MIN) before it is added in place or appended. Every
-// merge below takes kSub for it.
-//
 // MergeFast does the same with an index of the destination's ids, so each lookup is O(1), and gives the
 // same entries in the same order, the same values, count and capacity, and the same sequence of
 // capacity changes. When an input is outside what the index covers it returns false before changing
@@ -63,11 +59,10 @@ inline std::int32_t Add32(std::int32_t a, std::int32_t b) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(b));
 }
 
-// The value the game adds for source entry i: 0x8EA420 adds it, 0x8EA730 adds its 32-bit negation.
-template <bool kSub = false> std::int32_t SourceValue(const ModSource& src, std::int32_t i, std::int32_t id) noexcept {
+// The value the game adds for source entry i.
+inline std::int32_t SourceValue(const ModSource& src, std::int32_t i, std::int32_t id) noexcept {
     const std::int32_t v = src.dense && id <= kModStaticEnd ? src.entries[2 * static_cast<std::int64_t>(id) + 1]
                                                             : src.entries[2 * static_cast<std::int64_t>(i) + 1];
-    if constexpr (kSub) return static_cast<std::int32_t>(0u - static_cast<std::uint32_t>(v));
     return v;
 }
 
@@ -86,10 +81,10 @@ template <class L> void Append(L& dest, std::int32_t id, std::int32_t value) {
 }
 
 // The game's loop (without recording the source). The source must not be the destination.
-template <bool kSub = false, class L> void MergeReference(L& dest, const ModSource& src) {
+template <class L> void MergeReference(L& dest, const ModSource& src) {
     for (std::int32_t i = 0; i < src.count; ++i) {
         const std::int32_t id = src.entries[2 * static_cast<std::int64_t>(i)];
-        const std::int32_t value = SourceValue<kSub>(src, i, id);
+        const std::int32_t value = SourceValue(src, i, id);
         if (id == kModStaticEnd) continue;
         if (dest.dense() && id < kModStaticEnd) {
             std::int32_t* e = dest.entries();
@@ -163,7 +158,7 @@ template <class L> std::int64_t ScanWork(const L& dest, const ModSource& src) {
 }
 
 // MergeReference with an index. Call only when MergeFastApplies.
-template <bool kSub = false, class L> void MergeFast(L& dest, const ModSource& src, ModIndex& index) {
+template <class L> void MergeFast(L& dest, const ModSource& src, ModIndex& index) {
     index.Next();
     const std::uint32_t gen = index.generation;
     {
@@ -178,7 +173,7 @@ template <bool kSub = false, class L> void MergeFast(L& dest, const ModSource& s
     }
     for (std::int32_t i = 0; i < src.count; ++i) {
         const std::int32_t id = src.entries[2 * static_cast<std::int64_t>(i)];
-        const std::int32_t value = SourceValue<kSub>(src, i, id);
+        const std::int32_t value = SourceValue(src, i, id);
         if (id == kModStaticEnd) continue;
         std::int32_t* e = dest.entries();
         if (dest.dense() && id < kModStaticEnd) {
@@ -258,10 +253,10 @@ template <class L> bool StaticSlotsClean(const L& dest) {
 
 // The game's loop body for source entry i of a dense source (MergeReference, one entry). scanFrom is -1
 // until the first scan, then the slot the scans may start at (0, or 0x286 when StaticSlotsClean).
-template <bool kSub = false, class L> void MergeDenseEntry(L& dest, const ModSource& src, std::int64_t i, std::int64_t& scanFrom) {
+template <class L> void MergeDenseEntry(L& dest, const ModSource& src, std::int64_t i, std::int64_t& scanFrom) {
     const std::int32_t id = src.entries[2 * i];
     if (id == kModStaticEnd) return;
-    const std::int32_t value = SourceValue<kSub>(src, static_cast<std::int32_t>(i), id);  // the source is dense
+    const std::int32_t value = SourceValue(src, static_cast<std::int32_t>(i), id);  // the source is dense
     std::int32_t* e = dest.entries();
     if (id < kModStaticEnd) {  // the destination is dense
         e[2 * static_cast<std::int64_t>(id)] = id;
@@ -279,12 +274,11 @@ template <bool kSub = false, class L> void MergeDenseEntry(L& dest, const ModSou
 }
 
 // MergeReference for a call MergeDenseApplies covers.
-template <bool kSub = false, class L> void MergeDense(L& dest, const ModSource& src) {
+template <class L> void MergeDense(L& dest, const ModSource& src) {
     const std::int64_t n = src.count;
     const std::int32_t* s = src.entries;
     const __m128i placeholder = _mm_set1_epi32(kModStaticEnd);
     const __m128i valueLanes = _mm_set_epi32(-1, 0, -1, 0);
-    const __m128i idLanes = _mm_set_epi32(0, -1, 0, -1);
     const __m128i step = _mm_set_epi32(0, 8, 0, 8);
     // The ids each pair would have in its own slot (value lanes 0, which the masks below never use).
     __m128i slot[4] = {_mm_set_epi32(0, 1, 0, 0), _mm_set_epi32(0, 3, 0, 2), _mm_set_epi32(0, 5, 0, 4),
@@ -302,22 +296,19 @@ template <bool kSub = false, class L> void MergeDense(L& dest, const ModSource& 
             slot[k] = _mm_add_epi32(slot[k], step);
         }
         if ((_mm_movemask_ps(_mm_castsi128_ps(ok)) & 0x5) != 0x5) {
-            for (std::int64_t t = i; t < i + 8; ++t) MergeDenseEntry<kSub>(dest, src, t, scanFrom);
+            for (std::int64_t t = i; t < i + 8; ++t) MergeDenseEntry(dest, src, t, scanFrom);
             continue;
         }
         // Each pair whose id is its slot: (id, destination value + source value); a placeholder pair: as it was.
-        // Subtracting: (id, destination value + (0 - source value)), the id lanes kept.
         auto* q = reinterpret_cast<__m128i*>(dest.entries() + 2 * i);
         for (int k = 0; k < 4; ++k) {
             const __m128i pair = _mm_shuffle_epi32(own[k], _MM_SHUFFLE(2, 2, 0, 0));
             const __m128i d = _mm_loadu_si128(q + k);
-            __m128i add = v[k];
-            if constexpr (kSub) add = _mm_sub_epi32(_mm_and_si128(v[k], idLanes), _mm_and_si128(v[k], valueLanes));
-            const __m128i sum = _mm_add_epi32(_mm_and_si128(d, valueLanes), add);
+            const __m128i sum = _mm_add_epi32(_mm_and_si128(d, valueLanes), v[k]);
             _mm_storeu_si128(q + k, _mm_or_si128(_mm_and_si128(pair, sum), _mm_andnot_si128(pair, d)));
         }
     }
-    for (; i < n; ++i) MergeDenseEntry<kSub>(dest, src, i, scanFrom);
+    for (; i < n; ++i) MergeDenseEntry(dest, src, i, scanFrom);
 }
 
 // --- Small calls (MergeScan) --------------------------------------------------------------------------
@@ -356,12 +347,12 @@ template <class L> std::int64_t SurveyWork(const L& dest, const ModSurvey& s) {
 }
 
 // MergeReference for a source without negative ids. scanned is Survey's count.
-template <bool kSub = false, class L> void MergeScan(L& dest, const ModSource& src, std::int32_t scanned) {
+template <class L> void MergeScan(L& dest, const ModSource& src, std::int32_t scanned) {
     const bool dense = dest.dense();
     std::int64_t scanFrom = -1;
     for (std::int32_t i = 0; i < src.count; ++i) {
         const std::int32_t id = src.entries[2 * static_cast<std::int64_t>(i)];
-        const std::int32_t value = SourceValue<kSub>(src, i, id);
+        const std::int32_t value = SourceValue(src, i, id);
         if (id == kModStaticEnd) continue;
         std::int32_t* e = dest.entries();
         if (dense && id < kModStaticEnd) {
