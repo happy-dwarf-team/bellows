@@ -345,8 +345,6 @@ struct Bellows : anvil::Plugin {
         sb::SetRamPrefetchBudget(static_cast<std::uint64_t>(cfg::ram_prefetch_budget_mb.get()));
         sb::SetFramePacingInterval(cfg::frame_pacing_interval_ms.get(),
                                    cfg::frame_pacing_input.get() == cfg::frame_pacing_input.draw);
-        sb::SetFramePacingCheck(diagnostics.has_value() && cfg::frame_pacing_check.get());
-        sb::SetFramePacingHud(static_cast<double>(cfg::frame_pacing_hud_ms.get()));
         // restart = false: a change in the overlay applies at the next check of 0x769EA0.
         Guarded("frame_pacing settings", [&] {
             const auto apply = [] {
@@ -432,7 +430,6 @@ struct Bellows : anvil::Plugin {
             sb::CollectMimalloc(ended ? "session end" : "session start");
             sb::NotePopsSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteNeverThrottleSession(session != nullptr && !ended && session->multiplayer != 0);
-            sb::NoteFramePacingSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteSaveParallelSession(session != nullptr && !ended, session != nullptr && session->multiplayer != 0);
             sb::NoteRangeWitnessSession();
             sb::NoteArmySearchProfileSession();
