@@ -432,4 +432,64 @@ private:
     std::uint32_t count_ = 0;
 };
 
+// --- the relations' monthly progress, 0x28AB40(diplomacy) -------------------------------------------------------
+//
+// For every row of the diplomacy's rows (+0x18, +0x20) the game takes the list of relations of the row's diplomacy
+// (+0, its +0x38, 24 bytes per country: the data +8, the count +0x14) for the row's target (+0x10) and calls the
+// vtable slot +0x70 of each relation in it whose target (+0x18) is the row's. Row i belongs to its diplomacy and
+// names country i (0x28A670, the only code that makes rows, writes both and nothing writes them later), so the list
+// of row i is the diplomacy's own list i; nearly all of them are empty. Progress reads the lists in order and a
+// row only when its list is not empty.
+
+constexpr std::size_t kDipRows = 0x18, kDipRowsEnd = 0x20, kDipLists = 0x38, kDipListCount = 0x44;
+constexpr std::size_t kListSize = 24, kListData = 8, kListItems = 0x14, kRelationTarget = 0x18;
+
+inline std::int32_t DipRows(const unsigned char* dip) noexcept {
+    return static_cast<std::int32_t>(RowCount(dip + kDipRows));
+}
+
+// Whether every row is its diplomacy's and names the country of its place: what Progress relies on.
+inline bool RowsInPlace(const unsigned char* dip) noexcept {
+    const std::int32_t n = DipRows(dip);
+    for (std::int32_t i = 0; i < n; ++i) {
+        const unsigned char* row = Row(dip + kDipRows, static_cast<std::uint32_t>(i));
+        if (At<const unsigned char*>(row, 0) != dip || TagIndex(At<std::uint64_t>(row, kRowTargetTag)) != i) return false;
+    }
+    return true;
+}
+
+// The lists Progress would stop at; for the check's timer.
+inline std::int32_t FilledLists(const unsigned char* dip) noexcept {
+    const std::int32_t n = DipRows(dip);
+    const auto* lists = At<const unsigned char*>(dip, kDipLists);
+    std::int32_t filled = 0;
+    for (std::int32_t i = 0; i < n; ++i) {
+        if (At<std::int32_t>(lists, static_cast<std::size_t>(i) * kListSize + kListItems) != 0) ++filled;
+    }
+    return filled;
+}
+
+// False, with nothing done, when there is not a list for every row: left to the game.
+template <class G> bool Progress(G& g, unsigned char* dip) {
+    const std::int32_t n = DipRows(dip);
+    if (n > At<std::int32_t>(dip, kDipListCount)) return false;
+    for (std::int32_t i = 0; i < n; ++i) {
+        // read again for each row, as the game does: a relation's call may change anything
+        const auto* lists = At<const unsigned char*>(dip, kDipLists);
+        if (At<std::int32_t>(lists, static_cast<std::size_t>(i) * kListSize + kListItems) == 0) continue;
+        const auto* row = At<const unsigned char*>(dip, kDipRows) + kRowSize * static_cast<std::size_t>(i);
+        const int target = TagIndex(At<std::uint64_t>(row, kRowTargetTag));
+        const auto* list = At<const unsigned char*>(At<const unsigned char*>(row, 0), kDipLists) +
+                           static_cast<std::ptrdiff_t>(target) * static_cast<std::ptrdiff_t>(kListSize);
+        auto* const* item = At<unsigned char* const*>(list, kListData);
+        auto* const* const end = item + At<std::int32_t>(list, kListItems);
+        for (; item != end; ++item) {
+            unsigned char* relation = *item;
+            const std::uint64_t rowTarget = At<std::uint64_t>(row, kRowTargetTag);
+            if (TagIndex(At<std::uint64_t>(relation, kRelationTarget)) == TagIndex(rowTarget)) g.Advance(relation);
+        }
+    }
+    return true;
+}
+
 }  // namespace sb::relation_month

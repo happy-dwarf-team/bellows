@@ -1303,6 +1303,31 @@ reparations search). It also calls every helper the copy inlines and goes on wit
 difference. `"on"` checks every 256th left-out call of each kind the same way and, after a difference, makes every
 call from then on and leaves both loops to the game from the next country. `relation_month.tsv` every 5 s.
 
+**The relations' monthly progress.** Before those two loops the same update calls `0x28AB40` for every country, also
+one that no longer exists. For each of its relation rows (72 bytes, one per tag) it goes through the row's
+diplomacy (`+0`) to that diplomacy's lists of relations (`+0x38`, 24 bytes per tag), takes the list of the row's
+target (`+0x10`) and calls slot `+0x70` of each relation in it. Nearly every list is empty. The module's hook of
+`0x28AB40` reads the count of each list in order and a row only for a list that is not empty (`Progress`). What it
+relies on, and what it reads:
+
+| Field | Use |
+| --- | --- |
+| the rows `+0x18`, `+0x20` | how many there are, read once as in the game |
+| the lists `+0x38`, their number `+0x44` | read again for every row, since a relation's call may change anything; fewer lists than rows leaves the call to the game |
+| a list's count `+0x14` | 0: nothing to call, in the game as well |
+| a row's diplomacy `+0` and target `+0x10` | not read for an empty list: row i is its diplomacy's and names country i |
+
+The last line is the one assumption. Rows are made in one place (`0x28A670`, pinned whole), which writes the diplomacy
+and the tag of country i into row i; the diplomacy's field has no writer after that and the target has no setter.
+`"verify"` checks it for every row of every call, and `"on"` at every 256th call, where the game's function then runs; a
+row out of place gives the loops back to the game for good. `relation_month.tsv` has the calls, the checks and the
+time of `0x28AB40` (in `"verify"` the game's, with the module's pass over the lists next to it as `progress_scan`).
+The unit test compares the calls and their order with the game's loop written out on 4,000 random diplomacies, with
+lists that move or change during a call.
+
+The lab's in-process switch (`lab_ab.cpp`) can turn the module off and on: the marks are forgotten at every entry, so
+there is nothing to forget.
+
 Offline, `tests/test_relation_month.cpp` reads a corpus made by running the game's own code under an emulator (the
 lab's `relation_month_corpus.py`, outside this repository): the game's loop 1 and loop 2 on synthetic countries,
 rows and timed-opinion lists, with stubs for the five callees that record each call and make writes of their own
@@ -1382,12 +1407,34 @@ exception: when the leading faction changes, `0x37B300` calls `0x327DC0` for the
 recalculation resets and fills the object. Calls through vtables in between (trigger evaluations, the advisors'
 and the static modifiers' slots) are not followed by that reading; the check covers them.
 
-**How.** Three call redirects. After the first reset's constructor (`0x327F96`) the thread remembers the object. At
+**Why the first reset can go for a dead country.** `0x327DC0` resets the object before it looks at the country, and
+returns right after the reset for one without provinces (`+0x1344`) and for the special tags. Such a country's object
+is therefore reset every month although nothing has touched it since the last time. At the first reset's destructor
+(`0x327F8A`, a fourth redirect) the module asks whether the object already is what the constructor leaves, and
+leaves both calls out when it is:
+
+| What is read | Why |
+| --- | --- |
+| the state (`+0x0`) | 0 as built; `0x93D130` sets it, so nearly every living country ends here, after one read |
+| the parent (`+0x6DF0`) | the constructor's argument, `[country + 0x28C0]` |
+| the object's other own fields and all 109 sub-objects | compared, as the game reads them (flags, names, lists, entries, descriptive fields), with an object the constructor built on that thread (the pattern, kept) |
+| the value array, 0x287 entries | the same, whole |
+
+The comparison is `modifier_reset_in_place`'s, which names every field of the 0x6DF8 bytes. What it leaves out is heap
+addresses, capacities, padding and the unused part of inline buffers, which the game does not read either. So a
+contribution added to a dead country's object by anything, anywhere, makes the module run the game's reset. The
+object keeps its heap blocks instead of new ones with the same contents.
+
+**How.** Four call redirects. After the first reset's constructor (`0x327F96`) the thread remembers the object. At
 the second reset's destructor (`0x93D150`) the mark is consumed: if it names this object, the destructor and the
 following constructor (`0x93D15B`) are left out; otherwise (a nested recalculation used the mark, or none was set)
 both run. The object then keeps the heap blocks of its first reset instead of new ones with the same contents.
 
-**Check.** At the first reset the module copies the object (all 0x6DF8 bytes, the value array's pointer included)
+**Check.** For a first reset it would leave out, `verify` builds a second object with the game's constructor there and
+then, compares the two and runs the game's reset; `on` does the same for every 64th and, after a difference, runs the
+game's reset for good. `verify` also times the module's comparisons (`compare_ms`, all first resets) and the game's
+resets they would save (`fresh_reset_ms`). For the second:
+at the first reset the module copies the object (all 0x6DF8 bytes, the value array's pointer included)
 and its value array; at the second reset it compares both. `verify` copies and compares every time and always runs
 the game's reset; `on` compares every 64th and runs the game's reset for good after a difference. The counters
 (second resets, left out, run after another reset, comparisons, differences) go to `modifier_reset_once.tsv` every
@@ -1395,7 +1442,12 @@ the game's reset; `on` compares every 64th and runs the game's reset for good af
 
 **Size.** On the base game the second reset ran about 4,600 times a year (16 % of the recalculations), at about
 25,000 instructions and two dozen heap calls each: well under 0.1 % of a year. It is in Bellows because the work
-is redundant, not for its share; the redirects cost a few ns per recalculation.
+is redundant, not for its share; the redirects cost a few ns per recalculation. The first reset's share grows with the
+dead countries: hundreds on a late save or a mod with many tags, once a month each.
+
+The lab's in-process switch (`lab_ab.cpp`) can turn the module off and on, unless `modifier_reset_in_place` is on (it
+redirects the same calls, and a switch would change their order): the mark is set again by every first reset, so
+there is nothing to forget.
 
 ### modifier_reset_in_place (simulation, prototype)
 

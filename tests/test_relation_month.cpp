@@ -649,7 +649,104 @@ void RunCorpus() {
 
 }  // namespace
 
+// 0x28AB40 written out against Progress, on random diplomacies: the same relations advanced in the same order, also
+// when an advance changes the lists or moves them.
+struct ProgressWorld {
+    std::vector<unsigned char> dip = std::vector<unsigned char>(0x60);
+    std::vector<unsigned char> rows, lists, moved;
+    std::vector<std::vector<unsigned char>> relations;
+    std::vector<std::vector<unsigned char*>> items;
+    int count = 0, moveAt = -1, clearAt = -1;
+    std::vector<int> order;  // what was advanced
+
+    ProgressWorld(std::mt19937& rng) {
+        count = static_cast<int>(rng() % 60);
+        rows.resize(rm::kRowSize * count + 8);
+        lists.resize(rm::kListSize * count + 8);
+        items.resize(count);
+        relations.reserve(1000);
+        for (int i = 0; i < count; ++i) {
+            unsigned char* row = rows.data() + rm::kRowSize * i;
+            Put<const unsigned char*>(row, 0, dip.data());
+            Put(row, rm::kRowOwnerTag, Tag(7));
+            Put(row, rm::kRowTargetTag, Tag(i));
+            const int n = rng() % 6 == 0 ? static_cast<int>(rng() % 4) : 0;
+            for (int k = 0; k < n; ++k) {
+                auto& r = relations.emplace_back(0x40);
+                Put<std::int32_t>(r.data(), 0, static_cast<std::int32_t>(relations.size()));
+                Put(r.data(), rm::kRelationTarget, Tag(rng() % 3 ? i : static_cast<int>(rng() % 60)));
+                items[i].push_back(r.data());
+            }
+            unsigned char* list = lists.data() + rm::kListSize * i;
+            Put<unsigned char* const*>(list, rm::kListData, items[i].data());
+            Put<std::int32_t>(list, rm::kListItems, n);
+        }
+        Put<const unsigned char*>(dip.data(), rm::kDipRows, rows.data());
+        Put<const unsigned char*>(dip.data(), rm::kDipRowsEnd, rows.data() + rm::kRowSize * count);
+        Put<const unsigned char*>(dip.data(), rm::kDipLists, lists.data());
+        Put<std::int32_t>(dip.data(), rm::kDipListCount, count);
+        moveAt = static_cast<int>(rng() % 6);
+        clearAt = static_cast<int>(rng() % 6);
+    }
+
+    void Advance(unsigned char* relation) {
+        order.push_back(rm::At<std::int32_t>(relation, 0));
+        const int n = static_cast<int>(order.size());
+        if (n == moveAt) {  // the lists move
+            moved = lists;
+            Put<const unsigned char*>(dip.data(), rm::kDipLists, moved.data());
+        }
+        if (n == clearAt && count > 0) {  // a later list empties, another fills up again
+            auto* at = const_cast<unsigned char*>(rm::At<const unsigned char*>(dip.data(), rm::kDipLists));
+            Put<std::int32_t>(at + rm::kListSize * (count - 1), rm::kListItems, 0);
+            const int half = count / 2;
+            Put<std::int32_t>(at + rm::kListSize * half, rm::kListItems, static_cast<std::int32_t>(items[half].size()));
+        }
+    }
+
+    void AsGame() {
+        const std::int32_t n = rm::DipRows(dip.data());
+        for (std::int32_t i = 0; i < n; ++i) {
+            const auto* base = rm::At<const unsigned char*>(dip.data(), 0x18);
+            const auto* row = base + 0x48 * i;
+            const int target = static_cast<std::int16_t>(rm::At<std::uint64_t>(row, 0x10) >> 32);
+            const auto* owner = rm::At<const unsigned char*>(row, 0);
+            const auto* list = rm::At<const unsigned char*>(owner, 0x38) + target * 24;
+            auto* const* p = rm::At<unsigned char* const*>(list, 8);
+            auto* const* e = p + rm::At<std::int32_t>(list, 0x14);
+            for (; p != e; ++p) {
+                if (static_cast<std::uint16_t>(rm::At<std::uint64_t>(*p, 0x18) >> 32) ==
+                    static_cast<std::uint16_t>(rm::At<std::uint64_t>(row, 0x10) >> 32)) {
+                    Advance(*p);
+                }
+            }
+        }
+    }
+};
+
+void TestProgress() {
+    std::size_t advanced = 0;
+    for (unsigned seed = 0; seed < 4000; ++seed) {
+        std::mt19937 a(seed), b(seed);
+        ProgressWorld game(a), module(b);
+        assert(rm::RowsInPlace(module.dip.data()));
+        game.AsGame();
+        assert(rm::Progress(module, module.dip.data()));
+        assert(game.order == module.order);
+        advanced += game.order.size();
+        if (module.count > 1) {  // a row that names another country is seen
+            Put(module.rows.data() + rm::kRowSize, rm::kRowTargetTag, Tag(0));
+            assert(!rm::RowsInPlace(module.dip.data()));
+            Put<std::int32_t>(module.dip.data(), rm::kDipListCount, module.count - 1);
+            const std::size_t before = module.order.size();
+            assert(!rm::Progress(module, module.dip.data()) && module.order.size() == before);
+        }
+    }
+    assert(advanced > 10000);
+}
+
 int main() {
+    TestProgress();
     TestTruce();
     TestSpy();
     TestTimedList();
