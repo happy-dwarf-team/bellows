@@ -290,11 +290,12 @@ Diagnostics on and `BELLOWS_LAB_AB=<module>:<block days>:<phase>` in the game's
 environment, it switches one module off and on again by blocks of game days at
 the start of a day, so one game process measures both arms; phase 0 starts with
 the module on, phase 1 with it off, and a batch alternates the phase between
-processes. Only `none` (switches nothing, for an A/A), `ets_lookup`, `trade_access`, `core_expiry`, `separatism_end` and
-processes. Only `none` (switches nothing, for an A/A), `ets_lookup`, `trade_access`, `core_expiry`, `land_maintenance` and
+processes. Only `none` (switches nothing, for an A/A), `ets_lookup`, `trade_access`, `core_expiry`,
+`land_maintenance`, `separatism_end`, `modifier_reset_once` and
 `parfor_pool` (which forgets its measured costs at each switch) can be switched;
 any other name, a module that is off or runs its check, or `parfor_pool` with
-`parfor_tasks` or `parfor_probe` on is refused with a warning. `lab_ab.tsv`
+`parfor_tasks` or `parfor_probe` on, or `modifier_reset_once` with
+`modifier_reset_in_place` on, is refused with a warning. `lab_ab.tsv`
 lists the first day and every switch day (the arm from that day on, the time the
 change took); a switch day belongs to neither arm. What its results count for is
 in [A new module or value and its profiles](#a-new-module-or-value-and-its-profiles).

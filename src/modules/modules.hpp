@@ -252,6 +252,8 @@ bool SwitchSeparatismEnd(anvil::Host& host, bool on);
 bool SwitchLandMaintenance(anvil::Host& host, bool on);
 bool SwitchCoreExpiry(anvil::Host& host, bool on);
 bool SwitchTradeAccess(anvil::Host& host, bool on);
+bool SwitchModifierResetOnce(anvil::Host& host, bool on);
+bool SwitchModifierResetFresh(anvil::Host& host, bool on);  // the first reset alone
 // One installed module, as plugin.cpp's table knows it.
 struct LabAbModule {
     std::optional<anvil::Host> handle;
