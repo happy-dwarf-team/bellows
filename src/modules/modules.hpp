@@ -65,7 +65,7 @@ void NoteVariableIndexSession() noexcept;  // from anvil-game's session event: t
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
-bool InstallMainAffinity(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallMainAffinity(anvil::Host& host, Mode mode);  // off by default, on in Default and mt3
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
 bool InstallCountryFlagScan(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
 void ReportCountryFlagScan();  // at exit: country_flag_scan.tsv once more (verify only)
@@ -98,6 +98,8 @@ bool InstallArmyPowerMemo(anvil::Host& host, Mode mode);  // prototype, off by d
 void ReportArmyPowerMemo();  // at exit: army_power_memo.tsv once more
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
 void NoteDiploScanSession() noexcept;  // from anvil-game's session event: every country's next scan is the game's
+bool InstallSeparatismEnd(anvil::Host& host, Mode mode);  // prototype, off by default
+bool InstallLandMaintenance(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallCoreExpiry(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallTradeAccess(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -119,6 +121,9 @@ bool InstallTransferRead(anvil::Host& host, Mode mode);  // prototype, off by de
 void ReportTransferRead();  // at exit: transfer_read.tsv once more
 void SetSaveParallelAhead(bool on);  // the value save_parallel_ahead, before InstallSaveParallel
 bool InstallSaveParallel(anvil::Host& host, Mode mode);  // prototype, off by default
+// The private file of the run of items this thread is writing for save_parallel, null outside one: a write that does
+// not fit it marks it bad, and save_parallel then writes the item again.
+const void* SaveParallelRunFile() noexcept;
 void NoteSaveParallelSession(bool active, bool multiplayer) noexcept;  // from anvil-game's session event
 bool InstallProvinceModifierHeap(anvil::Host& host, Mode mode);  // prototype, off by default; needs mimalloc
 bool InstallKnowledgeIndex(anvil::Host& host, Mode mode);  // prototype, off by default
@@ -243,8 +248,12 @@ void ReportFramePacing();
 // state asked for, an anvil::Error when Anvil refused a change.
 bool SwitchParforPool(anvil::Host& host, bool on);
 bool SwitchEtsLookup(anvil::Host& host, bool on);
+bool SwitchSeparatismEnd(anvil::Host& host, bool on);
+bool SwitchLandMaintenance(anvil::Host& host, bool on);
 bool SwitchCoreExpiry(anvil::Host& host, bool on);
 bool SwitchTradeAccess(anvil::Host& host, bool on);
+bool SwitchModifierResetOnce(anvil::Host& host, bool on);
+bool SwitchModifierResetFresh(anvil::Host& host, bool on);  // the first reset alone
 bool SwitchRelationMonth(anvil::Host& host, bool on);
 bool SwitchRelationProgress(anvil::Host& host, bool on);  // its third loop alone
 // One installed module, as plugin.cpp's table knows it.

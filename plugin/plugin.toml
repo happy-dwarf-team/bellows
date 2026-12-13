@@ -428,7 +428,7 @@ default = false
 [[modules]]
 id = "main_affinity"
 name = "Main thread core"
-description = "Prototype: puts the game's main thread on a performance core or the larger-cache die, by the game's own rule."
+description = "Puts the game's main thread on a performance core or the larger-cache die, by the game's own rule."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -453,6 +453,22 @@ default = false
 id = "rebel_pick_memo"
 name = "Rebel type memo"
 description = "Prototype: keeps a province's most likely rebel type through a script loop that changes nothing it reads."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "separatism_end"
+name = "Separatism end"
+description = "Prototype: the day a province's separatism ends is found without searching its owner's history. Same days."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
+id = "land_maintenance"
+name = "Army maintenance"
+description = "Prototype: computes a country's army maintenance once per regiment type, not per regiment. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
