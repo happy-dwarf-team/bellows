@@ -458,6 +458,14 @@ affects_gameplay = false
 default = false
 
 [[modules]]
+id = "separatism_end"
+name = "Separatism end"
+description = "Prototype: the day a province's separatism ends is found without searching its owner's history. Same days."
+group = "Simulation"
+affects_gameplay = false
+default = false
+
+[[modules]]
 id = "land_maintenance"
 name = "Army maintenance"
 description = "Prototype: computes a country's army maintenance once per regiment type, not per regiment. Same values."
