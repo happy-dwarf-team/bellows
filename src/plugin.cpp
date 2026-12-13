@@ -257,6 +257,8 @@ struct Bellows : anvil::Plugin {
             Feature("rebel_pick_memo", sb::InstallRebelPickMemo, &cfg::rebel_pick_memo_check),
             // prototype, off by default: 0xA08C10 and a site in it, and the two sites that make a history entry for a change of tag.
             Feature("separatism_end", sb::InstallSeparatismEnd, &cfg::separatism_end_check),
+            // prototype, off by default: a hook of 0x34AF20.
+            Feature("land_maintenance", sb::InstallLandMaintenance, &cfg::land_maintenance_check),
             // prototype, off by default: a block of 0x302EE0 and, for its check, one or two sites of it.
             Feature("core_expiry", sb::InstallCoreExpiry, &cfg::core_expiry_check),
             // prototype, off by default: 0x38B070.

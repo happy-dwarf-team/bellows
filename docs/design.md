@@ -42,9 +42,9 @@ code only.
 | `never_throttle` | Simulation, off by default, on in the Default and M&T 3.0 profiles: sets the application's never-throttle flag while a single-player game runs at speed 5, so a minimized game skips its 100 ms frame wait (§6a) | minimized year: vanilla 84.0 → 32.5 s, Anbennar 107.7 → 67.2 s (flag set from outside, lab) |
 | `save_compress` | Saving: the game's own zlib with a faster CRC-32 (the game's bytes); optionally in parallel (§6a) | autosave 0.873 → 0.831 s; parallel 0.612 s |
 | `transfer_skip` | Loading in single player: no level 9 copy of a text save for a transfer nobody receives (§6a) | "Continue" of a 64.5 MB save 10.91 → 8.95 s |
-| `save_wake` | Saving and loading, off by default, on in the M&T 3.0 profile: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | monthly autosave stop: M&T 3.0 1,642 → 1,600 ms, base game 625 → 593 ms (series, PR #370) |
-| `transfer_read` | Loading in multiplayer, prototype, off by default: a joining player's read of each received save chunk joins the chunk's text without copying everything read so far at every 510-character token (§6a) | not measured in a game; missing before a profile: a live join (§6a) |
-| `save_parallel` | Saving, off by default, on in the Default profile (with `save_parallel_ahead`): the gamestate's province and country blocks written on several threads into private copies of the save's file, while the main thread writes the rest, and appended in order; single player, text saves (§6a) | monthly autosave stop: base game 559 → 272 ms, Anbennar 1,052 → 408 ms, Ante Bellum 832 → 297 ms ([measurements](measurements.md#saving-and-continue)) |
+| `save_wake` | Saving and loading, off by default, on in the Default and M&T 3.0 profiles: the helper thread that keeps the loading screen alive is woken when the main thread joins it, instead of finishing its 50 ms sleep (§6a) | monthly autosave stop: M&T 3.0 1,642 → 1,600 ms, base game 625 → 593 ms (series, PR #370) |
+| `transfer_read` | Loading in multiplayer, prototype, off by default, on in the Default and M&T 3.0 profiles: a joining player's read of each received save chunk joins the chunk's text without copying everything read so far at every 510-character token (§6a) | ten joins of a 1795 save, six with the module: no text cut, 1.15 GB not copied, the join not slower (§6a) |
+| `save_parallel` | Saving, off by default, on in the Default and M&T 3.0 profiles (with `save_parallel_ahead`): the gamestate's province and country blocks written on several threads into private copies of the save's file, while the main thread writes the rest, and appended in order; single player, text saves (§6a) | monthly autosave stop: base game 559 → 272 ms, Anbennar 1,052 → 408 ms, Ante Bellum 832 → 297 ms, Meiou and Taxes 1,589 → 1,111 ms ([measurements](measurements.md#saving-and-continue)) |
 | `listing_lookup` | Start-up, on by default since 2.1: the stat after `verifyPath` in `getRealDir` and the opens of names that are not there answered from `verifypath_listing`'s listings; existing files opened by the game (§6a) | Anbennar 22.08 → 18.86 s to the menu; base game: in the noise |
 | `conquer_scan` | Simulation, prototype, off by default: the AI's conquest list from the land provinces only, on the calling thread or the game's pool, whichever is cheaper (§6a) | check: 0 differences (Anbennar, Ante Bellum, M&T, base game); with the per-call tests Anbennar 291 → 181 µs a list against the module without them, about 0.55 s a game year by module clocks; days/s within the runs' spread |
 | `diplo_scan` | Simulation, prototype, off by default: the daily diplomacy-change scan only for countries whose "diplomacy changed" byte is set (§6a) | see §6a |
@@ -59,8 +59,8 @@ code only.
 | `is_number` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default, in the M&T 3.0 profile, which since 6 December 2026 keeps mimalloc for the whole session, so there it stays off unless the player sets `menu`; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
 | `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
-| `parfor_pool` | Simulation, prototype, off by default, on in the Default profile: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
-| `main_affinity` | Simulation, prototype, off by default: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | measured once, exploratory: main-thread work 20.9 s → 12.0 s on 8 + 16 cores with the whole mask; in no profile (§ main_affinity says what is missing) |
+| `parfor_pool` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
+| `main_affinity` | Simulation, off by default, on in the Default and `mt3` profiles: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | on 8 + 16 cores with the game on every CPU: the tick's work about 40 % less (AI on one thread); 0 where the game's pin is already on a performance core ([measurements](measurements.md)) |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
 | `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
@@ -68,8 +68,10 @@ code only.
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
 | `unit_name_index` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: from the second candidate of a new unit's name on, the name is checked against a set of the country's unit names, built once per call, instead of a walk over every unit per candidate | Russia 1719: the serial province loop −72 %, the whole tick −9 % (§6a) |
-| `separatism_end` | Simulation, prototype, off by default: the day a province's separatism ends, without the search of its owner's history that cannot change it (§6a) | see §6a |
+| `separatism_end` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the day a province's separatism ends, without the search of its owner's history that cannot change it (§6a) | see §6a |
+| `land_maintenance` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: a country's army maintenance asks the game for the base cost once per regiment type and reads the one modifier value it needs, instead of building a modifier list per regiment (§6a) | see §6a |
 | `core_expiry` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the monthly check of cores on foreign provinces leaves out the walk over a province's history when a cheaper date already keeps the core (§6a) | see §6a |
+| `variable_op` | Simulation, prototype, off by default, on in the M&T 3.0 profile: the script effects that change, subtract, multiply and divide a variable write the entry they found, without the store's second lookup (§6a) | M&T 1570: the stores −27.5 % or more; the whole tick not slower |
 | `trade_access` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: a country's list of trade nodes, made with one pass over its agreements instead of a search for every country in every node (§6a) | see §6a |
 | `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
 | `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
@@ -736,7 +738,7 @@ counters. `test_border_pairs` checks the order rule on a model of the pass with
 stale borders, repeated tags and countries that do not count.
 
 **Border distance scan** (`border_distance_scan`, a prototype under this module,
-off by default). Every call of `0x2D0B30`, the daily ones after a border change
+off by default, on in the Default and M&T 3.0 profiles). Every call of `0x2D0B30`, the daily ones after a border change
 too, walks for each other country every pair (p, q) of its own province list (its
 border list, its extra list and its flagged subjects' provinces, built before the
 loop) and the other's: per pair a probe of q's neighbour set (template `+0x180`)
@@ -758,7 +760,12 @@ another distance kind, a repeated tag or a probe that would not end leaves the
 call to the game. `"verify"` works the cells out for every call, lets the game's
 loop run and compares the four cells per country it wrote; `"on"` does that for
 every 64th call and leaves every later call to the game after a difference.
-`border_scan.tsv` has the counters. `test_border_scan` compares the scan with the
+`border_scan.tsv` has the counters. Nearly all its work is in the all-country passes
+of a load and of a multiplayer resync; its few calls a day are under 0.1 % of a
+year. The profiles took it on the load series of [measurements](measurements.md)
+(the pass faster, the whole load not slower on the base game, Anbennar, Ante Bellum
+and Meiou and Taxes 3.0) and a multiplayer game under `-hardoos`: a guest with the
+scan against a host without it stayed in sync for three months. `test_border_scan` compares the scan with the
 loop written out as decompiled on random maps: wrapped x, neighbour sets with holes
 and none, duplicate and shared ids, overseas provinces on both sides, empty lists.
 
@@ -1837,6 +1844,13 @@ What it can take [H]: a static count of MEIOU and Taxes 3.0's census events (`SY
 the M&T 2 January pulse spends roughly a sixth of its main-thread samples in the bucket walk. `set_variable` does
 one lookup and is not touched. Other mods run few variable effects.
 
+It is on in the M&T 3.0 profile since 11 December 2026. On the 1570 save its 36.5 million stores of 62 days, each
+timed once in the module's code and once in the game's `0xD7C450` (which one goes first alternates), took 555 ms
+against 767 ms, the clock's own cost in both; and with the module switched off and on every 5 days inside 8 games
+of 181 days the tick's work was not slower (at most +0.01 %). An earlier series on 1512 took whole 1st and 2nd of
+the month days as its target, which is too coarse for a saving of about 6 ns a store. Default leaves it off: the
+other mod sets checked run between 1,500 and 470,000 of these stores a year, against 70 million on M&T.
+
 Other modules on the same path: `variable_read` replaces reads (`0xD7CE90`'s callers), not the store, and
 `variable_write` touches only the save writer (`0xD7C500`), so both compose with it. A module that replaces the
 variables map or its lookup (an index over the names) changes what `[rsp+0x20]` holds; such a module must either be
@@ -1892,6 +1906,65 @@ Russia in a 1719 save): its cored provinces must be left to the game.
 
 The lab's in-process switch (`lab_ab.cpp`) can turn it off and on: while off the module misses new entries, so it
 forgets everything when it goes on again.
+
+### land_maintenance (simulation, prototype)
+
+**What the game does.** `0x34AF20(country, out)` is a country's army maintenance in five sums (regular, mercenary,
+company, rented and drilling regiments). The monthly budget asks it about three times per country through
+`0x34A7F0`; the interface and the AI ask it as well, also while the game is paused. For each army of the country
+`0x34AC60` walks the regiments, and for each regiment:
+
+- `0x3C6970` computes the base cost of its type and category (the build cost, the technology impact, two modifier
+  lists);
+- a modifier list is built on the stack from the drill modifiers (`0xAE7230`), the category's modifiers
+  (`0xAE7600`), the unit's mercenary company's and its leader's, to read one value from it, id `0x3A`. For a drilling
+  regiment `0xAE7230` asks every regiment of the unit whether it uses drill, so a drilling army costs the square of
+  its size;
+- `cost = strength * base / 1000 * (value + 1000) / 1000` goes into one of the sums.
+
+The regiments of a country have a handful of types and categories, so nearly all of it is the same computation again.
+
+**What the module does.** Its hook of `0x34AF20` does the same walk with the same arithmetic
+(`land_maintenance_core.hpp`). It asks the game's `0x3C6970` once per (type, category, mercenary) and the game's
+`0xAE7230` + `0xAE7600` once per (category, tag), and reads a company's and a leader's value for id `0x3A` from their
+lists once per unit. Adding a list to a list (`0x8EA420`) adds the values id by id, so the value the game reads is the
+sum of the parts' values. It leaves a call to the game when id `0x3A` has a value object in the definitions table
+(it gets the whole list), or when a drill modifier (`+0xF20`, `+0xF30` of the static modifiers) has a value for
+id `0x3A`; otherwise drill cannot change the value.
+
+**No key to miss.** Nothing is kept between calls: the answers live on the stack of one call, in which the game's
+functions only read. Within a call the two questions the module asks once depend on:
+
+| Question | Reads | Why one answer per key is enough |
+| --- | --- | --- |
+| `0x3C6970(country, type, category, mercenary, null)` | its arguments and the country's state (build cost, technology, modifiers, the special units of the tag at country `+0x20`) | the arguments are the key; the country is the call's |
+| the value of `0xAE7600(category, tag, list)` | its arguments, the static modifiers, the special units of the tag's country | the arguments are the key; category 0 adds nothing |
+| the company's value | the definition (`+0x28`) and its list at `+0x88` | read per unit (`+0x48` of the regiment's `+0x40`) |
+| the leader's value | `0x866900(leader)`: the DLC flags, the thread's override byte, the personality at `+0x68` | the game's function, per unit (`+0xD8`) |
+
+Per regiment the module reads the strength (`+0x28`), the type's id (`+0x20`, then `+0x10`), the unit (`+0x40`),
+the tag (`+0x50`) and the category (`+0x64`), as `0x34AC60` does, and calls `0xADCB50` where `0x34AC60` does
+(a drilling army). Both functions are pinned whole, so a build that reads anything else does not load the module. The AI's
+threads may call it: it writes only its counters.
+
+**How it is checked.** `land_maintenance_check` runs the game's function at every call too, in turns before and after
+the module's, compares the five sums and times both (`land_maintenance.tsv`: calls, checks, differences and the time
+of each side); the game's sums stay. `"on"` does that for every 256th call and, after a difference, leaves every call to
+the game. The unit test compares the walk with the game's written out, its modifier lists built with the game's
+merge, on 3,000 random countries (all five sums, dense and repeated entries, armies of regiments that name another
+unit, more types than the module remembers).
+
+**Where a gain is expected.** The first day of each month on every set, growing with the number of regiments: late
+saves, mods with large armies, drilling armies most.
+
+**Card (targets chosen before the runs).**
+
+| Profile | Saves | Target | Guard | n |
+| --- | --- | --- | --- | --- |
+| `default` | base game Russia 1719, Anbennar, Ante Bellum | the module's time against the game's for the same calls (the check's `module_us` / `game_us`); the tick of each month's first day in `tick_profile_days.tsv`, normal days apart | the whole tick not slower (at most 2 %) | 4 interleaved runs per arm per save |
+| `mt3` | Meiou and Taxes 3.0 | the same | the same | 4 per arm |
+
+The lab's in-process switch (`lab_ab.cpp`) can turn it off and on: it keeps nothing, so there is nothing to forget.
 
 ### core_expiry (simulation, prototype)
 
@@ -2178,7 +2251,9 @@ the queued task sums, loops checked, differences.
 
 Off by default; on in the Default profile since the lab's series of 5 December 2026: the work outside the AI and
 the whole tick faster on the base game's 1470 save and Ante Bellum 1597, after a faster year on Anbennar 1444
-([measurements](measurements.md)). Not in `mt3`: its check passed on Meiou and Taxes 1360, but no series ran there.
+([measurements](measurements.md)). On in the M&T 3.0
+profile since 11 December 2026: its check passed on Meiou and Taxes 1360 and 1570, and with the module switched off
+and on every 5 days inside 8 games of 181 days from 1570 the tick's work was faster (−1.4 %, at most −0.85 %).
 
 The template's start `0x1798A0` allocates the work data and,
 for each of the machine's threads − 1 tasks, a few heap objects, a lock of the
@@ -2518,9 +2593,9 @@ and only Meiou and Taxes 3.0 has it. Counting the `add_province_modifier` statem
 statement run, Meiou and Taxes 3.0 has five bodies with 99 each (census, start-up, init). The base game, Anbennar
 and Europa Expanded have at most 5 per body.
 
-### main_affinity (simulation, prototype)
+### main_affinity (simulation)
 
-Off by default. At the start of its main loop (`0x14C2D00`) the game pins
+Off by default; on in the Default and `mt3` profiles since 11 December 2026. At the start of its main loop (`0x14C2D00`) the game pins
 its main thread with eu4.exe's only call of `SetThreadAffinityMask`
 (`0x14C2DB4`): with `n ≥ 2` CPUs in the process mask, the
 `(n / 2 + 1)`-th of them counted from CPU 0 (a 32-bit shift, so CPU 31 and
@@ -2568,21 +2643,21 @@ with low-power cores, a symmetric 8-core CPU, stacked-cache parts (also one
 whose small-cache die reports the higher class), equal and unknown caches and
 incomplete information, and prints this machine's choices.
 
-Measured once, exploratory: on an i9-13900KF (8 + 16 cores) with the game on
-the whole mask (0xFFFFFFFF) and no affinity tool, the base game's Russia save
-of 17 March 1719 over 60 days, 4 interleaved runs per arm: the main thread on
-CPU 16 (off) or CPU 8 (on), and the main thread's work over the 41 common days
-at a median of 20930 ms (off) and 12040 ms (on). The planned verdict was
-inconclusive: without a tie-break the runs on the whole mask do not play the
-same days (the draw count differs within the off arm too), so the figures come
-from all runs, not from runs proven equal. The gain is this topology's: where
-the game's pin already lands on a performance core the module keeps the
-game's call and the gain is 0.
+On an i9-13900KF (8 + 16 cores) with the game on every CPU (0xFFFFFFFF, as a
+player without an affinity tool has it), the main thread runs on CPU 16 without
+the module and on CPU 8 with it. Over 60 days with a fixed seed, 4 interleaved
+games per arm on each save, every game of a save ended on the same random-draw
+count and the tick's work was at least 42.5 % less on the base game (1719),
+39.4 % on Ante Bellum (1710) and 42.5 % on Anbennar (1700); on Meiou and Taxes
+3.0 (1570), whose games differ a little in their draws even within one arm, it
+was at least 36.7 % less ([measurements](measurements.md)). A fixed seed runs
+the AI on the main thread too. Without it, with the AI on the worker threads as
+a player has it, the base game's median was 9.4 % less over 4 games per arm,
+which play different days; that shows the module is not slower there, not that
+it is faster. Where the game's pin already lands on a performance core the
+module keeps the game's call and the gain is 0.
 
-Off in every profile. Missing before it can join one: a confirming series with
-a tie-break on the whole mask; Default's three sets (the base game, Anbennar,
-Ante Bellum) on such a mask; the fixed-seed pair of CONTRIBUTING.md
-(condition 1); and a stacked-cache part, which the lab does not have.
+A stacked-cache part is not measured; the lab has none.
 
 ### unit_name_index (simulation, prototype)
 
@@ -3091,7 +3166,9 @@ copies at the file's position, below the capacity into the arena buffer and abov
 writes. The pairs' copies are freed at the end.
 
 The module hooks `0xD7C500`. For a text writer (`+0x18` clear) whose file (`+0x10`) has the memory file's
-vtable, is not of type 2 (a string stream) and has its blob (without one a write past the buffer is dropped),
+vtable, is not of type 2 (a string stream) and has its blob (without one a write past the buffer is dropped; a run
+of `save_parallel` has none and is taken all the same, since that module then writes the item again in a larger
+buffer),
 once the lexer and both static tokens are set up (their thread-safe guards neither 0 nor -1), it reads the pieces
 on every call, collects 24-byte entries (an eight-byte big-endian prefix of the name, the game's name pointer, its
 `strlen`, the value), sorts them with the game's order (prefix, then `memcmp` past it, then length, then value;
@@ -3121,9 +3198,11 @@ pending one, waits for one in progress), the first call outside the list (the fi
 waits for the workers, and a worker starts a block only within 100 ms of the main thread's last take. A session
 ends at the next save and after 60 s. A call with other pieces, a failure in a worker and every country block are
 built on the main thread as before; `"verify"` and the sampled check compare taken blocks with the game's bytes as
-for the others. `variable_write.tsv` adds threads, sessions, listed blocks, blocks taken ready or after a wait (and
-the wait), blocks built on the main thread, blocks outside the list, calls with other pieces, cancelled blocks and
-the time to list the provinces. `test_variable_write` runs the session against random orders, skips, failures, thread
+for the others. In a run of `save_parallel` no session is used: its own threads build the blocks they write.
+`variable_write.tsv` adds threads, sessions, listed blocks, blocks taken ready or after a wait (and
+the wait), blocks built on the main thread, blocks outside the list, calls with other pieces, cancelled blocks,
+the time to list the provinces and the blocks written into `save_parallel`'s runs (`run_blocks`; `module_ms` is
+then the sum over its threads). `test_variable_write` runs the session against random orders, skips, failures, thread
 counts and windows, and checks that no worker builds a block after the drain.
 
 Offline: `test_variable_write` compares the formatter with the game's `snprintf` way over every value in
@@ -3258,7 +3337,7 @@ the noise.
 
 ### save_inflate (loading, prototype)
 
-Off by default. `0x153BCE0` extracts one member of a save's ZIP archive into a file object. It finds the entry by
+Off by default, on in the Default and M&T 3.0 profiles. `0x153BCE0` extracts one member of a save's ZIP archive into a file object. It finds the entry by
 name (the archive's entries at `+0x10`, their count at `+0x32`, each name pointer at `+0x30`; the search ends at an
 entry without a name). It seeks the archive's stream (`+0`) to the member's local header (the entry's `+0x2A`)
 through slot `+0x60` and reads 30 bytes through slot `+0x20`, requiring the signature `0x04034B50`. It reads the
@@ -3304,9 +3383,17 @@ In the game (the lab, 4 December 2026, Steam 1.37.5, the base game's 1719 compre
 the module's path. Over 8 interleaved games per arm, the load's median went from 2.654 s off to 2.529 s on (a
 series verdict of faster, the slowdown at most −1.97 %), and the autosave was not slower.
 
+On 11 December 2026 it was judged where it runs, at the load (the days of a game never call it, so a day's time says
+nothing about it). Meiou and Taxes 3.0, 1512 save (288 MB from 82.5 MB): `"verify"` in four games, 0 differences;
+the game's function about 900 ms, the module's read, decode and write about 350 ms; over eight games an arm the time to
+the loaded game faster (at most −0.03 %), the peak memory not higher (at most +0.11 %). The same on Anbennar's 1444
+save (at most −0.14 % and +0.26 %). On Ante Bellum's 1444 save, whose member is the smallest of the three (the game's
+function about 96 ms of a 19.5 s start), the time to the loaded game was not slower (at most +1.83 %, sixteen games an
+arm after one top-up) and the peak memory not higher (at most +0.12 %).
+
 ### save_wake (saving and loading)
 
-Off by default, on in the M&T 3.0 profile; Default does not take it (below).
+Off by default, on in the Default and M&T 3.0 profiles.
 
 **What it solves.** The game runs a save (`0x5CDE60`), the load task (`0x5CDC60`), the cached-data rebuild
 (`0x776B90`) and the random new world generation (`0xD84490`) on the main thread and starts a helper thread (a tbb
@@ -3348,10 +3435,14 @@ A private profile per set with `autosave="MONTHLY"`, `compress_autosave=no`, the
 observer, arm B the PR's build without the module, arm X the same build with it. The expected size of the gain
 (about 25 ms of a 0.5 to 2 s stop) is about 1 to 5 %; every set should resolve it.
 
-Default does not take it: the stop was faster on all three of its saves, and the tick passed on the base game and
-Ante Bellum, but on Anbennar the whole tick stayed inconclusive (n=11/10: −0.24..+2.83 %; a third series alone,
-n=5/4: −3.32..+2.29 %; a fourth of 9–10 December 2026 with its top-up, n=17/17: −2.88..+2.17 %). M&T 3.0 passed
-all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick −1.80..+1.35 %).
+M&T 3.0 passed all three conditions (n=8 per arm: stop −4.56..−1.15 %, tick −1.80..+1.35 %). Default took it on
+11 December 2026. Until then it was left out for Anbennar's days: the stop was faster on all three of its saves, but
+the whole tick there stayed inconclusive (n=11/10: −0.24..+2.83 %; a third series alone, n=5/4: −3.32..+2.29 %; a
+fourth with its top-up, n=17/17: −2.88..+2.17 %). No day's work calls what the module changes, so the bar of the
+last series, set before it ran, was the stop and the autosave's write; the days only had to be not shown slower.
+Default by now has `save_parallel` and `save_checksum`, which makes the rest of the stop shorter. With 6 games per
+arm the stop was faster on the base game 1719 (−15.80..−5.63 %), Anbennar 1700 (−10.69..−1.89 %) and Ante Bellum
+1710 (at most −4.18 %) ([measurements](measurements.md#saving-and-continue)).
 
 ### transfer_read (loading in multiplayer, prototype)
 
@@ -3385,14 +3476,17 @@ the same messages. The test (`test_transfer_read`) runs the game's step and the 
 eu4.exe's layout over random runs of pieces (the same text at every step, one buffer for the whole value), shows
 that a piece with a NUL is cut the same way with the check, and times both on values of 16 KB to 1 MB.
 
-Missing before a profile: a live join. First the joining client with `transfer_read_check` (expected: steps above
-0, with the caller each came from, no text cut at a NUL, every-step checking never switched on, and no
-out-of-sync after the join, under `-hardoos` for a public result); then the target, the join time from the first
-chunk to the ready state, with the module and without it, interleaved, on the same save and link.
+In the game (the lab, 11 December 2026): a GOG host under `-hardoos` held the base game's 1795 save (74 MB of text)
+in its lobby and Steam guests joined one after another, one with `transfer_read_check`, five with the module and four
+without. Each join with it took 21,301 steps, all from the received chunk message's read, and left out 1.15 GB of
+copies; the check read every step and found no text cut at a NUL. From joining to the loaded save took 49 s with it
+and 49.5 s without (read from a log in whole seconds; at most 0.0 % slower), and the last game, with the module,
+played three months in sync. On this save (about 108 KB of text a chunk) the copies cost about 0.1 s of a join; they
+grow with the square of the save's size, 229 ms for each 1 MB value in the test. Both profiles have it on.
 
 ### save_parallel (saving, prototype)
 
-Off by default; on in the Default profile, with `save_parallel_ahead` (below, "Profiles").
+Off by default; on in the Default and M&T 3.0 profiles, with `save_parallel_ahead` (below, "Profiles").
 
 **What it solves.** `0x74FF30` writes the gamestate's text. Two loops in it write the bulk of a save one item after
 another on the main thread: the provinces (`0x75163A`..`0x75172F`: for each province of the array at `+0x1CA8` of
@@ -3445,7 +3539,7 @@ writer (ironman and binary saves; text only for now), a file whose write slots a
 without its overflow vector (the save's file always has one; the runs' appends go there) or with its bad flag set, fewer than two threads, and anything above not made
 yet. Each refusal is logged once with its reason; the loop then runs as the game's.
 
-**Beside the rest of the save** (`save_parallel_ahead`, off by default, on in the Default profile). After the two loops the game writes
+**Beside the rest of the save** (`save_parallel_ahead`, off by default, on in both profiles). After the two loops the game writes
 about thirty more sections (wars, diplomacy, statistics, ...) on the main thread, 0x7517BC to 0x751BD3. With the value on,
 the pool gets both loops at the provinces' start, and the module points the game's writer at a memory file of its
 own, so the main thread writes those sections at the same time. A mid hook at `0x751BD3`, after the last section,
@@ -3466,11 +3560,11 @@ times, and the compared and different bytes. The unit test checks that the runs 
 order for any count and thread count, the buffer sizes, that the pool runs every task once with its per-thread
 preparation, and that runs written with growth on overflow and appended in order give the serial bytes.
 
-**Profiles.** Default takes the module with `save_parallel_ahead`: the check found 0 differences on the base game,
-Anbennar and Ante Bellum, and on all three the autosave stop, the month turn and the file's write are faster and the
-days' ticks not slower ([measurements](measurements.md#saving-and-continue)). Not in `mt3` for now: its check and
-series on a late Meiou and Taxes save are still to run. There `variable_write` falls back to the game's function on a
-run's file, which is exact but loses its gain. The binary writer (ironman and binary saves) and multiplayer stay with
+**Profiles.** Default and `mt3` take the module with `save_parallel_ahead`: the check found 0 differences on the base game,
+Anbennar, Ante Bellum and Meiou and Taxes 3.0, and on all four the autosave stop, the month turn and the file's write are faster and the
+days' ticks not slower ([measurements](measurements.md#saving-and-continue)). A run's script
+variables are written by `variable_write` there too; it left them to the game's function until it took a run's file,
+which has no overflow vector. The binary writer (ironman and binary saves) and multiplayer stay with
 the game's loops in every profile.
 
 **Card (targets chosen before the runs).**
@@ -3478,7 +3572,7 @@ the game's loops in every profile.
 | Profile | Saves | Target (condition 2) | Condition 3 | n |
 | --- | --- | --- | --- | --- |
 | Default | base game Russia 1719, Anbennar 1700, Ante Bellum 1710 | the stop of each monthly autosave (as in `save_wake`'s card), lower; by 220–280 ms on the base game | the days' ticks, the month turn and the autosave write, at most 2 % worse | 8 interleaved runs per arm, with top-ups: 26, 12, 12 |
-| `mt3` (not run yet) | late Meiou and Taxes 3.0, 1570 | not slower | the same | 8 |
+| `mt3` | late Meiou and Taxes 3.0, 1570 | not slower | the same | 8, with one top-up: 32 |
 
 **Stored zip blocks, not done.** Writing a compressed save's zip entries stored would skip the deflate, but only with
 `compress_autosave = yes`, it would change the file's bytes, and it would leave a file about seven times larger

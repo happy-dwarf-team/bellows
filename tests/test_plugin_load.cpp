@@ -212,6 +212,7 @@ const std::pair<const char*, AnvilSetting> kChecks[] = {
     {"unit_name_index", CFG_UNIT_NAME_INDEX_CHECK},
     {"rebel_pick_memo", CFG_REBEL_PICK_MEMO_CHECK},
     {"separatism_end", CFG_SEPARATISM_END_CHECK},
+    {"land_maintenance", CFG_LAND_MAINTENANCE_CHECK},
     {"core_expiry", CFG_CORE_EXPIRY_CHECK},
     {"trade_access", CFG_TRADE_ACCESS_CHECK},
 };
