@@ -394,14 +394,6 @@ affects_gameplay = false
 default = false
 
 [[modules]]
-id = "same_federation"
-name = "Federation test"
-description = "Prototype: tests whether two countries share a federation without copying shared pointers. Same answers."
-group = "Simulation"
-affects_gameplay = false
-default = false
-
-[[modules]]
 id = "cannon_merge"
 name = "Fleet cannon count"
 description = "Counts each fleet's cannons for the monthly ranking from the 8 modifiers it reads, not all. Same answers."
