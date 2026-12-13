@@ -3089,8 +3089,21 @@ four saves, in 255,387,758 checks on the base game's Russia save of 1719, 6,608,
 Bellum and 8,239,096 on Meiou and Taxes 3.0. On the Russia save, on top of `threat_table`, the whole tick is not
 slower (13 runs per arm: 1.6 % slower to 8.2 % faster) and a gain on ordinary days is not shown.
 
-Off in every profile. Missing: the whole tick on Anbennar, Ante Bellum and Meiou and Taxes 3.0, and on every save
-without `threat_table`, which was on in both arms and is itself off in both profiles.
+Then a lab build timed the module's part against the game's, in `"verify"` on the Russia save, 184 days, 4 games: a
+coin per call picked which side ran first, and only that side was timed with the processor's clock (the game's
+function on the calls the module would answer, against the module's look, its table and its answer). The module
+took 0.737 of the game's time (0.678..0.802), a saving of about 0.3 % of the AI threads' time. The whole tick, with
+each profile's own modules (`threat_table` off) against the same plus the module, separate processes, threaded AI
+without `-seed`, interleaved with a shared control (12-13 December 2026):
+
+| Save | Runs off / on | Days per second | Slower, 90 % interval | Verdict at 2 % |
+| --- | ---: | ---: | ---: | --- |
+| Ante Bellum, 1444-1447 | 16 / 16 | 16.149 / 16.323 | -7.26 to +1.19 % | not slower |
+| Anbennar, 1444-1446 | 14 / 14 | 8.727 / 8.713 | -1.22 to +2.04 % | inconclusive |
+| Meiou and Taxes 3.0, 1360-1362, `mt3`'s modules | 14 / 14 | 7.185 / 7.328 | -3.50 to -0.39 % | faster |
+
+On in the M&T 3.0 profile since 13 December 2026. Default leaves it off: on Anbennar its interval reached 2.04 %
+slower, so a tick at most 2 % slower was not shown there.
 
 ### province_view_leak (interface)
 
