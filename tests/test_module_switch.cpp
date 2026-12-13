@@ -136,7 +136,8 @@ int main() {
                                         "trade_power_skip", "ets_lookup", "month_loops", "is_number", "trade_access", "core_expiry",
                                         "separatism_end",
                                         "land_maintenance",
-                                        "country_flag_scan", "never_throttle", "transfer_read", "save_inflate"};
+                                        "country_flag_scan", "never_throttle", "transfer_read", "save_inflate",
+                                        "threat_table"};
     const std::set<std::string> baseValues = {"border_distance_pairs", "border_distance_scan", "modifier_merge_dense"};
     const auto with = [&](std::set<std::string> extra) {
         extra.insert(base.begin(), base.end());
@@ -170,6 +171,9 @@ int main() {
     mt3Values.insert("variable_write_threads");
     // ... and keeps mimalloc for the whole session (series on M&T 1512; on the base game it made the year slower).
     mt3Values.insert("mimalloc_scope");
+    // ... and walks the fort test's route in place (army_route_walk: its paired timer on the base game, its check
+    // on three saves, the tick on M&T 1360; on Ante Bellum the tick was not shown at most 2 % slower).
+    mt3Values.insert("army_route_walk");
     assert(profiles["mt3"]["values"]["mimalloc_scope"].value<std::string>() == "session");
     assert(!profiles["default"]["values"].as_table()->contains("mimalloc_scope"));
     // M&T 3.0 (its descriptor's version "v3.0"; 4.x would be another mod): its script variables and flags, its
