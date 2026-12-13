@@ -549,64 +549,6 @@ this module, year 1720 at speed 5 through Tongs; lab `docs/bellows-frame-pacing.
   This series is from 0.12–0.14, when the module was off by default for that
   median cost; it is on by default since 0.15 (see above).
 
-#### The outer cadence (`frame_pacing_outer_fps`, since 3.0, off by default)
-
-At speed 5 one outer frame (`0x14C25A0` with `outer` = 1, from `0x8137C0`)
-runs one game day: the day is posted by `0x757AD0` inside the frame, and the
-frame then refreshes the HUD and draws. With `frame_pacing_outer_fps` above 0,
-an outer frame skips the screen and the HUD while nobody uses the game: the
-render (`0x8183B0`), the alerts (`0xDF5860`), the top bar (`0x1435530`), the
-outliner (`0x128CD30`) and the membership buttons (`0x80C9F0`) return at once.
-The day itself, the commands and the frames inside the tick run as before; the
-simulation reads none of the skipped calls (the change is checked with the
-repeatability pair and `verify`, see the PR).
-
-A frame is decided at its start and draws when any of these holds: the game is
-in multiplayer, not at speed 5, or ran no day in the last frame (paused, a
-menu, a load); the game window is not the foreground window; input waits in
-the Windows or SDL queue, or the session saw input (`GetLastInputInfo`) less
-than 400 ms ago; the token bucket owes a frame. The bucket earns
-`frame_pacing_outer_fps` tokens a second, holds at most two, and every drawn
-frame takes one, so the screen is drawn at most that often on average, with no
-run of skipped frames longer than the cadence needs (at 15 FPS on 50 ms days:
-three frames of four). Frames slower than the cadence all draw.
-
-An autosave also draws: when the render of a frame decided as a skip finds the
-game's autosave request or its AUTOSAVING text flag set (the in-game screen
-object's two bytes that `0x826B00` writes, read from its code per build), that
-frame draws after all, so the player sees the text as without the cadence. The
-HUD refreshes of that frame that ran before the render stay skipped. Counted as
-`outer_draw_autosave`, also in `frame_pacing_check`.
-
-`frame_pacing_check` (Diagnostics) decides the same way but draws every frame,
-and counts what it would skip. `frame_pacing.tsv` gets `outer_fps`,
-`outer_mode` and a counter per reason (`outer_frames`, `outer_would_skip`,
-`outer_skipped`, `outer_draw_bucket`, `outer_draw_input`, …) and per skipped
-call (`render_skipped`, `alerts_skipped`, `topbar_skipped`,
-`outliner_skipped`, `membership_skipped`).
-
-#### The HUD throttle (`frame_pacing_hud_ms`, since 3.0, off by default)
-
-The same four HUD refreshes run in every frame, also in frames that bring no
-new game day: paused, between the days of speeds 1–4, and the frames drawn
-from inside the daily tick. Paused, they are about 7 ms of an 18 ms frame in
-the lab (the alerts alone 4.8 ms, the top bar 1.3 ms, the outliner 0.8 ms).
-With `frame_pacing_hud_ms` above 0, each of them runs at most every
-`frame_pacing_hud_ms` and at once when a game day ran since its last call, when
-input waits or the session saw input less than 400 ms ago (the outer cadence's
-probe), or in multiplayer; otherwise it returns at once. Its content changes
-with a day, the player's input or a command, so anything that arrives without
-input (a console command, a change of the played country) shows at most
-`frame_pacing_hud_ms` late. At speed 5 every outer frame has a new day, so the
-throttle changes nothing there; the outer cadence decides first, and a frame it
-skips is not counted again.
-
-`frame_pacing_check` decides the same way (100 ms when no interval is set) and
-counts without skipping. `frame_pacing.tsv` gets `hud_ms`, `hud_mode`,
-`hud_checks`, `hud_would_skip`, `hud_skipped`, a counter per reason to refresh
-(`hud_call_first`, `hud_call_new_day`, `hud_call_input`, `hud_call_multiplayer`,
-`hud_call_interval`) and per refresh skipped (`hud_alerts_skipped`, …).
-
 ### pops_pacing (simulation)
 
 The main loop calls `POPS_RunCallbacks` (`pops_api.dll`, Paradox's online services) twice a frame:
@@ -4168,7 +4110,7 @@ needs Anvil 1.0 (`api = 2`, `anvil = ">=1.0.0"`, `affects_gameplay = false`).
 - **Settings.** `plugin/settings.toml`: every setting names its module (`module`):
   `mimalloc_scope` (until the main menu or the whole session), `ram_prefetch_budget_mb`
   (int, 64–8192), `frame_pacing_interval_ms`, `frame_pacing_input`,
-  `frame_pacing_outer_fps` (int, 0–60, 0 off), `frame_pacing_hud_ms` (int, 0–1000, 0 off), `save_compress_threads`
+  `save_compress_threads`
   (bool, `save_compress_parallel` of 1.x, retired) and the Diagnostics settings. All are `restart = true` except
   `frame_pacing_interval_ms` and `frame_pacing_input`, which change while the game runs (see
   frame_pacing). Overrides are `ANVIL_BELLOWS_<NAME>`.

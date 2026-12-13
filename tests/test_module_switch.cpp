@@ -237,7 +237,7 @@ int main() {
                                           "save_parallel", "threat_table", "modifier_add_calc_once",
                                           "army_power_memo", "trade_access", "core_expiry", "land_maintenance",
                                           "separatism_end"};
-    assert(checks.size() == 20 + since2.size());  // 20: frame_pacing_check (the outer cadence) since 3.0
+    assert(checks.size() == 19 + since2.size());
     for (const std::string& id : since2) assert(checks.contains(id) && declared.at(id) == false);
 
     // Each module but Diagnostics and the modules new since 2.0 was a mode setting of 1.x (verifypath_session
