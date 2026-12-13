@@ -51,7 +51,7 @@ code only.
 | `relation_month` | Simulation, prototype, off by default: its own copies of the two relation loops of the monthly country update, which leave out the calls that write nothing (§6a) | see §6a |
 | `month_loops` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
-| `modifier_reset_in_place` | Simulation, prototype, off by default: resets a country's modifier object in place, keeping its heap blocks, instead of freeing it and building it again (§6a) | see §6a |
+| `modifier_reset_in_place` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: resets a country's modifier object in place, keeping its heap blocks, instead of freeing it and building it again (§6a) | see §6a |
 | `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
 | `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
@@ -1502,9 +1502,14 @@ the modifiers the country's subjects give it, and the destructor frees the list 
 `0x93AE10` and deletes them first, so leaving that call out would bring the leak back for a player with both
 plugins; the counter file's `with_subjects` counts those resets (7 to 8 % of them on Meiou and Taxes 3.0).
 
-**Profiles.** Off in Default and, since 10 December 2026, in `mt3`. It was on in `mt3` after the series of 6 December
-2026, which measured the module resetting every object in place. The series repeated with the resets above left to the
-game did not show that the tick's work is not slower ([measurements](measurements.md)).
+**Profiles.** On in Default and `mt3` since 13 December 2026. It was on in `mt3` after the series of 6 December 2026,
+and off from 10 December, when the series repeated with the resets above left to the game did not show that the
+tick's work is not slower; on Anbennar the separate processes (about ±2 %) never resolved it either. The in-process
+switch, which compares the module's days with the game's inside one game, resolves it on every save: the whole
+recalculation `0x327DC0` faster on the base game 1719 (−22.7..−17.6 %), Anbennar 1700 (−10.2..−6.4 %), Ante Bellum
+1710 (−19.2..−18.1 %) and M&T 1570 (−12.8..−11.6 %), 0 differences in the check, and the tick's work not slower on
+the same four (8 games each, at most +0.14 / +0.09 / +0.19 / +0.64 %) and on the base game in separate processes
+(24 games per arm, at most +0.42 %) ([measurements](measurements.md#simulation)).
 
 `modifier_reset_once` redirects three of the same calls; its `[[modules]]` entry comes first in `plugin.toml`, and
 Anvil chains the redirects of one call in that order (the earliest outermost), so its redirects are the outer ones:
@@ -2269,6 +2274,13 @@ compares the vector it left with the module's list. `"on"` does that for all pro
 back to the game's code for good after a mismatch. `fleet_reach.tsv` gets the counters every 5 s and at exit.
 `fleet_reach_core.hpp` and its test hold the list, which the test checks against the game's loop written out step by
 step.
+
+**Profiles.** On in Default and `mt3` since 13 December 2026. The target, `0x780770` over a day's provinces, was
+faster on the base game 1719 (−29.4..−27.6 %), Anbennar 1700 (−32.6..−31.6 %), Ante Bellum 1710 (−28.4..−27.1 %) and
+M&T 1570 (−30.1..−29.4 %), with 0 mismatches; it is 0.2 to 0.9 % of a tick, so the tick shows no gain. The tick's
+work was not slower by the in-process switch on the same four (8 games each, at most +0.07 / +0.76 / +0.98 /
++0.41 %) and on the base game in separate processes (24 games per arm, at most +0.40 %)
+([measurements](measurements.md#simulation)).
 
 ### parfor_tasks (simulation, prototype)
 
