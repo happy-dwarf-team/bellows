@@ -3005,17 +3005,18 @@ and a difference is put in one class: the memo (the stored answer's reads differ
 read named), the copy (a fresh copy differs, first differing entry and field named), the walk (the live walk differs
 from the game's) or other. `threat_table_diffs.tsv` has the counts per class and the first 400 differences.
 
-**Results** (9-10 December 2026, [measurements](measurements.md#module-by-module)). `"verify"`: 0 differences on all four
+**Results** (9-11 December 2026, [measurements](measurements.md#module-by-module)). `"verify"`: 0 differences on all four
 saves: 11,807,917 queries on the base game's Russia save of 1719, 872,409 on Anbennar, 303,116 on Ante Bellum and
-1,093,150 on Meiou and Taxes 3.0. Whole tick with the module against without it, Default's modules in both arms,
+1,093,150 on Meiou and Taxes 3.0 (1,120,854 with the `mt3` profile's modules). Whole tick with the module against without it, Default's modules in both arms,
 separate processes without `-seed`, change in days per second with its 90 % interval:
 
 | Save | Runs off / on | Change | Verdict at 2 % |
 | --- | ---: | ---: | --- |
 | Base game, Russia 1719 | 4 / 5 | +22.7 % (+19.7 to +28.5) | faster |
 | Anbennar 1444 | 11 / 12 | +1.0 % (-1.0 to +3.5) | not slower |
-| Ante Bellum 1444 | 13 / 13 | -1.5 % (-2.7 to +0.7) | inconclusive |
+| Ante Bellum 1444 (the mod before its update of 10 December 2026) | 13 / 13 | -1.5 % (-2.7 to +0.7) | inconclusive |
 | Meiou and Taxes 3.0, 1360 | 9 / 9 | -0.5 % (-1.7 to +3.2) | not slower |
+| The same with the `mt3` profile's modules | 9 / 8 | +0.5 % (-5.7 to +3.2) | inconclusive |
 
 The gain follows the number of queries: about 60,000 a day on the Russia save, 800 to 3,000 on the others.
 
@@ -3024,6 +3025,85 @@ settled what the table left open, each against its own profile's modules, separa
 `-seed`, interleaved with a shared control: Ante Bellum 1444 (its content of 10 December), 1444-1447, 16 / 16 games,
 16.149 against 16.367 days per second, the whole tick at most 1.39 % slower; Meiou and Taxes 3.0, 1360-1362
 with the `mt3` profile's own modules, 14 / 14 games, 7.185 against 7.345, at most 0.37 % faster (the interval below 0).
+
+### stage_units (simulation, prototype)
+
+**What it solves.** In the AI stage `0x77D8A0` the army code asks the same things about units over and over, on
+every worker thread. Two of them have one answer for the whole stage:
+
+- *How strong is a unit* (`0x177DF0`). The game keeps the answer per thread, so each worker works out the units it
+  meets again. Here the first thread that asks works it out and the others read it.
+- *Is anybody in this province* (`0xEDD00`, the hostile army there or on its way in; `0xED7F0`, the days until one
+  arrives; `0x10D600` and its fixed-point twin `0x971B60`, the units standing there). All four walk the province's
+  unit list (`+0x350`), the first two the neighbours' lists as well. Most provinces are empty.
+
+In stack samples of AI-heavy days of Russia 1719 the self and callee time of these was 4.9 to 6.1 % (`0x177DF0`),
+2 % (`0xEDD00`), 0 to 0.8 % (`0xED7F0`) and 1.2 to 2.5 % (`0x10D600`) of the AI's samples.
+
+**The look.** A hook on the stage opens it. The first hooked call in it reads every province's unit list once
+(`stage_units_core.hpp`, `Build`): each unit goes into a table by address, and for each land unit (vtable `+0x88`
+says no) the province it stands in is noted, and the first province of its path (`+0x100`, count `+0x110`) as one
+it is on its way into. A province keeps "none", "one" (which) or "several" for each. Until the look is ready, and
+outside the stage, every call is the game's.
+
+**The answers.**
+
+| Function | Answered when | Answer |
+| --- | --- | --- |
+| `0x177DF0` | the unit is in the table and its strength is known | the strength; the caller's last argument is raised to the unit's pips, as the game does |
+| `0xEDD00` | no land unit but the asker stands there or is on its way in | the tag is left as it is |
+| `0xED7F0` | no land unit but the asker is on its way in | 10000 |
+| `0x10D600`, `0x971B60` | no land unit but the asker stands there | nothing is written |
+
+Everything else goes to the game's function. The look's answers are conservative: "on its way in" counts a unit
+anywhere on the map, where the game only looks at the neighbours.
+
+**What each answer depends on** (every field the game's function reads up to the answer):
+
+| Function | Reads | Kept as |
+| --- | --- | --- |
+| `0x177DF0` | its thread's map (by the unit's address, for the stage); the unit, and through it its country | the unit's address, for the stage |
+| `0xEDD00` | the province's list and its neighbours'; per unit its kind (`+0x88`), whether it is the asker, its path's first province; the rest only for a unit that passes those | province, asker, stage |
+| `0xED7F0` | the neighbours' lists, the same per unit; the sought size (its answer is 10000 at either outcome of that test when no unit was met) | province, asker, stage |
+| `0x10D600`, `0x971B60` | before the list: the asker's path and dates, for a value only the list's units use; then per unit its kind and whether it is the asker | province, asker, stage |
+
+**Writers.** The answers hold for the stage only if nothing the stage runs moves or changes a unit. The reachability
+scan of the threat table's section (5,864 functions) found no reachable writer of a province's unit list
+(`+0x350..+0x360`), of a unit's path (`+0x100`, `+0x108`, `+0x110`) or of the byte `+0x203`; the writers it lists
+are constructors, interface classes and destructors of other classes. The strength is the game's own claim: its
+map keeps a value for the stage without checking it. The scan does not cover indirect calls outside the listed
+vtables, nor mods; `"verify"` does.
+
+**Not taken, after the same reading.** `0x368560` reads relations, not units, and is 0.1 % of the AI's samples.
+`0x1A2280` (an army's access) needs a key of its own: the army's hiring country, its cargo, the country's access and
+an optional cache of flags. `0x10E140` writes values from the neighbours whatever units they hold, so an empty
+province does not end it.
+
+**Checks.** `"verify"` runs the game's function for every answer and compares: for `0x10D600` and `0x971B60` all 18
+outputs before and after. `"on"` does so for every 1024th answer of a thread and goes back to the game's functions
+for good after a difference. `stage_units.tsv` every 5 s: stages, looks taken and their time, units, calls,
+answers and checks per function, differences; `stage_units_diffs.tsv` the first 200 differences.
+
+**Results** (10-11 December 2026, [measurements](measurements.md#module-by-module)). `"verify"`: 0 differences on all
+four saves, in 255,387,758 checks on the base game's Russia save of 1719, 6,608,273 on Anbennar, 2,270,848 on Ante
+Bellum and 8,239,096 on Meiou and Taxes 3.0. On the Russia save, on top of `threat_table`, the whole tick is not
+slower (13 runs per arm: 1.6 % slower to 8.2 % faster) and a gain on ordinary days is not shown.
+
+Then a lab build timed the module's part against the game's, in `"verify"` on the Russia save, 184 days, 4 games: a
+coin per call picked which side ran first, and only that side was timed with the processor's clock (the game's
+function on the calls the module would answer, against the module's look, its table and its answer). The module
+took 0.737 of the game's time (0.678..0.802), a saving of about 0.3 % of the AI threads' time. The whole tick, with
+each profile's own modules (`threat_table` off) against the same plus the module, separate processes, threaded AI
+without `-seed`, interleaved with a shared control (12-13 December 2026):
+
+| Save | Runs off / on | Days per second | Slower, 90 % interval | Verdict at 2 % |
+| --- | ---: | ---: | ---: | --- |
+| Ante Bellum, 1444-1447 | 16 / 16 | 16.149 / 16.323 | -7.26 to +1.19 % | not slower |
+| Anbennar, 1444-1446 | 14 / 14 | 8.727 / 8.713 | -1.22 to +2.04 % | inconclusive |
+| Meiou and Taxes 3.0, 1360-1362, `mt3`'s modules | 14 / 14 | 7.185 / 7.328 | -3.50 to -0.39 % | faster |
+
+On in the M&T 3.0 profile since 13 December 2026. Default leaves it off: on Anbennar its interval reached 2.04 %
+slower, so a tick at most 2 % slower was not shown there.
 
 ### province_view_leak (interface)
 
