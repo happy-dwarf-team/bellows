@@ -483,6 +483,20 @@ Anbennar's 30 are 8 and one top-up of 22, sized after the 8 were inconclusive (�
 same Anbennar series (n = 17 / 17): the stop 1,142.3 → 1,109.9 ms, faster by at least 1.32 %, but the whole tick
 inconclusive (−2.88..+2.17 %), so it stayed out of Default then.
 
+`save_checksum` in the `mt3` profile, 13 December 2026 (Bellows b7ceb77; Anvil 1.28.0; EU4 1.37.5 from Steam): the
+Meiou and Taxes 3.0 save of 1570 as the mod stood after its Workshop update of 11 December, 62 days as an observer at
+speed 5, a fixed `-seed` and the AI tie-break, two uncompressed monthly autosaves a game, one game per run,
+interleaved, 4 runs per arm in each of two lock holds; `mt3` without the module against `mt3` with it, both without
+`province_modifier_heap` (it turns itself off there). Registered before the runs: the stop faster, the autosave's
+write at most +2 %, and the days' work not wholly slower, since no day calls the module. On this save the random-draw
+count differs a little from game to game in both arms, with and without the module, so all 16 games are kept
+(`work-bench.py --keep-diverged`); with only the games on the base arm's count, 5 of 16 remain
+([design](design.md#save_checksum-saving-and-loading-prototype)):
+
+| Save | n off / on | Autosave stop, off | On | Verdict | Autosave's write | Days' work, off | On | Verdict |
+| --- | ---: | ---: | ---: | --- | --- | ---: | ---: | --- |
+| Meiou and Taxes 3.0, 1570 | 8 / 8 | 1,014.7 ms | **763.6 ms** | faster, by at least 20.64 % | 995.9 → 745.3 ms, at most −22.22 % | 6,445 ms | 6,470 ms | not wholly slower, −2.22..+1.32 % |
+
 `save_wake` in the Default profile, 11 December 2026 (Bellows fdb1c28, whose Default has `save_parallel` and
 `save_checksum`; without and with the module, 62 days, observer, speed 5, the same `-seed` and tie-break, two
 uncompressed monthly autosaves a game, one game per run, interleaved, `tick_profile` on in both arms, EU4 1.37.5 from

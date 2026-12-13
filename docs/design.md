@@ -3341,10 +3341,12 @@ not affected.
 
 ### save_checksum (saving and loading, prototype)
 
-Off by default; on in the Default profile: the lab's series of 9–10 December 2026 with the module alone show the
-autosave's stop of the game faster and the whole tick not slower on the base game, Anbennar and Ante Bellum
-([measurements](measurements.md#saving-and-continue)). Not in `mt3`: on Meiou and Taxes 3.0 (1512) the whole tick
-stayed inconclusive in both series (n = 12: −1.61..+4.53 %; n = 8: −5.03..+3.80 %).
+Off by default; on in the Default and M&T 3.0 profiles: the lab's series of 9–10 December 2026 with the module alone
+show the autosave's stop of the game faster and the whole tick not slower on the base game, Anbennar and Ante Bellum
+([measurements](measurements.md#saving-and-continue)). On Meiou and Taxes 3.0 (1512) the whole tick stayed
+inconclusive in the first two series (n = 12: −1.61..+4.53 %; n = 8: −5.03..+3.80 %); on its 1570 save, 13 December
+2026, the stop was faster by at least 20.6 % and the tick's work not shown slower (−2.22..+1.32 %, n = 8), so it is
+in `mt3` too.
 
 `0x171F3F0` (slot `+0x98` of the memory file's vtable) is the save's 32-bit checksum. With count
 `-1` it covers the inline length (`+0x48`) plus the vector's (`+0x38`, `end - begin` in 32 bits). It rewinds the
