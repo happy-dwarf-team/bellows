@@ -204,7 +204,7 @@ affects_gameplay = false
 [[modules]]
 id = "conquer_scan"
 name = "AI conquest list scan"
-description = "Prototype: builds the AI's conquest list from land provinces only. Same list."
+description = "Builds the AI's conquest list from land provinces only. Same list."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -212,7 +212,7 @@ default = false
 [[modules]]
 id = "diplo_scan"
 name = "Diplomacy change scan"
-description = "Prototype: skips a country's daily diplomacy change check when nothing in it changed. Same answers."
+description = "Skips a country's daily diplomacy change check when nothing in it changed. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -220,7 +220,7 @@ default = false
 [[modules]]
 id = "relation_month"
 name = "Monthly relation updates"
-description = "Prototype: skips the monthly relation updates that would change nothing. Same answers."
+description = "Skips the monthly relation updates that would change nothing. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -228,7 +228,7 @@ default = false
 [[modules]]
 id = "month_loops"
 name = "Monthly loops"
-description = "Prototype: skips three monthly loops when they would change nothing. Same answers."
+description = "Skips three monthly loops when they would change nothing. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -236,7 +236,7 @@ default = false
 [[modules]]
 id = "modifier_reset_once"
 name = "Single modifier reset"
-description = "Prototype: resets a country's modifier list once per recalculation instead of twice. Same answers."
+description = "Resets a country's modifier list once per recalculation instead of twice. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -244,7 +244,7 @@ default = false
 [[modules]]
 id = "modifier_reset_in_place"
 name = "Modifier reset in place"
-description = "Prototype: empties a country's modifier list in place instead of freeing and rebuilding it. Same answers."
+description = "Empties a country's modifier list in place instead of freeing and rebuilding it. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -252,7 +252,7 @@ default = false
 [[modules]]
 id = "govname_select"
 name = "Government name shortcut"
-description = "Prototype: skips the government names whose simple tests fail, testing each once. Same answers."
+description = "Skips the government names whose simple tests fail, testing each once. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -260,7 +260,7 @@ default = false
 [[modules]]
 id = "trigger_switch_cache"
 name = "Trigger switch cache"
-description = "Prototype: a trigger_switch parses its cases once, not on every run. Same answers."
+description = "A trigger_switch parses its cases once, not on every run. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -268,7 +268,7 @@ default = false
 [[modules]]
 id = "province_flag_index"
 name = "Province flag index"
-description = "Prototype: province walks led by a flag test visit only the provinces that may hold it. Same results."
+description = "Province walks led by a flag test visit only the provinces that may hold it. Same results."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -276,7 +276,7 @@ default = false
 [[modules]]
 id = "is_number"
 name = "Number test"
-description = "Prototype: tells whether an exported value is a number without building a regular expression. Same answers."
+description = "Tells whether an exported value is a number without building a regular expression. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -284,7 +284,7 @@ default = false
 [[modules]]
 id = "province_modifier_heap"
 name = "Province modifier memory"
-description = "Prototype: province modifier recalculations take their memory from the faster allocator. Same results."
+description = "Province modifier recalculations take their memory from the faster allocator. Same results."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -292,7 +292,7 @@ default = false
 [[modules]]
 id = "variable_read"
 name = "Script variable read"
-description = "Prototype: reads a script variable for a scope without the game's two heap allocations per read. Same values."
+description = "Reads a script variable for a scope without the game's two heap allocations per read. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -300,7 +300,7 @@ default = false
 [[modules]]
 id = "ets_lookup"
 name = "Per-thread slot lookup"
-description = "Prototype: finds a thread's slot without calling tbb.dll; reads country modifiers without it. Same values."
+description = "Finds a thread's slot without calling tbb.dll; reads country modifiers without it. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -308,7 +308,7 @@ default = false
 [[modules]]
 id = "country_flag_scan"
 name = "Country flag search"
-description = "Prototype: searches a country's flags 8 at a time once it has many (late games, big mods). Same answers."
+description = "Searches a country's flags 8 at a time once it has many (late games, big mods). Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -316,7 +316,7 @@ default = false
 [[modules]]
 id = "timed_modifier_skip"
 name = "Modifier expiry skip"
-description = "Prototype: skips a province's daily check for expired modifiers while none can have ended. Same result."
+description = "Skips a province's daily check for expired modifiers while none can have ended. Same result."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -324,7 +324,7 @@ default = false
 [[modules]]
 id = "fleet_reach"
 name = "Fleets in reach"
-description = "Prototype: builds each province's daily list of fleets in reach from one copy of the fleets. Same lists."
+description = "Builds each province's daily list of fleets in reach from one copy of the fleets. Same lists."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -332,7 +332,7 @@ default = false
 [[modules]]
 id = "parfor_pool"
 name = "Parallel loop pool"
-description = "Prototype: the daily tick's parallel loops run on Bellows' own thread pool, in bigger pieces. Same results."
+description = "The daily tick's parallel loops run on Bellows' own thread pool, in bigger pieces. Same results."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -340,7 +340,7 @@ default = false
 [[modules]]
 id = "favors_scan"
 name = "Favor update scan"
-description = "Prototype: the monthly favor update walks a list of the live countries taken once per month. Same values."
+description = "The monthly favor update walks a list of the live countries taken once per month. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -348,7 +348,7 @@ default = false
 [[modules]]
 id = "variable_op"
 name = "Variable effect store"
-description = "Prototype: the change, subtract, multiply and divide variable effects reuse the entry they found. Same values."
+description = "The change, subtract, multiply and divide variable effects reuse the entry they found. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -356,7 +356,7 @@ default = false
 [[modules]]
 id = "trade_power_skip"
 name = "Trade power reuse"
-description = "Prototype: keeps a province's daily trade power while nothing it is computed from changed. Same values."
+description = "Keeps a province's daily trade power while nothing it is computed from changed. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -372,7 +372,7 @@ default = false
 [[modules]]
 id = "army_power_memo"
 name = "Army strength sums"
-description = "Prototype: computes armies' daily strength in parallel before the country loop and reuses it. Same values."
+description = "Computes armies' daily strength in parallel before the country loop and reuses it. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -380,7 +380,7 @@ default = false
 [[modules]]
 id = "building_modifier_share"
 name = "Building modifier sharing"
-description = "Prototype: shares one copy of each building's modifier instead of copying it per recalculation. Same values."
+description = "Shares one copy of each building's modifier instead of copying it per recalculation. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -396,7 +396,7 @@ default = false
 [[modules]]
 id = "unit_name_index"
 name = "Unit name index"
-description = "Prototype: checks a new unit's name against a set of the country's unit names, not every unit. Same names."
+description = "Checks a new unit's name against a set of the country's unit names, not every unit. Same names."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -404,7 +404,7 @@ default = false
 [[modules]]
 id = "modifier_add_calc_once"
 name = "Single add recalculation"
-description = "Prototype: leaves out a province modifier recalculation that repeats the one just done. Same values."
+description = "Leaves out a province modifier recalculation that repeats the one just done. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -412,7 +412,7 @@ default = false
 [[modules]]
 id = "separatism_end"
 name = "Separatism end"
-description = "Prototype: the day a province's separatism ends is found without searching its owner's history. Same days."
+description = "The day a province's separatism ends is found without searching its owner's history. Same days."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -420,7 +420,7 @@ default = false
 [[modules]]
 id = "land_maintenance"
 name = "Army maintenance"
-description = "Prototype: computes a country's army maintenance once per regiment type, not per regiment. Same values."
+description = "Computes a country's army maintenance once per regiment type, not per regiment. Same values."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -428,7 +428,7 @@ default = false
 [[modules]]
 id = "core_expiry"
 name = "Core expiry"
-description = "Prototype: the monthly check of cores skips a province's history when the core stays anyway. Same cores."
+description = "The monthly check of cores skips a province's history when the core stays anyway. Same cores."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -436,7 +436,7 @@ default = false
 [[modules]]
 id = "trade_access"
 name = "Trade node access"
-description = "Prototype: a country's list of trade nodes is made with one look at its agreements. Same lists."
+description = "A country's list of trade nodes is made with one look at its agreements. Same lists."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -452,7 +452,7 @@ default = false
 [[modules]]
 id = "knowledge_index"
 name = "Knowledge refresh index"
-description = "Prototype: the daily knowledge refresh reads cores, claims and culture from indexes, not every province."
+description = "The daily knowledge refresh reads cores, claims and culture from indexes, not every province."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -460,7 +460,7 @@ default = false
 [[modules]]
 id = "threat_table"
 name = "Unit threat table"
-description = "Prototype: the AI's unit threat queries read a copy of the army positions taken once per day. Same answers."
+description = "The AI's unit threat queries read a copy of the army positions taken once per day. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -468,7 +468,7 @@ default = false
 [[modules]]
 id = "stage_units"
 name = "Army AI unit scans"
-description = "Prototype: the AI's army code keeps each unit's strength and skips provinces without armies. Same answers."
+description = "The AI's army code keeps each unit's strength and skips provinces without armies. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -483,7 +483,7 @@ affects_gameplay = false
 [[modules]]
 id = "variable_write"
 name = "Script variable save"
-description = "Prototype: writes a save's script variable blocks in one piece each. The file is the game's, byte for byte."
+description = "Writes a save's script variable blocks in one piece each. The file is the game's, byte for byte."
 group = "Saving"
 affects_gameplay = false
 default = false
@@ -498,7 +498,7 @@ affects_gameplay = false
 [[modules]]
 id = "save_checksum"
 name = "Save checksum"
-description = "Prototype: computes a save's checksum on several threads when saving and loading. Same value."
+description = "Computes a save's checksum on several threads when saving and loading. Same value."
 group = "Saving"
 affects_gameplay = false
 default = false
@@ -506,7 +506,7 @@ default = false
 [[modules]]
 id = "save_inflate"
 name = "Save decompression"
-description = "Prototype: unpacks a compressed save faster when it loads. Same contents, checked as the game does."
+description = "Unpacks a compressed save faster when it loads. Same contents, checked as the game does."
 group = "Saving"
 affects_gameplay = false
 default = false
@@ -522,7 +522,7 @@ default = false
 [[modules]]
 id = "transfer_read"
 name = "Transfer chunk read"
-description = "Prototype: a joining player reads each chunk of the received save without copying it over and over. Same data."
+description = "A joining player reads each chunk of the received save without copying it over and over. Same data."
 group = "Saving"
 affects_gameplay = false
 default = false
@@ -530,7 +530,7 @@ default = false
 [[modules]]
 id = "save_parallel"
 name = "Parallel save writing"
-description = "Prototype: writes a save's provinces and countries on several threads. Single player only. Same files."
+description = "Writes a save's provinces and countries on several threads. Single player only. Same files."
 group = "Saving"
 affects_gameplay = false
 default = false
