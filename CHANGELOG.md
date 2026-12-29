@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1](https://github.com/happy-dwarf-team/bellows/compare/v3.0.0...v3.0.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **plugin:** texts, licences and pins match what the plugin does ([#417](https://github.com/happy-dwarf-team/bellows/issues/417)) ([99b5ec1](https://github.com/happy-dwarf-team/bellows/commit/99b5ec1285d227a3972cbb048de844642c182d20))
+
 ## [3.0.0](https://github.com/happy-dwarf-team/bellows/compare/v2.2.0...v3.0.0) (2026-12-29)
 
 Bellows 3.0 is much faster at speed 5 than 2.2, and picks its settings for your mods by itself. It needs **Anvil 1.29 or newer**.
