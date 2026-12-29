@@ -21,7 +21,7 @@ entry. Types and their effect on the version:
 A release is proposed only when the changelog would get a visible entry;
 commits of hidden types alone never start one and ship with the next release.
 
-Scopes: the module name (`ram_prefetch`, `attr_cache`, `open_warmup`,
+Scopes: the module name (`ram_prefetch`, `open_warmup`,
 `exists_index`, `trigger_intern`, `metascript_subst`, `mimalloc_heap`,
 `verifypath_listing`, `zip_reader`, …), `settings`, `symbols`, `plugin`
 (manifest, packaging), `profiles`. A module that is off by default and changes
@@ -257,9 +257,6 @@ prints how many of them the module answers and the time per token.
 the game's own answers of `0xB5BD90` on the base game's trade graph and on
 generated acyclic graphs.
 
-`test_modifier_lookup` does the same with `BELLOWS_MODIFIER_VALUE_CORPUS`:
-the game's own answers of `0x8E6BD0` on generated modifier lists.
-
 `test_naval_bases` does the same with `BELLOWS_NAVAL_BASES_CORPUS`: the
 game's own results of the distance loop of `0x2E3E10` on generated province
 lists and pixels.
@@ -294,7 +291,7 @@ processes. Only `none` (switches nothing, for an A/A), `ets_lookup`, `trade_acce
 `land_maintenance`, `separatism_end`, `modifier_reset_once`, `relation_month` and
 `parfor_pool` (which forgets its measured costs at each switch) can be switched;
 any other name, a module that is off or runs its check, or `parfor_pool` with
-`parfor_tasks` or `parfor_probe` on, or `modifier_reset_once` with
+`parfor_probe` on, or `modifier_reset_once` with
 `modifier_reset_in_place` on, is refused with a warning. `lab_ab.tsv`
 lists the first day and every switch day (the arm from that day on, the time the
 change took); a switch day belongs to neither arm. What its results count for is

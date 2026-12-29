@@ -49,36 +49,6 @@ description = "React at once draws a frame for every input; waiting skips more f
 module = "frame_pacing"
 restart = false
 
-[setting.frame_pacing_outer_fps]
-type = "int"
-default = 0
-min = 0
-max = 60
-step = 1
-label = "Frames while you watch (FPS)"
-description = "At speed 5, while you do nothing, draws the screen at most this often for more days a second; 0: every day."
-module = "frame_pacing"
-restart = true
-
-[setting.frame_pacing_hud_ms]
-type = "int"
-default = 0
-min = 0
-max = 1000
-step = 10
-label = "HUD refresh without a new day (ms)"
-description = "Paused or between days, refreshes alerts, top bar and outliner at most this often unless you act; 0: always."
-module = "frame_pacing"
-restart = true
-
-[setting.modifier_value_scan]
-type = "bool"
-default = false
-label = "Prototype: modifier value scan"
-description = "Prototype: reads one value of a modifier list eight entries at a time. Same values."
-module = "modifier_merge"
-restart = true
-
 [setting.modifier_merge_dense]
 type = "bool"
 default = false
@@ -309,15 +279,6 @@ module = "diagnostics"
 advanced = true
 restart = true
 
-[setting.attr_cache_check]
-type = "bool"
-default = false
-label = "Check: Missing-file cache"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
 [setting.token_dict_cache_check]
 type = "bool"
 default = false
@@ -386,15 +347,6 @@ type = "bool"
 default = false
 label = "Check: Country range check"
 description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
-[setting.frame_pacing_check]
-type = "bool"
-default = false
-label = "Check: Frame pacing at speed 5"
-description = "Counts the frames and HUD refreshes the FPS and HUD settings would skip, but skips nothing."
 module = "diagnostics"
 advanced = true
 restart = true
@@ -498,15 +450,6 @@ module = "diagnostics"
 advanced = true
 restart = true
 
-[setting.reform_validate_check]
-type = "bool"
-default = false
-label = "Check: Single reform potential check"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
 [setting.govname_select_check]
 type = "bool"
 default = false
@@ -561,15 +504,6 @@ module = "diagnostics"
 advanced = true
 restart = true
 
-[setting.parfor_tasks_check]
-type = "bool"
-default = false
-label = "Check: Parallel loop tasks"
-description = "Counts every loop's item runs: each index exactly once. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
 [setting.parfor_pool_check]
 type = "bool"
 default = false
@@ -601,15 +535,6 @@ restart = true
 type = "bool"
 default = false
 label = "Check: Trade power reuse"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
-[setting.same_federation_check]
-type = "bool"
-default = false
-label = "Check: Federation test"
 description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true
@@ -664,24 +589,6 @@ restart = true
 type = "bool"
 default = false
 label = "Check: Single add recalculation"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
-[setting.variable_index_check]
-type = "bool"
-default = false
-label = "Check: Script variable index"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
-[setting.rebel_pick_memo_check]
-type = "bool"
-default = false
-label = "Check: Rebel type memo"
 description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true
@@ -895,11 +802,6 @@ off = ["off"]
 [retired.metascript_blocks]
 module = "metascript_blocks"
 off = ["off"]
-
-[retired.attr_cache]
-module = "attr_cache"
-off = ["off"]
-on = ["on", "verify"]
 
 [retired.token_dict_cache]
 module = "token_dict_cache"

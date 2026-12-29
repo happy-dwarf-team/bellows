@@ -49,7 +49,6 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"metascript_subst report", sb::ReportMetascriptSubst},
         {"metascript_blocks report", sb::ReportMetascriptBlocks},
         {"open_warmup report", sb::ReportOpenWarmup},
-        {"attr_cache report", sb::ReportAttrCache},
         {"ram_prefetch report", sb::ReportRamPrefetch},
         {"zip_profile report", sb::ReportZipProfile},
         {"token_dict_profile report", sb::ReportTokenDictProfile},
@@ -82,10 +81,8 @@ DWORD WINAPI FinishAfterReady(void*) {
         {"building_modifier_share report", sb::ReportBuildingModifierShare},
         {"unit_name_index report", sb::ReportUnitNameIndex},
         {"variable_op report", sb::ReportVariableOp},
-        {"same_federation report", sb::ReportSameFederation},
         {"cannon_merge report", sb::ReportCannonMerge},
         {"modifier_add_calc_once report", sb::ReportModifierAddCalcOnce},
-        {"rebel_pick_memo report", sb::ReportRebelPickMemo},
         {"army_power_memo report", sb::ReportArmyPowerMemo},
         {"benchmark report", sb::bench::Done},  // the profiles are saved and the reports made
     };
@@ -160,7 +157,6 @@ struct Bellows : anvil::Plugin {
             Feature("trigger_intern", sb::InstallTriggerIntern, &cfg::trigger_intern_check),
             Feature("metascript_subst", sb::InstallMetascriptSubst, &cfg::metascript_subst_check),
             Feature("metascript_blocks", sb::InstallMetascriptBlocks, &cfg::metascript_blocks_check),
-            Feature("attr_cache", sb::InstallAttrCache, &cfg::attr_cache_check),
             Profile("zip_profile", sb::InstallZipProfile, cfg::zip_profile),
             // token_dict_cache and token_dict_profile redirect the same call: both chain, the profile then counts
             // only the cache's misses.
@@ -200,7 +196,6 @@ struct Bellows : anvil::Plugin {
             // stay the outer ones (Anvil chains the redirects of one call in plugin.toml's order).
             Feature("modifier_reset_in_place", sb::InstallModifierResetInPlace, &cfg::modifier_reset_in_place_check),
             // prototype, off by default: mid hooks at 0x7B29F4 (in 0x7B2940) and 0x7A5B8E (in 0x7A5AE0).
-            Feature("reform_validate", sb::InstallReformValidate, &cfg::reform_validate_check),
             // prototype, off by default: mid hooks at 0x3165D0 and 0x316638 (in 0x316430).
             Feature("govname_select", sb::InstallGovnameSelect, &cfg::govname_select_check),
             // prototype, off by default: hooks the entries of 0x69EDF0 and 0x69EF60.
@@ -216,7 +211,6 @@ struct Bellows : anvil::Plugin {
             Feature("variable_read", sb::InstallVariableRead, &cfg::variable_read_check),
             // prototype, off by default: redirects eleven calls of 0x1FD1A0 (0xD7C330, 0xD7C3B0, 0xD7C450, 0xD7CE90
             // and seven variable effects) and hooks the entry of 0x417110; variable_read's own lookups go through it.
-            Feature("variable_index", sb::InstallVariableIndex, &cfg::variable_index_check),
             // prototype, off by default: redirects the calls of 0xD7C450 in 0x6636D0, 0x663C40, 0x6641B0 and
             // 0x664740.
             Feature("variable_op", sb::InstallVariableOp, &cfg::variable_op_check),
@@ -230,7 +224,6 @@ struct Bellows : anvil::Plugin {
             Feature("fleet_reach", sb::InstallFleetReach, &cfg::fleet_reach_check),
             // prototype, off by default: hooks the entries of 0x1798A0, 0x17A070 and 0x179E90, and a byte patch
             // in 0x179E90's padding.
-            Feature("parfor_tasks", sb::InstallParforTasks, &cfg::parfor_tasks_check),
             // prototype, off by default: hooks the entries of 0x1798A0 and 0x179E90; its own worker threads.
             Feature("parfor_pool", sb::InstallParforPool, &cfg::parfor_pool_check),
             // prototype, off by default: an innermost hook of 0x2F99E0 and a hook of its loop 0x77EE90.
@@ -238,8 +231,6 @@ struct Bellows : anvil::Plugin {
             // prototype, off by default: an innermost hook of 0xA21650, hooks of 0x9F9500, 0x327DC0, 0xA2B850
             // and 0x329230.
             Feature("trade_power_skip", sb::InstallTradePowerSkip, &cfg::trade_power_skip_check),
-            // prototype, off by default: an innermost hook of 0x373DC0.
-            Feature("same_federation", sb::InstallSameFederation, &cfg::same_federation_check),
             // off by default: the call of 0x8EA420 at 0xD54700 redirected.
             Feature("cannon_merge", sb::InstallCannonMerge, &cfg::cannon_merge_check),
             // prototype, off by default: hooks of 0x93C790 and 0x75B0D0, a mid-hook at 0x75B1F3.
@@ -254,7 +245,6 @@ struct Bellows : anvil::Plugin {
             // 0x60C5CD.
             Feature("modifier_add_calc_once", sb::InstallModifierAddCalcOnce, &cfg::modifier_add_calc_once_check),
             // prototype, off by default: a redirect of the call at 0xA257F0, hooks of six loop effects.
-            Feature("rebel_pick_memo", sb::InstallRebelPickMemo, &cfg::rebel_pick_memo_check),
             // prototype, off by default: 0xA08C10 and a site in it, and the two sites that make a history entry for a change of tag.
             Feature("separatism_end", sb::InstallSeparatismEnd, &cfg::separatism_end_check),
             // prototype, off by default: a hook of 0x34AF20.
@@ -348,9 +338,6 @@ struct Bellows : anvil::Plugin {
         sb::SetRamPrefetchBudget(static_cast<std::uint64_t>(cfg::ram_prefetch_budget_mb.get()));
         sb::SetFramePacingInterval(cfg::frame_pacing_interval_ms.get(),
                                    cfg::frame_pacing_input.get() == cfg::frame_pacing_input.draw);
-        sb::SetFramePacingOuter(static_cast<double>(cfg::frame_pacing_outer_fps.get()),
-                                diagnostics.has_value() && cfg::frame_pacing_check.get());
-        sb::SetFramePacingHud(static_cast<double>(cfg::frame_pacing_hud_ms.get()));
         // restart = false: a change in the overlay applies at the next check of 0x769EA0.
         Guarded("frame_pacing settings", [&] {
             const auto apply = [] {
@@ -368,7 +355,6 @@ struct Bellows : anvil::Plugin {
             verifyPathSession = false;
         }
         sb::SetVerifyPathSession(verifyPathSession);
-        sb::SetModifierLookup(cfg::modifier_value_scan.get());
         sb::SetModifierMergeDense(cfg::modifier_merge_dense.get());
         sb::SetBorderPairs(cfg::border_distance_pairs.get());
         sb::SetRouteWalk(cfg::army_route_walk.get());
@@ -436,17 +422,14 @@ struct Bellows : anvil::Plugin {
             sb::CollectMimalloc(ended ? "session end" : "session start");
             sb::NotePopsSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteNeverThrottleSession(session != nullptr && !ended && session->multiplayer != 0);
-            sb::NoteFramePacingSession(session != nullptr && !ended && session->multiplayer != 0);
             sb::NoteSaveParallelSession(session != nullptr && !ended, session != nullptr && session->multiplayer != 0);
             sb::NoteRangeWitnessSession();
             sb::NoteArmySearchProfileSession();
             sb::NoteDiploScanSession();
             sb::NoteProvinceFlagIndexSession();
-            sb::NoteVariableIndexSession();
             sb::NoteTriggerSwitchCacheSession();
             sb::NoteTimedModifierSkipSession();
             sb::NoteTradePowerSkipSession();
-            sb::NoteRebelPickMemoSession();
             sb::NoteBuildingModifierShareSession();
             sb::NoteStatProbeSession(ended);
             sb::NoteKnowledgeIndexSession();

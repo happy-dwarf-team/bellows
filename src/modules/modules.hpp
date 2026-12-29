@@ -24,7 +24,6 @@ bool InstallTriggerIntern(anvil::Host& host, Mode mode);
 bool InstallMetascriptSubst(anvil::Host& host, Mode mode);
 bool InstallMetascriptBlocks(anvil::Host& host, Mode mode);
 bool InstallOpenWarmup(anvil::Host& host, Mode mode);
-bool InstallAttrCache(anvil::Host& host, Mode mode);
 bool InstallRamPrefetch(anvil::Host& host, Mode mode);
 void SetRamPrefetchBudget(std::uint64_t megabytes);  // before InstallRamPrefetch
 bool InstallZipProfile(anvil::Host& host, Mode mode);  // diagnostic
@@ -40,8 +39,6 @@ void NoteArmySearchProfileSession() noexcept;  // the same; forgets the per-army
 bool InstallFramePacing(anvil::Host& host, Mode mode);
 bool InstallModifierMerge(anvil::Host& host, Mode mode);
 void SetModifierMergeDense(bool on);  // modifier_merge_dense: dense lists into dense lists eight entries at a time
-void SetModifierLookup(bool on);  // modifier_value_scan: whether InstallModifierMerge also installs the value lookup
-bool InstallModifierLookup(anvil::Host& host, Mode mode);  // by InstallModifierMerge
 bool InstallPortTable(anvil::Host& host, Mode mode);
 bool InstallTradeDownstream(anvil::Host& host, Mode mode);  // by InstallPortTable
 void SetBorderScan(bool on);   // border_distance_scan: whether it also installs the daily calls' scan
@@ -58,12 +55,7 @@ bool InstallConquerScan(anvil::Host& host, Mode mode);  // prototype, off by def
 bool InstallDiploScan(anvil::Host& host, Mode mode);    // prototype, off by default
 bool InstallVariableRead(anvil::Host& host, Mode mode);  // prototype, off by default
 // The game's bucket walk of a string-keyed map (0x1FD1A0): out[1] = the node with the name or null.
-using FindFn = void** (*)(void* map, void** out, const void* name, std::uint64_t hash);
-extern FindFn g_variableIndexFind;  // variable_index's lookup while it is on, for variable_read; else null
-bool InstallVariableIndex(anvil::Host& host, Mode mode);  // prototype, off by default
-void NoteVariableIndexSession() noexcept;  // from anvil-game's session event: the index starts over
 bool InstallEtsLookup(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
-bool InstallParforTasks(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallParforPool(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallMainAffinity(anvil::Host& host, Mode mode);  // off by default, on in Default and mt3
 void ReportEtsLookup();  // at exit: ets_lookup.tsv once more (verify only)
@@ -85,15 +77,10 @@ bool InstallUnitNameIndex(anvil::Host& host, Mode mode);  // prototype, off by d
 void ReportUnitNameIndex();  // at exit: unit_name_index.tsv once more
 bool InstallVariableOp(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportVariableOp();  // at exit: variable_op.tsv once more
-bool InstallSameFederation(anvil::Host& host, Mode mode);  // prototype, off by default; needs Anvil 1.28.0
-void ReportSameFederation();  // at exit: same_federation.tsv once more
 bool InstallCannonMerge(anvil::Host& host, Mode mode);  // off by default, in the Default profile
 void ReportCannonMerge();  // at exit: cannon_merge.tsv and its counters
 bool InstallModifierAddCalcOnce(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportModifierAddCalcOnce();  // at exit: modifier_add_calc_once.tsv once more
-bool InstallRebelPickMemo(anvil::Host& host, Mode mode);  // prototype, off by default
-void ReportRebelPickMemo();  // at exit: rebel_pick_memo.tsv once more
-void NoteRebelPickMemoSession() noexcept;  // from anvil-game's session event: spans and kept answers start again
 bool InstallArmyPowerMemo(anvil::Host& host, Mode mode);  // prototype, off by default
 void ReportArmyPowerMemo();  // at exit: army_power_memo.tsv once more
 void NoteTradePowerSkipSession() noexcept;  // from anvil-game's session event: no memo of the old game is used
@@ -106,7 +93,6 @@ bool InstallRelationMonth(anvil::Host& host, Mode mode);  // prototype, off by d
 bool InstallMonthLoops(anvil::Host& host, Mode mode);     // prototype, off by default
 bool InstallModifierResetOnce(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallModifierResetInPlace(anvil::Host& host, Mode mode);  // prototype, off by default
-bool InstallReformValidate(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallGovnameSelect(anvil::Host& host, Mode mode);  // prototype, off by default
 bool InstallTriggerSwitchCache(anvil::Host& host, Mode mode);  // prototype, off by default
 void NoteTriggerSwitchCacheSession() noexcept;  // from anvil-game's session event: the kept objects are freed
@@ -168,12 +154,6 @@ std::int64_t DayClockCallbackTicks() noexcept;
 void SetFramePacingInterval(std::int64_t milliseconds, bool draw_on_input);
 // The same while the game runs (the overlay, any thread): the next check uses the values.
 void ChangeFramePacing(std::int64_t milliseconds, bool draw_on_input);
-// Before InstallFramePacing: the outer cadence's frames a second (0 = off, not installed), and count-only
-// (Diagnostics' frame_pacing_check: decide and count, skip nothing).
-void SetFramePacingOuter(double fps, bool count_only);
-// Before InstallFramePacing: the HUD throttle's interval in frames without a new day (0 = off).
-void SetFramePacingHud(double milliseconds);
-void NoteFramePacingSession(bool multiplayer) noexcept;  // from anvil-game's session event
 // Before InstallVerifyPathListing: verifypath_session.
 void SetVerifyPathSession(bool on) noexcept;
 // Before InstallSaveCompress: save_compress_parallel, 0 off, 1 on, 2 verify.
@@ -214,7 +194,6 @@ void ReportTriggerIntern();
 void ReportMetascriptSubst();
 void ReportMetascriptBlocks();
 void ReportOpenWarmup();
-void ReportAttrCache();
 void ReportRamPrefetch();
 void ReportZipProfile();
 void ReportTokenDictProfile();
@@ -225,7 +204,6 @@ void ReportLocIndex();  // also frees the indexes
 void ReportRangeProfile();
 void ReportRangeWitness();
 void ReportModifierMerge();
-void ReportModifierLookup();
 void ReportPortTable();
 void ReportTradeDownstream();  // by ReportPortTable
 void ReportProvinceModifierView();

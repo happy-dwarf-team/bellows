@@ -3,7 +3,7 @@
 // still waits for the claimed items, workers that wake late leave a closed job alone across thousands of loops in
 // a row, and the way chooser's rules.
 #include "../src/modules/parfor_pool_core.hpp"
-#include "../src/modules/parfor_tasks_core.hpp"
+#include "../src/modules/parfor_item_runs.hpp"
 
 #include <windows.h>
 
@@ -12,7 +12,7 @@
 #include <vector>
 
 namespace pp = sb::parfor_pool;
-namespace pt = sb::parfor_tasks;
+namespace pt = sb::parfor;
 
 namespace {
 

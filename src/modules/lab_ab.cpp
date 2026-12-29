@@ -45,7 +45,7 @@ constexpr Target kTargets[] = {
     {"trade_access", &sb::SwitchTradeAccess, {}},
     {"modifier_reset_once", &sb::SwitchModifierResetOnce, {"modifier_reset_in_place"}},
     {"modifier_reset_fresh", &sb::SwitchModifierResetFresh, {"modifier_reset_in_place"}, "modifier_reset_once"},
-    {"parfor_pool", &sb::SwitchParforPool, {"parfor_tasks", "parfor_probe"}},
+    {"parfor_pool", &sb::SwitchParforPool, {"parfor_probe"}},
     {"relation_month", &sb::SwitchRelationMonth, {}},
     {"relation_progress", &sb::SwitchRelationProgress, {}, "relation_month"},
 };

@@ -24,7 +24,6 @@ code only.
 | Module | What it does | Lab result |
 | --- | --- | --- |
 | `ram_prefetch` | Reads the files the game will read (archives and loose files from a manifest) into RAM on worker threads; serves the game's zip/file reads from memory | 31 → ~24.8 s |
-| `attr_cache` | Negative cache of `GetFileAttributesExW`/`A` for not-found paths during start-up (existing files always hit the real API) | part of the above |
 | `exists_index` | Answers the modifier-picture verifier's "file exists" queries from directory listings | 24.6 → 19.6 s |
 | `verifypath_listing` | Answers PhysFS `verifyPath` stats from directory listings | → 13.3 s |
 | `mimalloc` | Replaces the game's CRT heap with mimalloc until the main menu or for the whole session (`mimalloc_scope = "menu"` or `"session"`; the log calls them `startup` and `on`); the M&T 3.0 profile uses `"session"` | 13.8 → 11.8 s |
@@ -52,18 +51,15 @@ code only.
 | `month_loops` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: three loops of the monthly updates that do nothing on most calls are answered with what they would leave (§6a) | see §6a |
 | `modifier_reset_once` | Simulation, prototype, off by default: leaves out the second reset of a country's modifier object in one recalculation when nothing reset it in between (§6a) | see §6a |
 | `modifier_reset_in_place` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: resets a country's modifier object in place, keeping its heap blocks, instead of freeing it and building it again (§6a) | see §6a |
-| `reform_validate` | Simulation, prototype, off by default: leaves out the second evaluation of a government reform's `potential` block when the game takes out the reforms a country no longer qualifies for (§6a) | see §6a |
 | `govname_select` | Simulation, prototype, off by default: the walk that picks a country's government name leaves out the entries one of whose cheap top-level tests fails, each distinct test evaluated once per call, in the game's order (§6a) | see §6a |
 | `trigger_switch_cache` | Simulation, prototype, off by default, on in the M&T 3.0 profile: a `trigger_switch` effect chooses its case from trigger objects the game parsed once per effect and session, instead of parsing every case it passes on every execution (§6a) | see §6a |
 | `province_flag_index` | Simulation, prototype, off by default: `every_province` / `any_province` walks and `random_province`'s list whose limit starts with a static `has_province_flag` visit only the provinces that may hold the flag, in the game's order; with the setting `province_flag_test` (on in the M&T 3.0 profile), any static province flag test answers false from a clear bit (§6a) | see §6a |
 | `is_number` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: `export_to_variable`'s number test with one pass over the text instead of a regular expression built on every call (§6a) | see §6a |
 | `province_modifier_heap` | Simulation, prototype, off by default, in the M&T 3.0 profile, which since 6 December 2026 keeps mimalloc for the whole session, so there it stays off unless the player sets `menu`; needs `mimalloc` in its `menu` scope: a province's modifier recalculation `0x9F9500` takes its heap blocks from mimalloc after the main menu too, with the game's own code and bytes (§6a) | see §6a |
-| `parfor_tasks` | Simulation, prototype, off by default: a parallel loop of the game's template queues at most items - 1 tasks instead of the machine's threads - 1, and its caller's final spin pauses (§6a) | see §6a |
 | `parfor_pool` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the daily tick's parallel loops of the game's template run on Bellows' own thread pool: chunks sized by each call site's measured item cost, inline when a loop costs less than a wake-up, no allocation per loop, the caller back as soon as the last item ends (§6a) | see §6a |
 | `main_affinity` | Simulation, off by default, on in the Default and `mt3` profiles: on a process mask with more than one CPU class (hybrid CPUs) or last-level cache size (a stacked-cache die), the game's main-thread pin goes to a top-class CPU of the largest cache by the game's own rule (§6a) | on 8 + 16 cores with the game on every CPU: the tick's work about 40 % less (AI on one thread); 0 where the game's pin is already on a performance core ([measurements](measurements.md)) |
 | `province_view_leak` | Simulation (interface), off by default: deletes the hidden modifier items the province view's update builds and drops every update, whose windows otherwise stay in the interface for good (§6a) | see §6a |
 | `knowledge_index` | Simulation, prototype, off by default: the four bits of a country's knowledge refresh from its core and claim lists, a culture-group index and the neighbours of its provinces instead of a walk over every province of the other country; the pair update skipped where every branch of it is shut (§6a) | see §6a |
-| `same_federation` | Simulation, prototype, off by default: the same-federation test `0x373DC0` compares the two countries' federation objects without copying their shared pointers (§6a) | see §6a |
 | `cannon_merge` | Simulation, off by default, proposed for the Default profile: a fleet's cannon count (`0xD54600`, the monthly ranking's diplomatic score) adds only the 8 country modifier ids the ship's cannon read uses, not the whole country list (§6a) | measurements in the PR |
 | `checksum_defer` | Loading, off by default, on in the Default and M&T 3.0 profiles: the game's checksum task waits until the databases are loaded, so the two no longer take turns on the file system locks; the same files and checksum (§6a) | Databases −0.23 s (base game), −0.64 s (Anbennar), −0.38 s (Ante Bellum), none on M&T 3.0; to the menu −0.23 s (base game), −0.20 s (Anbennar) |
 | `building_modifier_share` | Simulation, off by default, on in the M&T 3.0 profile: one shared copy of each building's modifier per thread | see §6a |
@@ -73,8 +69,6 @@ code only.
 | `core_expiry` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the monthly check of cores on foreign provinces leaves out the walk over a province's history when a cheaper date already keeps the core (§6a) | see §6a |
 | `variable_op` | Simulation, prototype, off by default, on in the M&T 3.0 profile: the script effects that change, subtract, multiply and divide a variable write the entry they found, without the store's second lookup (§6a) | M&T 1570: the stores −27.5 % or more; the whole tick not slower |
 | `trade_access` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: a country's list of trade nodes, made with one pass over its agreements instead of a search for every country in every node (§6a) | see §6a |
-| `variable_index` | Simulation, prototype, off by default and in every profile: a province's script variables found through an index instead of the game's hash and bucket walk; slower in the game (§6a) | M&T 1512: the year +3.7 % or more (slower) |
-| `rebel_pick_memo` | Simulation, prototype, off by default and in every profile: a province's most likely rebel type kept across a script loop over provinces whose body writes only variables and province modifiers, while the province's variables and modifiers that the rebel types' triggers read are unchanged and every other trigger kind in them is on an audited list (fail closed) (§6a) | not measured yet |
 | `army_power_memo` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the serial daily country phase's army strength sums (`0x93C790`) computed on Bellows' threads before its loop and answered from the inputs they were read from, compared word by word (§6a) | see §6a |
 | `modifier_add_calc_once` | Simulation, prototype, off by default, on in the Default and M&T 3.0 profiles: the add-province-modifier effect `0x60C230` leaves out its second recalculation of the province's modifiers when it repeats the one just done (§6a) | M&T 1512: the ticks of 1 and 2 January −4.0 %; elsewhere not slower |
 
@@ -189,7 +183,6 @@ format change.
   ahead of the game), and `ram_prefetch` without the game (the budget with
   waiting workers, a member's states when the game opens it first, reads served
   from a buffer, DEFLATE members with zlib in place of the game's `tinfl`).
-  `attr_cache`, off by default, has its path rules tested, not its hooks.
 - In-game validation with the lab harness: start-up series against vanilla,
   game logs compared, save loading checked, and `"verify"` sessions for the
   modules that replace a game computation (start-up and simulation). What
@@ -201,7 +194,7 @@ format change.
 1. Skeleton plugin on Anvil stage 1 (manifest, config, logging, counters).
 2. Port modules in order of independence: `mimalloc`, `verifypath_listing`,
    `exists_index`, `trigger_intern`, `metascript_subst`, `open_warmup`,
-   `attr_cache`, `ram_prefetch` (largest; depends on miniz call-site patches).
+   `ram_prefetch` (largest; depends on miniz call-site patches).
 3. Measure against the lab build; release candidate.
 
 ## 6a. Results of stage 2, first slice (0.1.0)
@@ -549,64 +542,6 @@ this module, year 1720 at speed 5 through Tongs; lab `docs/bellows-frame-pacing.
   This series is from 0.12–0.14, when the module was off by default for that
   median cost; it is on by default since 0.15 (see above).
 
-#### The outer cadence (`frame_pacing_outer_fps`, since 3.0, off by default)
-
-At speed 5 one outer frame (`0x14C25A0` with `outer` = 1, from `0x8137C0`)
-runs one game day: the day is posted by `0x757AD0` inside the frame, and the
-frame then refreshes the HUD and draws. With `frame_pacing_outer_fps` above 0,
-an outer frame skips the screen and the HUD while nobody uses the game: the
-render (`0x8183B0`), the alerts (`0xDF5860`), the top bar (`0x1435530`), the
-outliner (`0x128CD30`) and the membership buttons (`0x80C9F0`) return at once.
-The day itself, the commands and the frames inside the tick run as before; the
-simulation reads none of the skipped calls (the change is checked with the
-repeatability pair and `verify`, see the PR).
-
-A frame is decided at its start and draws when any of these holds: the game is
-in multiplayer, not at speed 5, or ran no day in the last frame (paused, a
-menu, a load); the game window is not the foreground window; input waits in
-the Windows or SDL queue, or the session saw input (`GetLastInputInfo`) less
-than 400 ms ago; the token bucket owes a frame. The bucket earns
-`frame_pacing_outer_fps` tokens a second, holds at most two, and every drawn
-frame takes one, so the screen is drawn at most that often on average, with no
-run of skipped frames longer than the cadence needs (at 15 FPS on 50 ms days:
-three frames of four). Frames slower than the cadence all draw.
-
-An autosave also draws: when the render of a frame decided as a skip finds the
-game's autosave request or its AUTOSAVING text flag set (the in-game screen
-object's two bytes that `0x826B00` writes, read from its code per build), that
-frame draws after all, so the player sees the text as without the cadence. The
-HUD refreshes of that frame that ran before the render stay skipped. Counted as
-`outer_draw_autosave`, also in `frame_pacing_check`.
-
-`frame_pacing_check` (Diagnostics) decides the same way but draws every frame,
-and counts what it would skip. `frame_pacing.tsv` gets `outer_fps`,
-`outer_mode` and a counter per reason (`outer_frames`, `outer_would_skip`,
-`outer_skipped`, `outer_draw_bucket`, `outer_draw_input`, …) and per skipped
-call (`render_skipped`, `alerts_skipped`, `topbar_skipped`,
-`outliner_skipped`, `membership_skipped`).
-
-#### The HUD throttle (`frame_pacing_hud_ms`, since 3.0, off by default)
-
-The same four HUD refreshes run in every frame, also in frames that bring no
-new game day: paused, between the days of speeds 1–4, and the frames drawn
-from inside the daily tick. Paused, they are about 7 ms of an 18 ms frame in
-the lab (the alerts alone 4.8 ms, the top bar 1.3 ms, the outliner 0.8 ms).
-With `frame_pacing_hud_ms` above 0, each of them runs at most every
-`frame_pacing_hud_ms` and at once when a game day ran since its last call, when
-input waits or the session saw input less than 400 ms ago (the outer cadence's
-probe), or in multiplayer; otherwise it returns at once. Its content changes
-with a day, the player's input or a command, so anything that arrives without
-input (a console command, a change of the played country) shows at most
-`frame_pacing_hud_ms` late. At speed 5 every outer frame has a new day, so the
-throttle changes nothing there; the outer cadence decides first, and a frame it
-skips is not counted again.
-
-`frame_pacing_check` decides the same way (100 ms when no interval is set) and
-counts without skipping. `frame_pacing.tsv` gets `hud_ms`, `hud_mode`,
-`hud_checks`, `hud_would_skip`, `hud_skipped`, a counter per reason to refresh
-(`hud_call_first`, `hud_call_new_day`, `hud_call_input`, `hud_call_multiplayer`,
-`hud_call_interval`) and per refresh skipped (`hud_alerts_skipped`, …).
-
 ### pops_pacing (simulation)
 
 The main loop calls `POPS_RunCallbacks` (`pops_api.dll`, Paradox's online services) twice a frame:
@@ -779,14 +714,12 @@ the source is recorded in the destination's vector at `+0x38`. The monthly
 unit update adds each country's dense list (about 700 entries) to every unit's
 sparse list, about 44,000 compared entries a call, 4,850 calls a month.
 
-`0x8EA730`, its twin, subtracts one list from another with the same loop: the
-value read from the source is negated (a 32-bit negation, so `INT_MIN` stays
-`INT_MIN`) before it is added in place or appended. Its direct callers are the
-AI's great-project choice (`0x11D140`) and a building tooltip (`0x9F0140`).
+`0x8EA730`, its twin, subtracts one list from another with the same loop. It
+stays the game's: in 62 days it was called 0 times on the base game 1719, Ante
+Bellum 1710 and M&T 1570 and 8 times on Anbennar 1700, too rarely to pay for a
+hook, so its `"verify"`-only hook was removed.
 
-The module hooks both, `0x8EA730` only in `"verify"`: in the saves measured it
-was called 24 times, each with an empty source, so `"on"` leaves it to the game
-until a save proves it. A call whose scans would compare at least 4,096 entries
+The module hooks `0x8EA420`. A call whose scans would compare at least 4,096 entries
 (counting the entries appended during the call) merges with an index of the
 destination's ids (a stamped array per thread); every other call, and a large
 one the index does not cover (ids outside `0..65535`, a dense list with a
@@ -802,10 +735,9 @@ buffer), a dense destination whose buffer is shorter than the static slots and
 the source being the destination go to the game's function. A null list is the
 caller's fault and faults in the game's function too, so the crash report names
 the game's code, not Bellows. `modifier_merge_core.hpp` has the game's loop
-written out (`MergeReference`, with `kSub` for the subtraction); the test
-compares it with `MergeFast` on 4,000 random merges of every shape, with
-`MergeScan` on 20,000 small ones (adding and subtracting), and the subtracting
-`MergeFast` and `MergeDense` on 3,000 more. `"verify"` runs the game's function
+written out (`MergeReference`); the test
+compares it with `MergeFast` on 4,000 random merges of every shape and with
+`MergeScan` on 20,000 small ones. `"verify"` runs the game's function
 and compares a copy merged by the module; `"on"` does that for every 1,024th
 call of a thread and goes back to the game's functions for good after a
 mismatch.
@@ -834,30 +766,12 @@ late-game years vary by ±3 s between runs, so not conclusive). The module gives
 the game's own lists and checks itself against the game's merge in the running
 game, so it is on by default.
 
-**Value lookup (prototype, draft).** The same switch and check also cover `0x8E6BD0`, which reads one value
-from a list: a dense list answers an id up to `0x286` by index; every other list (and a dense one for a
-higher id) is scanned in order for the first entry with the id, 0 when none has it, one compare and branch
-per entry; the value then goes through the id's value object in the definitions table, when there is one,
-or is written out. It has some 460 direct callers. `modifier_lookup_core.hpp` scans eight entries per step
-with SSE2 and walks a step with a hit in order, so the first entry still wins, and reads exactly the
-`count` entries; the value object is called as the game calls it. It shares the module's switch rather
-than taking one of Anvil's 32 module slots. `"verify"` runs the game's function on every call without a
-value object and compares; `"on"` does that for every 1,024th such call of a thread and goes back to the
-game's function for good after a difference. Per-call counters are per thread (the function runs millions
-of times a day on every simulation thread); `modifier_lookup.tsv` has them, with the scanned lengths in
-`"verify"`.
-
-It is off by default (`modifier_value_scan`, under the modifier merge module) until an in-game `"verify"`
-run has shown it gives the game's values.
-
-Lab, offline: the game's function under a CPU emulator on 6,054 generated lists (edge cases, random
-lists of 0 to 700 entries, fuzz with duplicate ids, negative counts and any dense byte), 0 differences;
-`test_modifier_lookup` runs that corpus (`BELLOWS_MODIFIER_VALUE_CORPUS`) and, in CI, 300,000 random lists
-against the game's loop written out. A lab-only harness (not in this repository) ran the game's own bytes
-natively on 200,000 random lists, 0 differences: the game spends 6 instructions per scanned entry, an
-absent id in a list of 256 entries took 125 ns in the game's code and 39 ns with the scan (an E-core, warm
-cache), lists up to 4 entries the same. What the game's lists hold, and so the gain in a year, is what the
-in-game `"verify"` run measures.
+**Value lookup (removed).** A prototype scanned the lists of `0x8E6BD0`, which reads one value from a modifier
+list, eight entries per SSE2 step (`modifier_value_scan`, off by default). It was exact, but the whole tick came
+out slower with it on every save of both profiles (the in-process switch, 8 games of 181 days each, 90 %
+intervals): base game 1719 +0.15..+0.89 %, Anbennar 1700 +1.24..+2.25 %, Ante Bellum 1710 +0.62..+1.67 %,
+M&T 1570 +1.05..+1.77 %. Most lists it reads are dense or at most 8 entries long, where there is nothing to
+scan, and the hook costs more than the scan saves. It was removed.
 
 **Dense into dense (prototype, draft).** A country's full modifier calculation (`0x327DC0`, through its pass
 `0x93D130` and the contributor at `0x932EA0`) adds every owned province's whole modifier list to the
@@ -1523,42 +1437,6 @@ with its own reset; `on` compares every 64th and runs the game's reset for good 
 (resets, in place, comparisons, differences, the first difference's sub-object and field) go to
 `modifier_reset_in_place.tsv` every 5 s.
 
-### reform_validate (simulation, prototype)
-
-**What the game does.** `0x7B2940` takes out the government reforms a country no longer qualifies for. It runs
-from the daily estate update (`0x37C730`) and after changes of culture, religion, capital, estates, tags and
-reforms. For each reform of the country (but those with the byte at `+0x58` set) it calls `0x7A5880`, which builds
-a country scope on its stack and evaluates the reform's `potential` block (the triggers at `+0x1B8`, count at
-`+0x1C4`, each through slot `+0x30`) as an AND. When that answers true it calls `0x7A5AE0`, which builds the same
-scope again, evaluates the same `potential` block, and then the `valid` block (`+0x230`, count `+0x23C`). A reform
-that fails either is replaced (`0x7B0270`).
-
-**Why the second `potential` evaluation can go.** Between the two evaluations nothing runs but `0x7B2940`'s
-register moves (`0x7B29F0` to `0x7B29FA`) and `0x7A5AE0`'s prologue, which writes only its own frame; the scope it
-builds holds the same values as `0x7A5880`'s (the same vtable, kind, country and empty lists). So the second
-evaluation calls the same triggers in the same order with an identical scope on the state the first left, and
-answers true again unless evaluating the block changed something the block reads. Triggers are read-only by
-design (the same blocks run from the interface and from AI threads), but a mod's scripted trigger is not proven
-to be; the check covers that. Leaving the evaluation out does change whatever it would itself write: a block that
-writes an error.log line per evaluation writes it once instead of twice.
-
-**How.** Two mid hooks. At `0x7B29F4` (the first evaluation answered true, the call of `0x7A5AE0` follows) the
-thread marks the reform in `r12`. At `0x7A5B8E`, where `0x7A5AE0`'s scope is built and its `potential` walk starts,
-a mark for this reform is consumed and the game resumes at `0x7A5BCE`, the `valid` walk. Every other caller of
-`0x7A5AE0` (commands, the reform view, the war declaration) finds no mark and runs the game's code; so does a
-nested call, since the mark is consumed before the `valid` walk.
-
-**Check.** `verify` runs the second evaluation itself, with the game's triggers in the game's order on
-`0x7A5AE0`'s scope, and lets the game's walk run for a reform it answers false for; for such a reform it also
-evaluates `valid`, which tells whether the set of reforms taken out would differ (the module would keep a reform
-whose `valid` holds). `on` leaves the evaluation out and checks every 256th call on the thread the same way; after a
-false answer it runs the game's code for good. The counters (calls, left out, checks, false answers, reforms the
-module would have kept) go to `reform_validate.tsv` every 5 s.
-
-**Size.** Lab profiles (main-thread samples, late saves): `0x7B2940` is about 2.7 % of the main thread on
-Anbennar, 0.9 % on Ante Bellum and 0.5 % on Meiou and Taxes, about a quarter of it in `0x7A5AE0`. The saving is
-the `potential` part of that quarter.
-
 ### govname_select (simulation, prototype)
 
 **What the game does.** `0x316430` sets a country's government name entry (country `+0x2720`). It stores the
@@ -1829,62 +1707,6 @@ threads went to the game's function. In `"on"` each run made 0.21 million sample
 never turned itself off. The three off runs and one bypassed run end in the same 1.1.1361 save apart from
 `campaign_id` and `campaign_length`; the three runs of this version and two bypassed runs part from 1 December 1360,
 as in the first batch, where off runs parted from each other too and a bypassed run ended in an off run's save.
-
-### variable_index (simulation, prototype)
-
-Every access to a script variable by name ends in the bucket walk `0x1FD1A0` (the map is described under
-`variable_read`): the value read `0xD7C3B0`, the presence test `0xD7C330`, the store `0xD7C450` (which inserts
-through `0xD7DA20` when the name is absent), the read for a scope `0xD7CE90` (and `variable_read`'s own copy of
-it), and the seven arithmetic effects `0x6636D0` (change), `0x663C40` (subtract), `0x6641B0` (multiply),
-`0x664740` (divide), `0x664D30` (round), `0x665340` (square root) and `0x665B60` (modulo), which find the current
-value inline before they store the new one through `0xD7C450`. Each walk misses the cache on the bucket array, on
-every node it passes and on the key's bytes, and compares the name with a call to `memcmp`.
-
-The module redirects those eleven calls of `0x1FD1A0` (Anvil call redirects at the call sites; the walk's ~120
-other callers, on about sixty other map types, keep the game's walk at no cost). A redirected lookup on the main
-thread whose map lies inside a province's record (the game state's province array, `+0x1CA8` to `+0x1CB0`, 0x2E10
-bytes a province, the map at `+0x248`) is answered from two tables:
-
-- names: the caller's own FNV-1 hash and the name's bytes → a dense id (1, 2, … in the order the names are first
-  seen, so the names one pulse reads together get neighbouring ids); open addressing, 32-byte slots holding the
-  hash, size and first 16 bytes, so a name of up to 16 bytes is found without reading its bytes again;
-- per province: id → node, open addressing with the slot at `id & mask`, each entry `id << 48 | node` in 8 bytes,
-  grown at half full.
-
-A found node gives the walk's answer (the node and the node after it in the list). A name the province's table
-does not hold goes to the game's walk, and the node the walk finds is remembered; a name the map lacks is never
-remembered, so an insert needs no hook. The values stay in the game's nodes: the module keeps no copy of a value,
-saves and every other reader are unchanged.
-
-The map never erases a single name: its nodes stay where they are until the map's clear `0x417110` (shared by 29
-map types after identical-code folding), which the variables object's destructor and the province's destructor
-call too; inserts and rehashes only relink nodes. The module hooks the clear: a clear of a province's map on the
-main thread drops that province's table; a clear on another thread, or of a map outside the province array the
-main thread last saw, drops the whole index before the main thread's next lookup, and so does a new province array
-(its begin or end moved) or a session change. Countries, the game's temporary variable sets (`0xD7C9A0`) and every
-lookup on another thread keep the game's walk.
-
-`"verify"` never answers: the game's walk runs for every lookup and the remembered node is compared with the one
-it finds. `"on"` compares every 1024th answer the same way and goes back to the game's walk for good after a
-difference. `variable_index.tsv` every 5 s (requests, answers, fills, names, entries, drops, the lookups of each
-call site). `variable_index_core.hpp` and `test_variable_index` hold the tables, with a test against a reference
-map with the game's hash and, given a corpus of a save's (province, name) pairs, a timing of both lookups.
-
-The first version of `variable_read` (above) also indexed (map, name) → node and was slower than the game's walk:
-it answered every map through a directory of maps, kept the ids in a hashed table per map and stored them in a
-vector, so a lookup made several dependent misses before it reached the node. This module reaches the province's
-table by arithmetic on the map's address, its entries are 8 bytes in one array, and only the eleven variable call
-sites pay for the redirect.
-
-**Off in every profile: slower in the game.** `"verify"` found 0 mismatches on two M&T 3.0 saves (1360 and 1512,
-373 days each, about 370 M lookups compared on each). An interleaved series on M&T 1512 (the `mt3` modules in both
-arms, 5 / 5 runs, the year from 2 January 1512) was slower with the module: the 2 January pulse by at least
-+27.7 %, the year by at least +3.7 %. With 94 % of about 400 M lookups a year answered from the index, its path
-costs about 10 ns more a lookup than the game's walk, whose buckets are short and warm in the running game. On the
-base game the walk is short (3,370 province variables on 1719), so no gain is expected there either. The module
-stays as a record of that result. With `variable_op` (which redirects the four effects' calls of the store
-`0xD7C450`) it shares the effects but not a call site: it redirects their calls of the walk `0x1FD1A0`, and
-`variable_op` reads the node the walk wrote to the effect's frame, which the index's answer writes the same way.
 
 ### variable_op (simulation, prototype)
 
@@ -2282,48 +2104,6 @@ work was not slower by the in-process switch on the same four (8 games each, at 
 +0.41 %) and on the base game in separate processes (24 games per arm, at most +0.40 %)
 ([measurements](measurements.md#simulation)).
 
-### parfor_tasks (simulation, prototype)
-
-Off by default. The game's parallel loops come from one template: the caller
-builds a work set with behaviour 2 (it takes items itself while it waits),
-starts it with `0x1798A0` and waits in `0x179E90`. The start has `0x17A070`
-(called by nothing else) allocate the work data, which sets the task count to
-the machine's threads − 1 (TBB's hardware concurrency) whatever the item count, and then queues that many tasks: per task a
-few heap objects, a lock of the short-task queue and a signal, on the caller's
-thread before it runs an item, and later a worker's wake-up. The tasks and the
-waiting caller claim one index at a time with `lock xadd` on the next index
-until the last; the wait ends once the finished count reaches the last index,
-and nothing waits for a task that found no index left (the template releases
-the job list without a wait). The work data's task count is read only for a
-loop with an end function.
-
-The module hooks the start, which marks a loop of behaviour 2 with an item
-function and no end function on its thread, and `0x17A070`, which then lowers
-the count it set to `items − 1` (none for 0 or 1 items; never above the
-game's) in both places, the start's local and the work data. With `c` items
-at most `c − 1` tasks can ever run one while the caller claims too; the others
-only cost. Every index still runs exactly once: the claim protocol, the items,
-the abort flag and the wait are the game's. Which thread runs which index
-already varies from run to run (a late worker finds the indices taken), and
-the game's items may not draw random numbers (`0x1FD10C4` is set around the
-loop); a pool with fewer tasks gives one of the schedules the game already
-produces, the one a machine with `c` hardware threads always produces.
-
-It also patches the wait's jump back to the next round, once every index is
-claimed (`0x179F1E`), into `pause; jmp` in the padding that follows it: the
-exit test is the game's, each round still copies and releases the work data's
-shared pointer (two atomic operations on the control block that finishing
-tasks also touch), but a round now waits a `pause` first.
-
-The check hands the start the module's own item function (the probe's
-`std::function` check, `workset_function.hpp`), which counts each index's runs
-and calls the game's with the same index and flag on the same thread; after
-the wait every index must have run exactly once, unless an item aborted the
-loop. `"verify"` checks every loop, `"on"` every 64th; after a difference the
-module leaves the game's count alone for good and logs once.
-`parfor_tasks.tsv` every 5 s: loops, loops given fewer tasks, the game's and
-the queued task sums, loops checked, differences.
-
 ### parfor_pool (simulation, prototype)
 
 Off by default; on in the Default profile since the lab's series of 5 December 2026: the work outside the AI and
@@ -2530,25 +2310,6 @@ not read (morale, a navy's company) do not matter, and the cases the walk refuse
 regiments: late saves and large mods. The main thread's serial sum becomes a compare of the same words, and the
 sums themselves move to the workers while the main thread waits for them only once a day.
 
-### same_federation (simulation, prototype)
-
-`0x373DC0` answers whether a country and the country of a tag are in the same federation. A country's federation
-object (`+0x9A78`, null outside a federation) holds a shared pointer whose object (`+0x48`) stands for the federation.
-The game copies that shared pointer for the country and, when it is not null, for the tag's country (the country
-database's list `+0x118`, indexed by the tag's bits 32-47; a country without a federation object gives null), each
-copy a locked increment and decrement of the control block's counts, and compares the two objects. Members of one
-federation share one control block, so on the pool's threads every test of a member writes the same cache line.
-
-The module reads the same two pointers and compares them without the copies (`same_federation_core.hpp`): the
-answer is the game's. A country without a federation object answers false at once, as the game does. A tag whose
-index is negative or whose country slot is empty, and a null country database, go to the game's function. The
-reads are the ones the game's copies make; no other code is skipped.
-
-One innermost hook (Anvil 1.28.0). `"verify"` never answers: the game's function runs and its answer is compared
-with the module's; `same_federation.tsv` gets the counters every 5 s and at exit. `"on"` counts nothing: a shared
-counter on this function would cost about what the module saves. `same_federation_core.hpp` and its test hold the
-comparison against a model of the game's steps.
-
 ### building_modifier_share (simulation, prototype)
 
 `0x95DCC0`, called by a province's recalculation `0x960330`, adds each active building's modifier to the province's
@@ -2584,91 +2345,6 @@ list size and the graphical fields), and leaves the fresh copy to the caller, wh
 `building_modifier_share.tsv` gets the counters every 5 s and at exit. The module and `province_modifier_heap`
 combine: the cached copies come from whatever allocator the game's own call uses at that moment, and are freed, if
 ever, through the same ownership test.
-
-### rebel_pick_memo (simulation, prototype)
-
-A province's rebel faction step `0xA255D0` asks `0xA93950` (through the call at `0xA257F0`) for its most likely
-rebel type: for every type, the spawn chance times the factor of each modifier block whose triggers all hold on a
-scope of the province; the first highest wins. Every add or remove of a province modifier runs that step. Meiou and
-Taxes' census on 2 January adds up to 99 modifiers to every province in one script loop, so the walk over every
-rebel type's triggers runs after each add, on a province where little or nothing it reads has changed. In the lab's
-probe of a 1512 Meiou and Taxes save, `0xA255D0` took 19.5 % of 2 January.
-
-The module answers a repeated ask with the previous answer only under the three conditions below
-(`rebel_pick_memo_core.hpp`). What they prove, and what rests on an audit, is listed after them.
-
-1. **The trees.** At the first ask, the module walks every trigger of every type's modifier blocks and tells the
-   kinds apart by their evaluate (vtable `+0x30`): AND, OR and NOT (`0xB98200`, `0xB985B0`, `0xB98910`)
-   keep the scope; `check_variable` and `is_variable_equal` (`0xCA45A0`, `0xCA4F40`) read script variables by name
-   (`+0x68`, and `+0x88` when its size at `+0x98` is not 0); `has_province_modifier` (`0xC50340`) tests one
-   modifier (`+0x68`). Such a test on the province itself (no scope bit at `+0x60` but the first, the empty tag at
-   `+0x48`, no saved event target at `+0x54`, and only AND/OR/NOT above it) goes into the witness. Inside any other
-   trigger with children, or on another scope, its variable name or modifier goes into an "elsewhere" set. Every
-   other trigger kind must be on the audited list (below). One kind off the list leaves the trees unaudited, and
-   `"on"` then never answers (fail closed); `rebel_pick_memo_trees.tsv` lists such kinds by evaluate.
-2. **The loop bodies.** The module hooks the six loop effects over provinces (every province, owned provinces,
-   province group, continent, trade node member, region: `0x6783E0`, `0x631450` and four more in `symbols.toml`).
-   Each entry and exit starts a new span on that thread, so an answer is never reused across a loop boundary. At a
-   loop's first entry its effect tree is walked once and the verdict kept per effect: the body is proven when every
-   effect in it is a block (`0x5ED800`), an if with its else_if (`+0xF0`) and else (`+0xB8`) (`0xDD6570`), one of
-   the hooked loops, one of the five variable writes or the export (`0x663200` … `0x664740`, `0x6A6F00`), or an add
-   or remove of a province modifier (`0x60C230`, `0x60FEE0`), and no written name or modifier is in the "elsewhere"
-   set. Any other effect refuses the body; its execute is recorded in the report.
-3. **The witness.** With each answer the module keeps the witness variables' presence and values (read from the
-   province's variable map as the game reads them) and the witness modifiers' presence (the game's own
-   `has_province_modifier` evaluate called on a scope that holds only the province). A later ask for the same
-   province, in the same span, with an equal witness, gets the kept answer. Eight entries per thread, by province.
-
-The memo answers only on the main thread and only while the game's random log is off (the call's third argument
-then also matters, and the log's lines would differ).
-
-**What is proven, and what rests on the audit.** Between two asks inside one span on one province, a proven body
-can only write script variables (none that the trees read on another scope), add or remove province modifiers
-(none that the trees test on another scope), and run each add's own steps:
-
-- the list insert `0x9F9DE0`;
-- the faction step `0xA255D0` (which may move the province to another faction, change its faction id at `+0x138`,
-  or create a faction through `0x76C1A0`);
-- the province's modifier recalculation `0x9F9500` (which rewrites its modifier block and the values fed by it).
-
-The witness covers what the variable and `has_province_modifier` tests read on the province. Everything else the
-pick reads is not compared at the ask, and needs an argument that none of the above changes it:
-
-| Input | What a step changes there | Status |
-|---|---|---|
-| Other trigger kinds of the trees | the modifier block (`0x9F9500`); the faction id and lists (`0xA255D0`) | Fail closed: only kinds on the audited list count, each pinned in `plugin/symbols.toml` with what its evaluate reads. The list is empty in this version, so `"on"` never answers yet. |
-| The controller test at `0xA939DB`: with the rebels controlling the province, the pick reads the faction at `+0x138` | the faction step can change `+0x138` | Open: needs either a refusal while the rebels control the province, or an argument for it. |
-| The per-type call of `0xA91470` at `0xA93C8E`: reads the province, its culture and religion, and evaluates one more trigger through its vtable `+0x30`; that trigger is not part of the walk | depends on that trigger | Open: the walk should take that trigger in too. |
-| The faction's `+0x10`, copied into the scope at `0xA93C9C` | the faction step | Covered by the audit: no audited kind may read it. |
-
-`"verify"` compares every would-be answer with the game's pick, so it catches a wrong answer from any of these inputs
-on the saves it runs, but it proves nothing about saves it has not run. `"on"` checks only every 256th answer, so
-it answers only on audited trees.
-
-`"verify"` takes every would-be answer to the game as well and compares the type, in proven and unproven loops
-alike (so the report shows how often an unproven loop would have been answered right, and which effects refused
-it). `"on"` answers only in proven loops, still compares every 256th answer, and turns itself off for good at the
-first difference. `rebel_pick_memo.tsv` gets the counters every 5 s and at exit, `rebel_pick_memo_trees.tsv` what
-the trees read (witness names, the counts of the audited and the unaudited trigger kinds by evaluate) and each
-loop's verdict. A loop that unwinds closes its span (a guard object), and a save loaded or left closes every span
-and every kept answer (the session event).
-
-Off in every profile, Default and `mt3` included. In this version `"on"` answers nothing, because the audited
-list of trigger kinds is empty, so a profile entry would only add the hooks. Missing before it can join `mt3`:
-
-- the audit of the 58 other trigger kinds that Meiou and Taxes 3.0's rebel trees use, pinned in `symbols.toml`;
-- the two open inputs of the table above;
-- a proof that follows a scripted effect's call (`0xDD2D40`) into its body, which the census mostly runs through;
-- a series on the 2 January tick.
-
-The verify runs on Meiou and Taxes 1512 and 1360 (1 January to 1 April) compared 15,515 and 15,344 would-be answers,
-in proven and unproven loops, and found 0 differences. Proven loops alone would have answered about 2,600 picks on
-1512, about 0.14 s of 2 January.
-
-Default is not a target even then. The pattern the module pays for is a loop body with many province modifier adds,
-and only Meiou and Taxes 3.0 has it. Counting the `add_province_modifier` statements in each loop body's own
-statement run, Meiou and Taxes 3.0 has five bodies with 99 each (census, start-up, init). The base game, Anbennar
-and Europa Expanded have at most 5 per body.
 
 ### main_affinity (simulation)
 
@@ -4096,8 +3772,7 @@ first 63 share one slot under a lock.
 
 Off by default. Hooks PhysFS's platform stat `0x1A061D0` at its entry and
 replaces the imports `GetFileAttributesExW` and `GetFileAttributesA`, only to
-count and call on. With the other modules' answers in place (`attr_cache`'s
-link is outside this one) it counts what still reaches the system: stat calls
+count and call on. With the other modules' answers in place it counts what still reaches the system: stat calls
 per key of three return addresses and phase (`start` to the main menu,
 `menu_load` to the first session, `game`, `reload`), with failures and time,
 in `stat_probe.tsv`, and the import calls per phase and return address in
@@ -4129,29 +3804,6 @@ inside an item); `parfor_probe_sites.tsv` and, per item-count class,
 `parfor_probe_sizes.tsv`, both with the days of each class, every 5 s.
 `slower_than_serial` counts the loops whose wall time was above the time of
 all their items together.
-
-### attr_cache
-
-Ported in the lab's "negative" policy only: `GetFileAttributesExW` and
-`GetFileAttributesA` (the game's only attribute imports) through Anvil
-`replace_import`; "not found" answers remembered for paths inside the game
-folder and the enabled mods' folders (11 roots), never for the user folder.
-Verify start `sb-attr-verify-4` (other modules at defaults): 75 389 queries
-before the ready marker (the lab counted ~1.05 M before `verifypath_listing`
-and `exists_index` existed), 12 491 real misses, 7 682 would-be hits —
-0 mismatches — whose real API calls took **114 ms** in total across threads;
-55 216 queries were outside the roots. The hook itself costs a full-path
-conversion and a lookup on every query, so the net effect is about zero:
-**off by default**, kept for verification.
-
-The skipped queries are almost all PhysFS `verifyPath` component checks in the
-write directory (`Documents\…\Europa Universalis IV\gfx`, `\common`,
-`\history`, …), which `verifypath_listing` deliberately does not answer. The
-write directory is not static: the game regenerates `gfx\flags\flagfiles_*.tga`
-there and writes `shadercache`, so a "not found" cache for it would need
-invalidation on the game's own directory/file creation. Not implemented;
-estimated at most ~1 s summed over threads (hook time / query count), not
-measured on the critical path.
 
 ### ram_prefetch
 
@@ -4329,7 +3981,7 @@ needs Anvil 1.0 (`api = 2`, `anvil = ">=1.0.0"`, `affects_gameplay = false`).
 - **Settings.** `plugin/settings.toml`: every setting names its module (`module`):
   `mimalloc_scope` (until the main menu or the whole session), `ram_prefetch_budget_mb`
   (int, 64–8192), `frame_pacing_interval_ms`, `frame_pacing_input`,
-  `frame_pacing_outer_fps` (int, 0–60, 0 off), `frame_pacing_hud_ms` (int, 0–1000, 0 off), `save_compress_threads`
+  `save_compress_threads`
   (bool, `save_compress_parallel` of 1.x, retired) and the Diagnostics settings. All are `restart = true` except
   `frame_pacing_interval_ms` and `frame_pacing_input`, which change while the game runs (see
   frame_pacing). Overrides are `ANVIL_BELLOWS_<NAME>`.
