@@ -183,7 +183,7 @@ affects_gameplay = false
 [[modules]]
 id = "port_table"
 name = "Port table"
-description = "Builds each country's nearest-port table from its list of ports. Same table."
+description = "Builds nearest-port tables from lists of ports, and finds downstream trade nodes faster. Same answers."
 group = "Simulation"
 affects_gameplay = false
 
@@ -197,7 +197,7 @@ affects_gameplay = false
 [[modules]]
 id = "army_search_memo"
 name = "AI army search memo"
-description = "Remembers each army's facts in the AI's daily army search. Same answers."
+description = "Remembers army facts in the AI's daily search; faster travel-time and naval-base estimates. Same answers."
 group = "Simulation"
 affects_gameplay = false
 
@@ -260,7 +260,7 @@ default = false
 [[modules]]
 id = "trigger_switch_cache"
 name = "Trigger switch cache"
-description = "A trigger_switch parses its cases once, not on every run. Same answers."
+description = "A trigger_switch parses its cases once, not on every run. Same answers unless parsing reads changing data."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -452,7 +452,7 @@ default = false
 [[modules]]
 id = "knowledge_index"
 name = "Knowledge refresh index"
-description = "The daily knowledge refresh reads cores, claims and culture from indexes, not every province."
+description = "The daily knowledge refresh reads cores, claims and culture from indexes, not every province. Same answers."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -476,7 +476,7 @@ default = false
 [[modules]]
 id = "save_compress"
 name = "Save compression"
-description = "Compresses saves faster. The file is the game's, byte for byte, unless you choose several threads."
+description = "Compresses saves faster. Byte for byte the game's file, except with several threads (on in the profiles)."
 group = "Saving"
 affects_gameplay = false
 

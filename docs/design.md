@@ -138,6 +138,13 @@ format change.
 - Modules that replace a game computation keep the lab's modes: `verify`
   (compute both, keep the game's result, count mismatches) and on (sampled
   comparison every 256th call, disable on mismatch).
+- Not every module has the sampled comparison. `modifier_add_calc_once`, `unit_name_index`,
+  `ets_lookup`, `country_flag_scan` and `building_modifier_share` compare only in `verify`, so their
+  results rest on the lab's `verify` runs (for `country_flag_scan` a counter alone would cost more
+  than the module saves). Modules that replace no answer (pacing, memory, the main thread's CPU, wake-ups)
+  have nothing to compare.
+- One check in play writes to game objects: `month_loops` changes a byte that the game's own loop is
+  about to overwrite, once a year, and puts it back when the loop did not (§6a).
 - Startup caches answer only what is provably identical and fall back to the
   original otherwise; all switch off when the game is ready (`anvil-game.ready`),
   except `verifypath_listing` while `verifypath_session` is on (its default).
