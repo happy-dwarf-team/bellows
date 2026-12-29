@@ -31,7 +31,7 @@ Unless a section says otherwise:
 | [Minimized at speed 5](#minimized-at-speed-5) | 9 Nov 2026 | `never_throttle`: 1720 82.94 s → **34.37 s**; Anbennar 107.11 s → **65.26 s** |
 | [The checksum after the databases](#the-checksum-after-the-databases) | 9 Nov 2026 | `checksum_defer`: Anbennar −1.11 s and −1.01 s; base game within the spread |
 | [PhysFS lookups from listings](#physfs-lookups-from-listings) | 10 Nov 2026 | `listing_lookup`: Anbennar −3.23 s; base game within the spread |
-| [Bellows 3.0 against 2.2.0](#bellows-30-against-220) | 5 Dec 2026 | Work per game day −4.2 % (base game 1745) to −17.0 % (Anbennar 1444); Meiou and Taxes 3.0 −52.6 % |
+| [Bellows 3.0 against 2.2.0](#bellows-30-against-220) | 29 Dec 2026 | Days a second at speed 5: Russia 1719 3.63 → **5.13**; base game 1795 10.98 → **16.41**; Meiou and Taxes 1570 2.01 → **4.65** |
 | [Loading a save](#loading-a-save) | 4 Nov 2026 | "Continue" of the 1821 save 8.55 s → **6.27 s** |
 | [Bellows 1.6.0 against the game without it](#bellows-160-against-the-game-without-it) | 10 Nov 2026 | Base-game start 24.58 s → **11.69 s**; 1720 35.12 s → **21.29 s** |
 | [Module by module](#module-by-module) | Oct–Nov 2026 | One module off and on |
@@ -302,16 +302,40 @@ Medians, with the fastest and slowest game in brackets.
 
 ## Bellows 3.0 against 2.2.0
 
-How much less work a game day costs with 3.0's profile than with 2.2.0 as it shipped, on eleven
-saves of the base game and three mod sets.
+How much faster the game runs at speed 5 with 3.0's profile than with 2.2.0 as it shipped, with every
+module on from the start and no `-seed`: the check a release passes
+([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 | | |
 | --- | --- |
-| Bellows | 2.2.0: the release `bellows.dll`, its modules' own defaults (2.2.0 has no settings profiles). 3.0: `main` `d107c6b` (after #356), its Default profile; Meiou and Taxes 3.0 with its `mt3` profile |
-| Run | 60 game days from each save (30 on Meiou and Taxes) at speed 5, serial AI with a fixed `-seed`, `tick_profile` on in both arms; Anvil 1.28.0 |
+| Bellows | 2.2.0: the release `bellows.dll`, its modules' own defaults. 3.0: `main` `2294fff` (after #414), its Default profile; Meiou and Taxes 3.0 with `mt3`, without `province_modifier_heap`, which turns itself off there. `tick_profile` on in both arms; Anvil 1.28.0 |
+| Run | An observer game (the AI plays every country) at speed 5, autosave every month |
 | Machine | One lab computer (i9-13900KF), process on processors 1–7, main thread on processor 4, 6 + 6 workers |
-| Order | Interleaved 2.2 3.0 3.0 2.2 2.2 3.0 3.0 2.2, four runs each, 5 December 2026 |
-| Measured | "Work": the daily tick's time without the frames drawn inside it, summed over the stretch after its first five days. The verdict uses the lab's series rule: n ≥ 4 per arm, interleaved, an interval of the median change, 2 % tolerance |
+| Order | Interleaved 2.2 3.0 3.0 2.2 2.2 3.0 3.0 2.2, four runs each, all valid, 29 December 2026 |
+| Measured | "Days a second": the whole stretch on the wall clock, with its frames and autosaves. "Work": the daily tick's time without the frames drawn inside it, after the first five days. 90 % intervals of the change of the median, 2 % tolerance |
+
+| Save | Days a second: 2.2.0 | 3.0 | Change (median; interval) | Work: change (median; interval) |
+| --- | ---: | ---: | --- | --- |
+| Russia, 17 March 1719, 365 days | 3.63 | **5.13** | +41 % (+28 to +50 %) | −29.0 % (−33.7 to −18.2 %) |
+| Base game, 1 January 1795, 181 days | 10.98 | **16.41** | +49 % (+46 to +52 %) | −24.9 % (−25.8 to −23.5 %) |
+| Meiou and Taxes 3.0, 1 January 1570, 62 days | 2.01 | **4.65** | +132 % (+127 to +135 %) | −42.8 % (−44.4 to −40.1 %) |
+
+- **Every save is faster with 3.0**, in both numbers.
+- **The save matters.** On the Russia save one country takes about three quarters of the AI's time, which suits
+  3.0's modules. Days a second also count the autosaves, a large part of the time on Meiou and Taxes: with fewer
+  autosaves the gain there is smaller.
+- **The runs are different games.** Without a seed no two runs play the same days, so the intervals are wide on
+  Russia.
+- **The same build against the game's own answers:** the two profiles with every check on, eight games on these three
+  saves, Anbennar 1700 and Ante Bellum 1710: 0 differences. `transfer_read` and `province_view_leak` had nothing to do
+  there.
+- **Not measured:** the speed on Anbennar and Ante Bellum with this build, multiplayer, a player country, other machines.
+
+### An earlier build on eleven saves
+
+The same comparison on 5 December 2026 with an unfinished 3.0 (`d107c6b`, after #356), on more saves. Only "work" was
+measured, with a fixed `-seed`, which runs the AI on one thread. 60 game days from each save (30 on Meiou and
+Taxes), four runs each, interleaved.
 
 | Save | 2.2.0 | 3.0 | Change (median; interval) |
 | --- | ---: | ---: | --- |
@@ -327,17 +351,8 @@ saves of the base game and three mod sets.
 | Anbennar 1623 | 7,861 ms | **6,937 ms** | −11.7 % (−12.8 to −9.8 %) |
 | Meiou and Taxes 3.0, 1512 (30 days, `mt3`) | 7,065 ms | **3,346 ms** | −52.6 % (−53.4 to −51.1 %) |
 
-- **Every save is faster with 3.0** by the series rule, all 88 runs counted. Outside the AI's own
-  work the day is 11–23 % shorter on the base game and the mods above (50 % on Meiou and Taxes),
-  so the gain is smallest on late base-game saves, where the AI is most of the day.
-- **The same play in both arms:** the random-draw count is equal in every run of nine saves. Ante
-  Bellum 1444 and Anbennar 1623 have two or three counts, already within the 2.2.0 arm.
-- **What the build left out:** profile entries merged after `d107c6b` (#357 and #358, both in
-  `mt3`) were not in the measured 3.0.
-- **A shorter tick is a faster game** at speed 5 only as far as the tick, not the frame wait, sets
-  the pace.
-- **Not measured:** multiplayer, a player country (the AI plays every country), other machines, a
-  wider process mask, Europa Expanded: Renewed and Imperium Universalis.
+The random-draw count was equal in every run of nine saves. Ante Bellum 1444 and Anbennar 1623 had two or three
+counts, already within the 2.2.0 runs.
 
 ## Module by module
 
