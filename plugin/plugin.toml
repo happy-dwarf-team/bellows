@@ -252,7 +252,7 @@ default = false
 [[modules]]
 id = "govname_select"
 name = "Government name shortcut"
-description = "Skips the government names whose simple tests fail, testing each once. Same answers unless a test changes the game."
+description = "Skips government names whose simple tests fail, testing each once. Same answers unless a test changes data."
 group = "Simulation"
 affects_gameplay = false
 default = false
