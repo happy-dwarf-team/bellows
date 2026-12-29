@@ -870,8 +870,8 @@ off = ["off"]
 # profile does not inherit from another, so each lists its whole set. Every module and value a
 # profile turns on passed its check on that mod set in the lab (every call compared with the game's
 # own code over a save load and months of play: 0 differences), and the set did not make that
-# play slower. Each still checks a sample of its calls in normal play and goes back to the game's
-# own code for good after a difference. A mod gets a profile of its own only when a module or value
+# play slower. Most still check a sample of their calls in normal play and go back to the game's
+# own code for good after a difference; docs/design.md, section 4, names those that do not. A mod gets a profile of its own only when a module or value
 # should differ from Default for it: Default covers every other mod (the lab checked it on
 # Anbennar, Ante Bellum, Europa Expanded: Renewed and Imperium Universalis as well;
 # modifier_reset_once only on the base game, Anbennar and Meiou and Taxes 3.0; save_compress_threads

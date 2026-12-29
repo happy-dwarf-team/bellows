@@ -19,8 +19,9 @@ three times as fast and years pass sooner at speed 5, with no game file or rule 
   settings.
 - **Faster loading and saving:** "Continue" of a 64.5 MB text save in about 9 s instead of 11, and
   compressed autosaves a little faster.
-- **The same game:** each module gives the game's own answers and compares a sample of them with
-  the game's code; after a difference it goes back to the game's code.
+- **The same game:** each module is written to give the game's own answers. Most also compare a
+  sample of them with the game's code while you play, and after a difference go back to the game's
+  code; a few were compared only in tests ([which](docs/design.md#4-correctness-safeguards-d)).
 - **Nothing to set up:** one switch per feature in Anvil Manager, and a settings profile picked
   for your mods (for example Meiou and Taxes 3.0).
 
@@ -111,6 +112,7 @@ Workshop publishing in [docs/workshop.md](docs/workshop.md).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Bundles mimalloc (MIT, Microsoft) and zlib (zlib License, Jean-loup
-Gailly and Mark Adler). Bellows is an unofficial community project, not affiliated with or
+MIT, see [LICENSE](LICENSE). Bundles mimalloc (MIT, Microsoft), toml++ (MIT, Mark Gillard),
+libdeflate (MIT, Eric Biggers and others) and zlib (zlib License, Jean-loup Gailly and Mark Adler);
+their license texts are in the package's `third-party` folder. Bellows is an unofficial community project, not affiliated with or
 endorsed by Paradox Interactive.

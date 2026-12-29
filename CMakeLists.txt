@@ -27,10 +27,10 @@ endif()
 option(SB_BUILD_TESTS "Build unit tests" ON)
 
 include(FetchContent)
+# Pinned by commit: a tag can be moved. GIT_SHALLOW takes only a branch or a tag.
 FetchContent_Declare(tomlplusplus
     GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
-    GIT_TAG v3.4.0
-    GIT_SHALLOW TRUE)
+    GIT_TAG 30172438cee64926dc41fdd9c11fb3ba5b2ba9de)  # v3.4.0
 set(MI_BUILD_SHARED OFF CACHE BOOL "" FORCE)
 set(MI_BUILD_STATIC ON CACHE BOOL "" FORCE)
 set(MI_BUILD_OBJECT OFF CACHE BOOL "" FORCE)
@@ -38,8 +38,7 @@ set(MI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(MI_OVERRIDE OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(mimalloc
     GIT_REPOSITORY https://github.com/microsoft/mimalloc.git
-    GIT_TAG v3.5.3
-    GIT_SHALLOW TRUE)
+    GIT_TAG d4881d338125e1cb7c47ba4cfb398d6f7c0c8d45)  # v3.5.3
 FetchContent_MakeAvailable(tomlplusplus mimalloc)
 
 # zlib for save_compress's parallel compression (the game's own zlib does the rest). Only the sources:
@@ -324,7 +323,8 @@ install(TARGETS bellows RUNTIME DESTINATION bellows COMPONENT plugin)
 install(FILES plugin/plugin.toml plugin/symbols.toml plugin/settings.toml LICENSE DESTINATION bellows COMPONENT plugin)
 install(DIRECTORY plugin/profiles DESTINATION bellows COMPONENT plugin)
 install(DIRECTORY plugin/translations DESTINATION bellows COMPONENT plugin FILES_MATCHING PATTERN "*.toml")
-# Third-party code compiled into the DLL (MIT): ship its license texts.
+# Third-party code compiled into the DLL (MIT, zlib License): ship its license texts.
 install(FILES ${mimalloc_SOURCE_DIR}/LICENSE DESTINATION bellows/third-party RENAME mimalloc-LICENSE.txt COMPONENT plugin)
 install(FILES ${tomlplusplus_SOURCE_DIR}/LICENSE DESTINATION bellows/third-party RENAME tomlplusplus-LICENSE.txt COMPONENT plugin)
 install(FILES ${zlib_SOURCE_DIR}/LICENSE DESTINATION bellows/third-party RENAME zlib-LICENSE.txt COMPONENT plugin)
+install(FILES ${libdeflate_SOURCE_DIR}/COPYING DESTINATION bellows/third-party RENAME libdeflate-LICENSE.txt COMPONENT plugin)
