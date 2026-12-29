@@ -92,14 +92,6 @@ group = "Start-up"
 affects_gameplay = false
 
 [[modules]]
-id = "attr_cache"
-name = "Missing-file cache"
-description = "Remembers missing files during start-up. A small gain, about 0.1 s."
-group = "Start-up"
-affects_gameplay = false
-default = false
-
-[[modules]]
 id = "token_dict_cache"
 name = "Keyword cache"
 description = "Caches the script reader's keyword lookups."
