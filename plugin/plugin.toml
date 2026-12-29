@@ -167,8 +167,8 @@ affects_gameplay = false
 
 [[modules]]
 id = "never_throttle"
-name = "Full speed while minimized"
-description = "Keeps speed 5 at full pace while the game is minimized. Single player; uses more CPU."
+name = "Faster while minimized"
+description = "Speed 5 runs much faster while the game is minimized. Single player; uses more CPU."
 group = "Simulation"
 affects_gameplay = false
 default = false
@@ -252,7 +252,7 @@ default = false
 [[modules]]
 id = "govname_select"
 name = "Government name shortcut"
-description = "Skips the government names whose simple tests fail, testing each once. Same answers."
+description = "Skips government names whose simple tests fail, testing each once. Same answers unless a test changes data."
 group = "Simulation"
 affects_gameplay = false
 default = false

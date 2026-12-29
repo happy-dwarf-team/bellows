@@ -141,10 +141,12 @@ format change.
 - Not every module has the sampled comparison. `modifier_add_calc_once`, `unit_name_index`,
   `ets_lookup`, `country_flag_scan` and `building_modifier_share` compare only in `verify`, so their
   results rest on the lab's `verify` runs (for `country_flag_scan` a counter alone would cost more
-  than the module saves). Modules that replace no answer (pacing, memory, the main thread's CPU, wake-ups)
+  than the module saves). So do `save_compress`, with one thread or several, and `transfer_skip`, which
+  leaves out a copy. Modules that replace no answer (pacing, memory, the main thread's CPU, wake-ups)
   have nothing to compare.
-- One check in play writes to game objects: `month_loops` changes a byte that the game's own loop is
-  about to overwrite, once a year, and puts it back when the loop did not (§6a).
+- Two checks in play write to game data that the game's own code is about to overwrite, and put the old
+  value back when it did not (§6a): `month_loops`, once a year, one byte in each object of its set, and
+  `variable_op`, on every 1024th store, the script variable's value.
 - Startup caches answer only what is provably identical and fall back to the
   original otherwise; all switch off when the game is ready (`anvil-game.ready`),
   except `verifypath_listing` while `verifypath_session` is on (its default).
