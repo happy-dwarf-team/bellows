@@ -61,9 +61,7 @@ constexpr DWORD kWriteEveryMs = 5000;
 // The game's lookup: its hash of the name, then its bucket walk; the node or null.
 void* GameFind(void* map, const void* name) noexcept {
     void* out[2] = {nullptr, nullptr};
-    // variable_index, when on, answers the walk for a province's map from its index.
-    const sb::FindFn find = sb::g_variableIndexFind != nullptr ? sb::g_variableIndexFind : g_find;
-    find(map, out, name, sb::vr::GameHash(sb::vr::ReadName(name).data));
+    g_find(map, out, name, sb::vr::GameHash(sb::vr::ReadName(name).data));
     void* head = sb::Read<void*>(map, kMapHead);
     return out[1] != nullptr && out[1] != head ? out[1] : nullptr;
 }
