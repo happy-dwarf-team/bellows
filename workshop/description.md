@@ -6,7 +6,7 @@ Bellows makes EU4 reach the main menu much sooner and lets the years pass more t
 
 ![](https://anvil.happydwarf.dev/workshop/bellows-steps.png)
 
-Get Anvil Manager from [anvil.happydwarf.dev](https://anvil.happydwarf.dev/). Bellows needs Anvil 1.28 or newer (take the latest) and EU4 1.37.5 (Steam; GOG's 1.37.5.2 and 1.37.5.0 too, see the FAQ). If Windows warns about Anvil Manager, choose **More info**, then **Run anyway**. On any other version Bellows politely stays out of the way.
+Get Anvil Manager from [anvil.happydwarf.dev](https://anvil.happydwarf.dev/). Bellows needs Anvil 1.29 or newer (take the latest) and EU4 1.37.5 (Steam; GOG's 1.37.5.2 and 1.37.5.0 too, see the FAQ). If Windows warns about Anvil Manager, choose **More info**, then **Run anyway**. On any other version Bellows politely stays out of the way.
 
 ![](https://anvil.happydwarf.dev/workshop/bellows-tiles-title.png)
 
@@ -19,7 +19,7 @@ Get Anvil Manager from [anvil.happydwarf.dev](https://anvil.happydwarf.dev/). Be
 ![](https://anvil.happydwarf.dev/workshop/bellows-faq.png)
 
 ### Why do I have to approve it?
-Bellows is a real program running inside your game, not just a pile of text files. Anvil makes sure nothing like that runs without your nod. Trust, but verify. Dwarf law.
+Bellows is a real program running inside your game, not just a pile of text files. Anvil makes sure nothing like that runs without your nod. Trust, but verify. Dwarf law. Or turn on Approve from the team's list in Anvil (off unless you do): Anvil then gets the team's list from GitHub at each start and approves the versions we listed.
 
 ### My game didn't get any faster.
 Some of Bellows' tricks learn what your mod set needs during one start and pay off from the next, so give it two runs. Still slow? Anvil's panel tells you if Bellows was skipped and why. For a fair number, run the **Benchmark** tab in Anvil Manager.
