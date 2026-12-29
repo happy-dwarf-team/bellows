@@ -52,55 +52,55 @@ restart = false
 [setting.modifier_merge_dense]
 type = "bool"
 default = false
-label = "Prototype: dense modifier merge"
-description = "Prototype: adds whole modifier lists eight entries at a time (provinces into their country). Same values."
+label = "Dense modifier merge"
+description = "Adds whole modifier lists eight entries at a time (provinces into their country). Same values."
 module = "modifier_merge"
 restart = true
 
 [setting.border_distance_pairs]
 type = "bool"
 default = false
-label = "Prototype: border distances once per pair"
-description = "Prototype: works out each pair of countries' border distance once when a save loads. Same values."
+label = "Border distances once per pair"
+description = "Works out each pair of countries' border distance once when a save loads. Same values."
 module = "port_table"
 restart = true
 
 [setting.army_route_walk]
 type = "bool"
 default = false
-label = "Prototype: fort test's route walk in place"
-description = "Prototype: walks the army's route for the AI's fort test without copying it. Same answers."
+label = "Fort test's route walk in place"
+description = "Walks the army's route for the AI's fort test without copying it. Same answers."
 module = "army_search_memo"
 restart = true
 
 [setting.province_flag_test]
 type = "bool"
 default = false
-label = "Prototype: province flag tests from the index"
-description = "Prototype: a province flag test answers no from the index when the province never got the flag. Same answers."
+label = "Province flag tests from the index"
+description = "A province flag test answers no from the index when the province never got the flag. Same answers."
 module = "province_flag_index"
 
 [setting.variable_write_threads]
 type = "bool"
 default = false
-label = "Prototype: script variables on several threads"
-description = "Prototype: prepares a save's province script variables on several threads. The file is the game's."
+label = "Script variables on several threads"
+description = "Prepares a save's province script variables on several threads. The file is the game's."
 module = "variable_write"
 restart = true
 
 [setting.save_parallel_ahead]
 type = "bool"
 default = false
-label = "Prototype: parallel save, all at once"
-description = "Prototype: writes the rest of a save while other threads write its provinces and countries. Same files."
+label = "Parallel save, all at once"
+description = "Writes the rest of a save while other threads write its provinces and countries. Same files."
 module = "save_parallel"
 restart = true
 
 [setting.border_distance_scan]
 type = "bool"
 default = false
-label = "Prototype: border distance scan"
-description = "Prototype: works out a country's border distances to every other country with fewer map lookups. Same values."
+label = "Border distance scan"
+description = "Works out a country's border distances to every other country with fewer map lookups. Same values."
 module = "port_table"
 restart = true
 
