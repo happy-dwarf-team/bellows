@@ -1,7 +1,7 @@
 # Written by anvil check --exe; anvil check without the game fails when it does not match
 # symbols.toml. Commit it with symbols.toml.
 format = 2
-tool = "anvil 1.28.0"
+tool = "anvil 1.29.0"
 symbols_sha256 = "6776BCEE03A6D0A21730853C9DD72A9D44F26457DBD709AA7D8A845AED364AD9"
 
 [[check]]
