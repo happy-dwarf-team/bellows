@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.2](https://github.com/happy-dwarf-team/bellows/compare/v3.0.1...v3.0.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **plugin:** the texts of never_throttle and govname_select claim only what was shown ([#419](https://github.com/happy-dwarf-team/bellows/issues/419)) ([837db6c](https://github.com/happy-dwarf-team/bellows/commit/837db6cadcca10f5c927f574b6688aef828ed983))
+
 ## [3.0.1](https://github.com/happy-dwarf-team/bellows/compare/v3.0.0...v3.0.1) (2026-12-29)
 
 
