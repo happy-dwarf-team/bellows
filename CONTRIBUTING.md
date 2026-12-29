@@ -257,9 +257,6 @@ prints how many of them the module answers and the time per token.
 the game's own answers of `0xB5BD90` on the base game's trade graph and on
 generated acyclic graphs.
 
-`test_modifier_lookup` does the same with `BELLOWS_MODIFIER_VALUE_CORPUS`:
-the game's own answers of `0x8E6BD0` on generated modifier lists.
-
 `test_naval_bases` does the same with `BELLOWS_NAVAL_BASES_CORPUS`: the
 game's own results of the distance loop of `0x2E3E10` on generated province
 lists and pixels.

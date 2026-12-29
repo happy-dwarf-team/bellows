@@ -49,14 +49,6 @@ description = "React at once draws a frame for every input; waiting skips more f
 module = "frame_pacing"
 restart = false
 
-[setting.modifier_value_scan]
-type = "bool"
-default = false
-label = "Prototype: modifier value scan"
-description = "Prototype: reads one value of a modifier list eight entries at a time. Same values."
-module = "modifier_merge"
-restart = true
-
 [setting.modifier_merge_dense]
 type = "bool"
 default = false
@@ -543,15 +535,6 @@ restart = true
 type = "bool"
 default = false
 label = "Check: Trade power reuse"
-description = "Runs the game's own code as well and counts differences. Slower."
-module = "diagnostics"
-advanced = true
-restart = true
-
-[setting.same_federation_check]
-type = "bool"
-default = false
-label = "Check: Federation test"
 description = "Runs the game's own code as well and counts differences. Slower."
 module = "diagnostics"
 advanced = true
