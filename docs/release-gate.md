@@ -62,13 +62,12 @@ without Bellows, in conditions where the game without Bellows repeats itself exa
   game without Bellows also shows) is written up, and `lab-tiebreak` is extended to cover
   it. It does not block the release.
 
-Last pair: Bellows 2.1.0 from the release files with default settings, 21 November 2026
-(lab batches `rp210a` and `rp210b`, Anvil 1.25.0, Tongs 0.37.0; #252). Four runs without
-Bellows and two with it were the same as each other in all 60 days, and the whole random
-log was the same byte for byte in all six. The first run without Bellows was also the same
-in all 60 days as the 1.4.1 pair's reference run (9 November 2026, lab batch `r84e`, nine
-runs). Without a change that needs it sooner, the next pair is due with the third release
-after 2.1.0.
+Last pair: Bellows 3.0.0 from the release files with default settings, 29 December 2026
+(lab batch `rp300`, Anvil 1.29.0, Tongs 0.39.0). Both runs with Bellows were the same as two of the
+four runs without it in all 60 days. The other two runs without Bellows were the same as each other
+and started from another random state: the seed of `-seed` instead of the one stored in the save. The
+game without Bellows takes either, and compared runs must start from the same one. The next pair is
+due with the third release after 3.0.0, unless a change needs it sooner.
 
 The pair runs with `-seed`, which also runs the AI's daily work on one thread, so it shows
 that the default modules change no draw. It does not show that a player's game without
@@ -82,7 +81,7 @@ Measured on Bellows 0.18.0 with default settings, EU4 1.37.5 (Steam), the lab pl
 
 | What | Budget | 0.18.0: min / median / max | Source |
 | --- | ---: | --- | --- |
-| `load()` (Anvil's `bellows …: loaded (early, … ms)`) | 100 ms | 13.2 / 50.2 / 57.8 ms | `anvil/anvil.log` |
+| `load()` (Anvil's `bellows …: loaded (early, … ms)`) | 400 ms (100 ms until 2.2) | 13.2 / 50.2 / 57.8 ms | `anvil/anvil.log` |
 | Main thread at the ready event (mimalloc collect) | 25 ms | 0.7 / 8.8 / 15.5 ms | `mimalloc: freed pages returned at ready in … ms` |
 | Main thread for a collect in a frame after 64 MiB freed | 10 ms | 3.8 / 4.2 / 4.6 ms (19 collects) | `… returned at 64 MiB freed in … ms` |
 | Memory held by `ram_prefetch` during start-up | `ram_prefetch_budget_mb` (1024 MB) | peak 1023 of 1024 MB | `ram_prefetch: … peak not yet taken …` |
@@ -90,6 +89,11 @@ Measured on Bellows 0.18.0 with default settings, EU4 1.37.5 (Steam), the lab pl
 | Answers compared with the game's | 0 mismatches | 0 | every module's counters |
 | Start-up against Anvil + anvil-game without Bellows | not slower | 12.76 s against 40.80 s (0.19.0 on Anvil 1.8.0, README and [measurements](measurements.md#start-up-with-10-mods)) | Benchmark tab or lab series |
 | A game year at speed 5 with the default simulation modules, as a set | not slower than the previous release's defaults or the game without Bellows | 1720: 16.86 s against 19.41 s (1.3 defaults) and 27.27 s (without Bellows); 1821: 21.09 / 24.94 / 34.05 s (medians, [measurements](measurements.md#a-year-at-speed-5)) | SIMULATION series |
+
+`load()` went from 100 to 400 ms with 3.0.0: its Default profile turns on 37 more modules, and each adds a
+few milliseconds of hooks. The 3.0.0 package took 290 to 331 ms in four starts on 29 December 2026 (Anvil
+1.29.0, the lab playset). That time is part of the start-up, whose median was 11.76 s with Bellows against
+39.02 s without it (3 starts each).
 
 Not measured yet, so without a budget: the process commit without Bellows at the same
 point (the commit above is the whole game's), the cost of the `.tsv` writers of the

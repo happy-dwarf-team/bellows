@@ -17,7 +17,7 @@ Bellows 3.0 is much faster at speed 5 than 2.2, and picks its settings for your 
 | Base game, January 1795, 181 days | 10.98 | **16.41** | +49 % (+46 to +52 %) |
 | Meiou and Taxes 3.0, January 1570, 62 days | 2.01 | **4.65** | +132 % (+127 to +135 %) |
 
-Measured on one lab computer (i9-13900KF) at speed 5 with the AI playing every country, four runs of each version. Not measured: multiplayer, a player country, other computers, and Anbennar and Ante Bellum with this build. [All measurements](https://github.com/happy-dwarf-team/bellows/blob/main/docs/measurements.md#bellows-30-against-220)
+Measured on one lab computer (i9-13900KF) at speed 5 with the AI playing every country, four runs of each version. Multiplayer was not tested with this version. Not measured: multiplayer, a player country, other computers, and Anbennar and Ante Bellum with this build. [All measurements](https://github.com/happy-dwarf-team/bellows/blob/main/docs/measurements.md#bellows-30-against-220)
 
 ### What changes for players
 
