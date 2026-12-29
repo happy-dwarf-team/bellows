@@ -1,5 +1,41 @@
 # Changelog
 
+## [3.0.0](https://github.com/happy-dwarf-team/bellows/compare/v2.2.0...v3.0.0) (2026-12-29)
+
+Bellows 3.0 is much faster at speed 5 than 2.2, and picks its settings for your mods by itself. It needs **Anvil 1.29 or newer**.
+
+### Before you update
+
+- **Update Anvil first**, to 1.29 or newer ([download](https://github.com/happy-dwarf-team/anvil/releases/latest)). An older Anvil does not load Bellows 3.0 and says so in `anvil/anvil.log`.
+- **Your own choices stay.** Modules you switched and settings you changed in 2.x stay in effect, marked "changed by you". **Reset to defaults...** goes back to the profile.
+
+### How much faster than 2.2?
+
+| Save | Days a second: 2.2.0 | 3.0 | Change (90 % interval) |
+| --- | ---: | ---: | --- |
+| Russia, March 1719, 365 days | 3.63 | **5.13** | +41 % (+28 to +50 %) |
+| Base game, January 1795, 181 days | 10.98 | **16.41** | +49 % (+46 to +52 %) |
+| Meiou and Taxes 3.0, January 1570, 62 days | 2.01 | **4.65** | +132 % (+127 to +135 %) |
+
+Measured on one lab computer (i9-13900KF) at speed 5 with the AI playing every country, four runs of each version. Not measured: multiplayer, a player country, other computers, and Anbennar and Ante Bellum with this build. [All measurements](https://github.com/happy-dwarf-team/bellows/blob/main/docs/measurements.md#bellows-30-against-220)
+
+### What changes for players
+
+- **Settings profiles:** the new setting `profile` is **Automatic**: Default for the base game and most mods, and a profile of its own for Meiou and Taxes 3.0. It becomes **Custom** when you change something yourself. ([#289](https://github.com/happy-dwarf-team/bellows/pull/289), [#302](https://github.com/happy-dwarf-team/bellows/pull/302), [#349](https://github.com/happy-dwarf-team/bellows/pull/349), [#412](https://github.com/happy-dwarf-team/bellows/pull/412), [#413](https://github.com/happy-dwarf-team/bellows/pull/413))
+- **More modules are on:** 37 modules that are new or were off in 2.2 are on in the Default profile. Eight check games compared their answers with the game's own and found no difference; four of the 37 had nothing to compare there (`transfer_read`, `province_view_leak`, `main_affinity`, `checksum_defer`).
+- **A minimized game keeps full speed** at speed 5 in single player. It uses more of the processor than before; turn off **Full speed while minimized** if you do not want that. ([#349](https://github.com/happy-dwarf-team/bellows/pull/349))
+- **Saves** are written, compressed and checksummed on several threads, and load with a faster decompressor. ([#327](https://github.com/happy-dwarf-team/bellows/pull/327), [#377](https://github.com/happy-dwarf-team/bellows/pull/377), [#399](https://github.com/happy-dwarf-team/bellows/pull/399), [#406](https://github.com/happy-dwarf-team/bellows/pull/406))
+- **Processors with performance and efficiency cores:** the game's main thread is kept on a performance core, or on the part with the larger cache. ([#402](https://github.com/happy-dwarf-team/bellows/pull/402))
+- **Benchmark:** the report of Anvil Manager's Benchmark tab says which modules were on. ([#359](https://github.com/happy-dwarf-team/bellows/pull/359))
+- **Removed:** the module **Missing-file cache** (`attr_cache`), which was off by default. ([#414](https://github.com/happy-dwarf-team/bellows/pull/414))
+
+### Good to know
+
+- At the first start with a new set of mods Bellows learns which files the game needs; the full start-up gain comes from the second start.
+- **Parallel save writing** and **Full speed while minimized** work only in single player.
+
+The full list of changes: [v2.2.0...v3.0.0](https://github.com/happy-dwarf-team/bellows/compare/v2.2.0...v3.0.0).
+
 ## [2.2.0](https://github.com/happy-dwarf-team/bellows/compare/v2.1.0...v2.2.0) (2026-11-22)
 
 
